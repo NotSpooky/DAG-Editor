@@ -1,0 +1,62 @@
+# What the test programs share: a result for each test, and the report that fails the program when a test failed.
+import "math".
+import "algorithms" only [{pairs of _ and _}].
+
+# A test by the behavior that it checks, with what it found when it failed.
+Struct [$name U8String, $problem U8String?] → TestResult.
+
+# No problem when a check holds, or the text that explains it.
+core {none when Boolean $holds or U8String $problem} U8String? {holds match [$true {nothing}, $false {problem}]}.
+
+# A test that must hold.
+core {test U8String $name holds Boolean $holds} TestResult {
+  TestResult [$name name, $problem (none when holds or "it does not hold")]
+}.
+
+# A test that found a value, as a text, and expected another one.
+core {test U8String $name expects U8String $expected and finds U8String $found} TestResult {
+  TestResult [$name name, $problem (none when (found equals expected) or (["expected ", expected, " but found ", found] separated by ""))]
+}.
+
+# A test of a number that can differ a little from the expected one.
+core {test U8String $name expects Float64 $expected within Float64 $tolerance and finds Float64 $found} TestResult {
+  ["expected ", U8String of expected, " within ", U8String of tolerance, " but found ", U8String of found] separated by "" → difference.
+  TestResult [$name name, $problem (none when ((absolute value of (found sub expected)) at most tolerance) or difference)]
+}.
+
+# A test that is a list of checks of the same behavior: it names the first ones that failed.
+core {test U8String $name with (List of TestResult) $parts} TestResult {
+  (parts keep {(_ $problem) match [$none {false}, $some {true}]}) → failed.
+  TestResult [$name name, $problem (problem of failed among (length of parts))]
+}.
+core {problem of (List of TestResult) $failed among NaturalNumber $count} U8String? {
+  (first of failed) match [
+    $none {nothing},
+    $some {
+      [U8String of (length of failed), " of ", U8String of count, " checks failed, first ", _ $name, ": ", (_ $problem)!] separated by ""
+    }
+  ]
+}.
+
+core {report of (List of TestResult) $results} TerminalText {
+  results map {
+    _ → result.
+    (result $problem) match [
+      $none {"passed " joined with (result $name)},
+      $some {["FAILED ", result $name, ": ", _] separated by ""}
+    ]
+  }; separated by "\n"; TerminalText of _
+}.
+core {failures in (List of TestResult) $results} U8String? {
+  (results keep {(_ $problem) match [$none {false}, $some {true}]}) → failed.
+  ((length of failed) equals 0) match [
+    $true {nothing},
+    $false {[U8String of (length of failed), " of ", U8String of (length of results), " tests failed."] separated by ""}
+  ]
+}.
+
+# Prints the results and ends the program with an exception when a test failed.
+shell {report (List of TestResult) $results} Nothing {
+  print (report of results).
+  (failures in results) match [$none {}, $some {throw _}].
+}.

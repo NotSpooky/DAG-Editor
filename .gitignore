@@ -1,0 +1,4 @@
+# What the builds write
+/src-tauri/binaries/
+/src-tauri/gen/
+/src-tauri/target/

@@ -1,0 +1,73 @@
+# Tests of backend/unicode.espuki. Perl computed the boundaries of the samples (scripts/generate_unicode_samples.pl).
+import "../backend/unicode.espuki".
+import "checks.espuki".
+
+Struct [$text (List of Char), $graphemes (List of NaturalNumber), $words (List of NaturalNumber), $sentences (List of NaturalNumber)] → Sample.
+
+core {numbers in U8String $text} (List of NaturalNumber) {
+  text split by " "; keep {not (_ equals "")}; map {(NaturalNumber from _)!}
+}.
+core {samples in U8String $file} (List of Sample) {
+  file split by "\n"; keep {not (_ equals "")}; map {
+    _ split by "\t" → parts.
+    Sample [
+      $text ((numbers in (parts at 0)) map {(Char of _)!}),
+      $graphemes (numbers in (parts at 1)),
+      $words (numbers in (parts at 2)),
+      $sentences (numbers in (parts at 3))
+    ]
+  }
+}.
+core {last of (List of NaturalNumber) $boundaries within NaturalNumber $limit} NaturalNumber {
+  (last of (boundaries keep {_ at most limit})) match [$none {0}, $some {_}]
+}.
+core {shown (List of Char) $text at NaturalNumber $limit} U8String {
+  [(text map {U8String of (NaturalNumber of _)}; separated by " "), " within ", U8String of limit] separated by ""
+}.
+# A check at every position inside each sample.
+core {
+  compare U8String $name of (List of Sample) $samples from (Block [$input Sample, $result (List of NaturalNumber)]) $expected to
+    (Block [$input (Struct [$text (List of Char), $limit NaturalNumber]), $result NaturalNumber]) $found
+} TestResult {
+  test name with (flattened (samples map {
+    _ → sample.
+    (1 until (length of (sample $text))) map {
+      _ → limit.
+      test (shown (sample $text) at limit) expects (U8String of (last of (expected of sample) within limit)) and finds
+        (U8String of (found of [$text (sample $text), $limit limit]))
+    }
+  }))
+}.
+core {units of the lowercase U8String $text} U8String {
+  lowercase of text → small.
+  [small, " ", U8String of (units of small)] separated by ""
+}.
+core {results for U8String $file} (List of TestResult) {
+  samples in file → samples.
+  [
+    compare "should find the graphemes that Perl finds when a text is cut at any place" of samples from {_ $graphemes} to {
+      last grapheme boundary in (_ $text) within (_ $limit)
+    },
+    compare "should find the words that Perl finds when a text is cut at any place" of samples from {_ $words} to {
+      last word boundary in (_ $text) within (_ $limit)
+    },
+    test "should end the first sentence where Perl does when texts have any characters" with (samples map {
+      _ → sample.
+      (first of (sample $sentences)) match [$none {length of (sample $text)}, $some {_}] → expected.
+      test (shown (sample $text) at 0) expects (U8String of expected) and finds (U8String of (end of first sentence in (sample $text)))
+    }),
+    test "should lower letters when they are not ASCII" expects "straße ñandú i\u{307}x дом 20" and finds (
+      units of the lowercase "STRAßE ÑANDÚ İX ДОМ"
+    ),
+    test "should count two units when a character is past the first plane" expects "3" and finds (U8String of (units of ((List of Char) of "a😀"))),
+    test "should cut before a character when only half of it fits" expects "1" and finds (
+      U8String of (characters of ((List of Char) of "a😀b") within 2 units)
+    ),
+    test "should leave one space between words when a text has several" expects "a b c" and finds (single line of " \u{a0}a \n b\tc\u{3000} ")
+  ]
+}.
+core {read U8String $text} (Validated of U8String) {(Validated of U8String) [$valid text]}.
+input {samples file} (Validated of U8String) {read (read file (FilePath of "tests/fixtures/unicode_samples.txt"))}.
+shell {main} Nothing {
+  (samples file) match [$invalid {throw (_ $message)}, $valid {report (results for _)}]
+}.

@@ -1,0 +1,103 @@
+# The backend of the app visualizador-dags. The page asks for its work with `invoke` (ui/espuki.js), and each
+# request names a command and brings a JSON value. The window starts this program and stops it.
+
+import "json".
+import "tauri.espuki".
+
+# What the page can ask for: the greeting of a person, by name, or a countdown from a number of
+# seconds.
+Sum [$greeting U8String, $countdown NaturalNumber] → Question.
+
+# A command and the function that reads its JSON value, which gives no question for a value of
+# another kind.
+Struct [$name U8String, $read (Block [$input Json, $result (Question?)])] → Command.
+
+# Every command of the page.
+core {commands} (List of Command) {
+  [
+    Command [$name "greet", $read {text of _; match [$none {nothing}, $some {Question [$greeting _]}]}],
+    Command [$name "count down", $read {natural number of _; match [$none {nothing}, $some {Question [$countdown _]}]}]
+  ]
+}.
+
+# A request that asks for nothing that this program does, with the reason for the page.
+core {invalid question because U8String $reason} (Validated of Question) {
+  (Validated of Question) [$invalid (ValidationError [$message reason])]
+}.
+
+# What a request asks for.
+core {question in TauriRequest $request} (Validated of Question) {
+  (first of (commands) where {(_ $name) equals (request $command)}) match [
+    $none {invalid question because (["There is no command `", request $command, "`."] separated by "")},
+    $some {
+      _ → command.
+      (request $payload) match [
+        $invalid {invalid question because (_ $message)},
+        $valid {
+          ((command $read) of _) match [
+            $none {invalid question because (["The command `", request $command, "` cannot use the value that it got."] separated by "")},
+            $some {(Validated of Question) [$valid _]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The greeting for a person.
+core {greeting for U8String $name} JsonText {json of (["Hello, ", name, "! This text comes from Espuki."] separated by "")}.
+
+# Whether a countdown ends at a number of seconds.
+core {countdown ends at NaturalNumber $seconds} Boolean {seconds equals 0}.
+
+# The seconds left after one more second of a countdown.
+core {seconds left after NaturalNumber $seconds} NaturalNumber {(seconds minus 1)!}.
+
+# Sends the page the event `tick` with the seconds left, once in each second, until none is left.
+# Other requests get their answers meanwhile.
+shell {count down from NaturalNumber $seconds} JsonText {
+  (countdown ends at seconds) match [
+    $true {json of "Done."},
+    $false {
+      print (tauri event "tick" with (json of seconds)).
+      wait 1000 milliseconds.
+      count down from (seconds left after seconds)
+    }
+  ]
+}.
+
+# Does what a question asks and gives the result for the page.
+shell {answer to Question $question} JsonText {
+  question match [
+    $greeting {greeting for _},
+    $countdown {count down from _}
+  ]
+}.
+
+# Answers a request, or tells the page why it cannot.
+shell {respond to TauriRequest $request} Nothing {
+  try {
+    (question in request) match [
+      $invalid {refusal of request because (_ $message)},
+      $valid {answer to _; answer to request with _}
+    ]
+  } catch {refusal of request because (_ $message)} → line.
+  print line.
+}.
+
+# Starts the work on each request as soon as it comes, until the window closes.
+shell {main} Nothing {
+  next tauri message; match [
+    $invalid {throw (_ $message)},
+    $valid {
+      _ match [
+        $closed {},
+        $request {
+          _ → request.
+          async {respond to request}.
+          main
+        }
+      ]
+    }
+  ]
+}.

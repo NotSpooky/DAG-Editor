@@ -1,0 +1,369 @@
+# Where graphemes, words and sentences start (UAX #29 of Unicode), the lowercase form of texts, and lengths in units of
+# UTF-16. The page counts texts in these units, as every browser does, and so do the limits of the graph files. The
+# tables are in backend/unicode_tables.espuki.
+import "algorithms" only [{boundary in _ where _}, {running fold of _ from _ by _}].
+import "unicode_tables.espuki".
+
+# The code points from `$first` to `$last`, which share a value of a property.
+Struct [$first NaturalNumber, $last NaturalNumber, $value U8String] → CodeRange.
+
+core {number in U8String $text} NaturalNumber {(NaturalNumber from text)!}.
+core {ranges in (List of U8String) $lines} (List of CodeRange) {
+  flattened (lines map {_ split by ","}); map {
+    _ split by " " → parts.
+    CodeRange [$first (number in (parts at 0)), $last (number in (parts at 1)), $value (parts at 2)]
+  }
+}.
+core {grapheme classes} (List of CodeRange) {ranges in (grapheme ranges)}.
+core {word classes} (List of CodeRange) {ranges in (word ranges)}.
+core {sentence classes} (List of CodeRange) {ranges in (sentence ranges)}.
+core {pictographs} (List of CodeRange) {ranges in (pictograph ranges)}.
+core {letters and numbers} (List of CodeRange) {ranges in (letter and number ranges)}.
+core {lowercase distances} (List of CodeRange) {ranges in (lowercase ranges)}.
+
+# The value of a character in a table, or `XX` when no range has it.
+core {value of Char $character in (List of CodeRange) $ranges} U8String {
+  NaturalNumber of character → code.
+  boundary in ranges where {(_ $last) less than code} → position.
+  (position less than (length of ranges)) match [
+    $false {"XX"},
+    $true {ranges at position → range. ((range $first) at most code) match [$true {range $value}, $false {"XX"}]}
+  ]
+}.
+core {Char $character is a letter or number} Boolean {not ((value of character in (letters and numbers)) equals "XX")}.
+core {Char $character is a pictograph} Boolean {not ((value of character in (pictographs)) equals "XX")}.
+
+# ---- lengths in units of UTF-16 -----------------------------------------------------------------
+
+core {units of Char $character} NaturalNumber {
+  ((NaturalNumber of character) greater than 65535) match [$true {2}, $false {1}]
+}.
+core {units of (List of Char) $characters} NaturalNumber {
+  ((length of characters) plus (count of characters where {(NaturalNumber of _) greater than 65535}))!
+}.
+core {units of U8String $text} NaturalNumber {units of ((List of Char) of text)}.
+
+# How many whole characters at the start fit in a number of units.
+core {characters of (List of Char) $characters within NaturalNumber $limit units} NaturalNumber {
+  first limit of characters → candidates.
+  ((units of candidates) at most limit) match [
+    $true {length of candidates},
+    $false {
+      (candidates fold from (UnitCount [$characters 0, $units 0]) {
+        _ → step.
+        step $accumulated → count.
+        ((count $units) plus (units of (step $item)))! → total.
+        UnitCount [
+          $characters ((total at most limit) match [$true {((count $characters) plus 1)!}, $false {count $characters}]),
+          $units total
+        ]
+      }) $characters
+    }
+  ]
+}.
+Struct [$characters NaturalNumber, $units NaturalNumber] → UnitCount.
+
+# ---- spaces -------------------------------------------------------------------------------------
+
+# The spaces and line breaks of JavaScript (`\s`), which the texts of the graphs lose at their ends.
+core {Char $character is a space} Boolean {
+  NaturalNumber of character → code.
+  (code less than 128) match [
+    $true {(code equals 32) or ((code at least 9) and (code at most 13))},
+    $false {
+      (((List of NaturalNumber) of [160, 5760, 8232, 8233, 8239, 8287, 12288, 65279]) contains code) or ((code at least 8192) and (code at most 8202))
+    }
+  ]
+}.
+core {spaces before (List of Char) $characters} NaturalNumber {
+  (first of (characters numbered) where {not ((_ $item) is a space)}) match [$none {length of characters}, $some {_ $index}]
+}.
+core {(List of Char) $characters without spaces before} (List of Char) {characters without first (spaces before characters)}.
+core {(List of Char) $characters without spaces after} (List of Char) {
+  characters without last (spaces before (reversed characters))
+}.
+core {trimmed (List of Char) $characters} (List of Char) {characters without spaces before; _ without spaces after}.
+core {trimmed U8String $text} U8String {U8String of (trimmed ((List of Char) of text))}.
+
+# A text in one line: without spaces at its ends, and with one space in the place of several.
+core {single line of U8String $text} U8String {
+  (trimmed ((List of Char) of text)) fold from (SingleLine [$parts [], $spaced (false)]) {
+    _ → step.
+    step $accumulated → line.
+    ((step $item) is a space) match [
+      $true {line with [$spaced (true)]},
+      $false {
+        (line $spaced) match [$true {(line $parts) followed by [(space)]}, $false {line $parts}] → before.
+        SingleLine [$parts (before followed by [step $item]), $spaced (false)]
+      }
+    ]
+  } → line.
+  U8String of (line $parts)
+}.
+Struct [$parts (List of Char), $spaced Boolean] → SingleLine.
+core {space} Char {Char of " "}.
+
+# ---- lowercase ----------------------------------------------------------------------------------
+
+# The lowercase form of a text, which tells whether two names are the same one.
+core {lowercase of U8String $text} U8String {
+  U8String of (flattened (((List of Char) of text) map {lowercase characters of _}))
+}.
+core {lowercase characters of Char $character} (List of Char) {
+  # The only character whose lowercase form has two: a capital i with a dot.
+  ((NaturalNumber of character) equals 304) match [
+    $true {(List of Char) of "i\u{307}"},
+    $false {
+      (value of character in (lowercase distances)) → distance.
+      (distance equals "XX") match [
+        $true {[character]},
+        $false {[(Char of (((Integer of (NaturalNumber of character))! plus (Integer from distance)!)!; NaturalNumber of _; _!))!]}
+      ]
+    }
+  ]
+}.
+
+# ---- graphemes ----------------------------------------------------------------------------------
+
+core {grapheme class of Char $character} U8String {
+  NaturalNumber of character → code.
+  # The syllables of Hangul: the first one of each 28 has no final consonant.
+  ((code at least 44032) and (code at most 55203)) match [
+    $true {((remainder of (code minus 44032)! divided by 28) equals 0) match [$true {"LV"}, $false {"LVT"}]},
+    $false {value of character in (grapheme classes)}
+  ]
+}.
+
+#   $pictograph: Whether a pictograph, with the marks after it, ends here.
+#   $flags: Whether the number of the regional indicators that end here is odd.
+#   $boundary: The last position where a grapheme starts.
+Struct [$class U8String, $pictograph Boolean, $joined Boolean, $flags Boolean, $boundary NaturalNumber] → GraphemeState.
+
+core {
+  grapheme goes on from GraphemeState $state to U8String $class of (Char) $character
+} Boolean {
+  state $class → before.
+  (["CN", "CR", "LF"] contains before) or (["CN", "CR", "LF"] contains class) → control.
+  control match [
+    $true {(before equals "CR") and (class equals "LF")},
+    $false {
+      [
+        ["EX", "ZWJ", "SM"] contains class,
+        before equals "PP",
+        (before equals "L") and (["L", "V", "LV", "LVT"] contains class),
+        (["LV", "V"] contains before) and (["V", "T"] contains class),
+        (["LVT", "T"] contains before) and (class equals "T"),
+        (state $flags) and (class equals "RI"),
+        (state $joined) and (character is a pictograph)
+      ] contains (true)
+    }
+  ]
+}.
+
+core {GraphemeState $state after Char $character at NaturalNumber $index} GraphemeState {
+  grapheme class of character → class.
+  GraphemeState [
+    $class class,
+    $pictograph ((character is a pictograph) or ((state $pictograph) and (class equals "EX"))),
+    $joined ((state $pictograph) and (class equals "ZWJ")),
+    $flags ((class equals "RI") and (not (state $flags))),
+    $boundary ((grapheme goes on from state to class of character) match [$true {state $boundary}, $false {index}])
+  ]
+}.
+
+# The last position, at most `limit`, where a grapheme starts or the text ends.
+core {last grapheme boundary in (List of Char) $characters within NaturalNumber $limit} NaturalNumber {
+  ((length of characters) at most limit) match [
+    $true {length of characters},
+    $false {
+      (((first (limit plus 1)! of characters) numbered) fold from (
+        GraphemeState [$class "CN", $pictograph (false), $joined (false), $flags (false), $boundary 0]
+      ) {(_ $accumulated) after ((_ $item) $item) at ((_ $item) $index)}) $boundary
+    }
+  ]
+}.
+
+# ---- words --------------------------------------------------------------------------------------
+
+core {U8String $class breaks a line} Boolean {["CR", "LF", "NL"] contains class}.
+# The marks that belong to the character before them.
+core {U8String $class only marks} Boolean {["Extend", "FO", "ZWJ"] contains class}.
+core {U8String $class is of a letter} Boolean {(class equals "LE") or (class equals "HL")}.
+core {U8String $class joins letters} Boolean {["ML", "MB", "SQ"] contains class}.
+core {U8String $class joins digits} Boolean {["MN", "MB", "SQ"] contains class}.
+core {U8String $class can join with a low line} Boolean {["LE", "HL", "NU", "KA"] contains class}.
+
+#   $last: The class of the character before, also when it only marks another one.
+#   $before: The class of the last character that is no mark, and `$earlier` the one before it.
+Struct [$last U8String, $before U8String, $earlier U8String, $flags Boolean, $boundary NaturalNumber] → WordState.
+
+# A character with the class of the next one that is no mark.
+Struct [$character Char, $class U8String, $next U8String] → WordCharacter.
+
+core {word characters of (List of Char) $characters} (List of WordCharacter) {
+  (reversed characters) fold from (WordAhead [$found [], $next "XX"]) {
+    _ → step.
+    value of (step $item) in (word classes) → class.
+    WordCharacter [$character (step $item), $class class, $next ((step $accumulated) $next)] → found.
+    WordAhead [
+      $found (((step $accumulated) $found) followed by [found]),
+      $next ((class only marks) match [$true {(step $accumulated) $next}, $false {class}])
+    ]
+  } → ahead.
+  reversed (ahead $found)
+}.
+Struct [$found (List of WordCharacter), $next U8String] → WordAhead.
+
+core {word goes on from WordState $state to WordCharacter $character} Boolean {
+  character $class → class.
+  character $next → next.
+  state $before → before.
+  state $earlier → earlier.
+  ((state $last) breaks a line) match [
+    $true {((state $last) equals "CR") and (class equals "LF")},
+    $false {
+      (not (class breaks a line)) and ([
+        class only marks,
+        ((state $last) equals "ZWJ") and ((character $character) is a pictograph),
+        ((state $last) equals "WSegSpace") and (class equals "WSegSpace"),
+        (before is of a letter) and (class is of a letter),
+        (before is of a letter) and ((class joins letters) and (next is of a letter)),
+        (earlier is of a letter) and ((before joins letters) and (class is of a letter)),
+        (before equals "HL") and (class equals "SQ"),
+        (before equals "HL") and ((class equals "DQ") and (next equals "HL")),
+        (earlier equals "HL") and ((before equals "DQ") and (class equals "HL")),
+        (before equals "NU") and ((class equals "NU") or (class is of a letter)),
+        (before is of a letter) and (class equals "NU"),
+        (before equals "NU") and ((class joins digits) and (next equals "NU")),
+        (earlier equals "NU") and ((before joins digits) and (class equals "NU")),
+        (before equals "KA") and (class equals "KA"),
+        ((before equals "EX") or (before can join with a low line)) and (class equals "EX"),
+        (before equals "EX") and (class can join with a low line),
+        (state $flags) and (class equals "RI")
+      ] contains (true))
+    }
+  ]
+}.
+
+core {WordState $state after WordCharacter $character at NaturalNumber $index} WordState {
+  character $class → class.
+  (word goes on from state to character) match [$true {state $boundary}, $false {index}] → boundary.
+  ((class only marks) and (not ((state $last) breaks a line))) match [
+    $true {state with [$last class, $boundary boundary]},
+    $false {
+      WordState [
+        $last class,
+        $before class,
+        $earlier (state $before),
+        $flags ((class equals "RI") and (not (state $flags))),
+        $boundary boundary
+      ]
+    }
+  ]
+}.
+
+# The last position, at most `limit`, where a word starts, or a space or a mark between two words. Texts of Thai and
+# other languages that write no spaces between words have one between any two letters, since the rules have no
+# dictionaries.
+core {last word boundary in (List of Char) $characters within NaturalNumber $limit} NaturalNumber {
+  ((length of characters) at most limit) match [
+    $true {length of characters},
+    $false {
+      (((word characters of characters; first (limit plus 1)! of _) numbered) fold from (
+        WordState [$last "LF", $before "LF", $earlier "XX", $flags (false), $boundary 0]
+      ) {(_ $accumulated) after ((_ $item) $item) at ((_ $item) $index)}) $boundary
+    }
+  ]
+}.
+
+# ---- sentences ----------------------------------------------------------------------------------
+
+core {U8String $class ends a paragraph} Boolean {["SE", "CR", "LF"] contains class}.
+
+#   $mark: The class of the mark that can end the sentence here (`AT` for a point, `ST` for the others), or none.
+#   $closed: What came after the mark: 0 for nothing, 1 for quotes and brackets, 2 for spaces.
+#   $afterLetter: Whether the mark comes right after a letter that has a case.
+#   $end: Where the first sentence ends.
+Struct [
+  $last U8String,
+  $letter Boolean,
+  $mark U8String?,
+  $closed NaturalNumber,
+  $afterLetter Boolean,
+  $end NaturalNumber?
+] → SentenceState.
+
+# Whether the first letter, end of a paragraph or mark at the end of a sentence from here on is a small letter.
+core {small letters ahead of (List of U8String) $classes} (List of Boolean) {
+  running fold of (reversed classes) from (false) by {
+    _ → step.
+    step $item → class.
+    (class equals "LO") match [
+      $true {true},
+      $false {(["LE", "UP", "SE", "CR", "LF", "ST", "AT"] contains class) match [$true {false}, $false {step $accumulated}]}
+    ]
+  }; reversed _
+}.
+
+core {sentence ends in SentenceState $state before U8String $class with small letter Boolean $smallLetterAhead} Boolean {
+  ((state $last) ends a paragraph) match [
+    $true {not (((state $last) equals "CR") and (class equals "LF"))},
+    $false {
+      (state $mark) match [
+        $none {false},
+        $some {
+          _ equals "AT" → point.
+          (state $closed) equals 0 → rightAfter.
+          not ([
+            ["EX", "FO", "SC", "AT", "ST", "SP", "SE", "CR", "LF"] contains class,
+            ((state $closed) less than 2) and (class equals "CL"),
+            point and smallLetterAhead,
+            point and (rightAfter and (class equals "NU")),
+            point and (rightAfter and ((state $afterLetter) and (class equals "UP")))
+          ] contains (true))
+        }
+      ]
+    }
+  ]
+}.
+
+core {SentenceState $state after U8String $class} SentenceState {
+  ((["EX", "FO"] contains class) and (not ((state $last) ends a paragraph))) match [
+    $true {state},
+    $false {
+      state with [$last class, $letter ((class equals "UP") or (class equals "LO"))] → next.
+      (state $mark) match [$none {false}, $some {true}] → marked.
+      ((class equals "AT") or (class equals "ST")) match [
+        $true {next with [$mark class, $closed 0, $afterLetter (state $letter)]},
+        $false {
+          (marked and ((class equals "CL") and ((state $closed) less than 2))) match [
+            $true {next with [$closed 1]},
+            $false {(marked and (class equals "SP")) match [$true {next with [$closed 2]}, $false {next with [$mark (nothing)]}]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# Where the first sentence of a text ends, with the spaces after it.
+core {end of first sentence in (List of Char) $characters} NaturalNumber {
+  characters map {value of _ in (sentence classes)} → classes.
+  ((classes paired with (small letters ahead of classes)) numbered) fold from (
+    SentenceState [$last "XX", $letter (false), $mark (nothing), $closed 0, $afterLetter (false), $end (nothing)]
+  ) {
+    _ → step.
+    step $accumulated → state.
+    step $item → place.
+    (state $end) match [
+      $some {state},
+      $none {
+        (sentence ends in state before ((place $item) $first) with small letter ((place $item) $second)) match [
+          $true {state with [$end (place $index)]},
+          $false {state after ((place $item) $first)}
+        ]
+      }
+    ]
+  } → state.
+  (state $end) match [$none {length of characters}, $some {_}]
+}.
