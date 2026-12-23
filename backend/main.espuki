@@ -180,7 +180,8 @@ shell {App $app answering TauriRequest $request after App $before} App {
   shown
 }.
 
-# Works on one request after another until the window closes, and then saves the last changes.
+# Works on one request after another until the window closes, and then saves the last changes. Each turn is a tail call,
+# so the program can run for any time.
 shell {serve App $app} Nothing {
   next tauri message; match [
     $invalid {throw (_ $message)},
@@ -196,7 +197,7 @@ shell {serve App $app} Nothing {
         }
       ]
     }
-  ].
+  ]
 }.
 core {failure of App $app} U8String? {
   (((app $editor) $saving) $failed) match [

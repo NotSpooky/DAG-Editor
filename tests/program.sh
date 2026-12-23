@@ -68,3 +68,8 @@ ask open "$(event startAnew)" "$(event loadExample)" save > /dev/null
 has "$name" 'not json' < "$(ls "$folder"/workspace.json.unreadable-*)"
 has "$name" '"idea"' < "$file"
 passed "$name"
+
+# More requests than the calls that can wait for each other in an Espuki program (100000).
+name=should_run_for_any_number_of_requests
+seq 100100 | sed "s/$/${tab}nothing${tab}null/" | "$program" | grep -c '^refusal' | has "$name" '^100100$'
+passed "$name"
