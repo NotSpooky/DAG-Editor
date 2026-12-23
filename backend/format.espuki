@@ -1,0 +1,624 @@
+# The JSON form of all of the graphs, which the file of the app and the exported files have. It is the one of the web
+# app, so the files of each one open in the other. A file can come from anywhere, so reading one checks each value, the
+# rules of a graph (backend/document.espuki) and the ones of the links between graphs (backend/workspace.espuki).
+#
+# Files of every earlier version still open: version 1 has one graph whose nodes have no tags, version 2 adds the tags,
+# version 3 the categories, and version 4 has several graphs with names, the tabs and the graphs that nodes open into. A
+# file of versions 1 to 3 gives one graph in one tab.
+import "algorithms" only [{_ repeated _}].
+import "json".
+import "math" only [{floor of _}].
+import "configuration.espuki".
+import "document.espuki" only [{links of _}].
+import "names.espuki" only [{problem of the categories _}].
+import "order.espuki" only [{order of _ among _}].
+import "tags.espuki" only [{tag in _}].
+import "types.espuki".
+import "unicode.espuki" only [{lowercase of _}, {units of _}].
+import "workspace.espuki" only [{graph name in _}, {graphs in a loop of _}, {name of a new graph}].
+
+core {format name} U8String {"visualizador-dags"}.
+core {format version} NaturalNumber {4}.
+
+# ---- writing ------------------------------------------------------------------------------------
+
+# A text as JSON has it. Only the characters that JSON does not allow have an escape, so people can read the files.
+core {quoted U8String $text} U8String {
+  (List of Char) of text; map {
+    _ → character.
+    NaturalNumber of character → code.
+    ((code less than 32) or ((code equals 34) or (code equals 92))) match [
+      $true {(json of (U8String of character)) $text; (List of Char) of _; _ without first 1; _ without last 1; U8String of _},
+      $false {U8String of character}
+    ]
+  }; separated by "" → escaped.
+  ["\"", escaped, "\""] separated by ""
+}.
+# A number without a fraction when it is a whole one.
+core {written Float64 $number} U8String {
+  ((number equals (floor of number)) and ((absolute value of number) less than 9007199254740992.0)) match [
+    $true {U8String of (rounded number)!},
+    $false {U8String of number}
+  ]
+}.
+
+# The lines of a list or of an object, with two spaces more for each level.
+core {U8String $opening around (List of U8String) $lines closed by U8String $closing at depth NaturalNumber $depth} U8String {
+  ((length of lines) equals 0) match [
+    $true {opening joined with closing},
+    $false {
+      ("  " repeated depth) separated by "" → margin.
+      [opening, "\n", (lines map {[margin, "  ", _] separated by ""}) separated by ",\n", "\n", margin, closing] separated by ""
+    }
+  ]
+}.
+core {written list of (List of U8String) $items at depth NaturalNumber $depth} U8String {"[" around items closed by "]" at depth depth}.
+# A member of an object with its value, which is already JSON.
+Struct [$name U8String, $value U8String] → Member.
+core {written (List of Member) $members at depth NaturalNumber $depth} U8String {
+  "{" around (members map {[quoted (_ $name), ": ", _ $value] separated by ""}) closed by "}" at depth depth
+}.
+
+core {written GraphNode $node} U8String {
+  (node $pinnedPosition) match [
+    $none {"null"},
+    $some {[Member [$name "x", $value (written (_ $x))], Member [$name "y", $value (written (_ $y))]]; written _ at depth 5}
+  ] → position.
+  (node $subgraph) match [$none {"null"}, $some {quoted (U8String of _)}] → subgraph.
+  written [
+    Member [$name "id", $value (quoted (U8String of (node $id)))],
+    Member [$name "description", $value (quoted (node $description))],
+    Member [$name "details", $value (quoted (node $details))],
+    Member [$name "pinnedPosition", $value position],
+    Member [$name "tags", $value (written list of ((node $tags) map {quoted _}) at depth 5)],
+    Member [$name "subgraph", $value subgraph]
+  ] at depth 4
+}.
+core {written GraphEdge $edge} U8String {
+  (edge $category) match [$none {"null"}, $some {quoted (U8String of _)}] → category.
+  written [
+    Member [$name "source", $value (quoted (U8String of (edge $source)))],
+    Member [$name "target", $value (quoted (U8String of (edge $target)))],
+    Member [$name "category", $value category]
+  ] at depth 4
+}.
+core {written EdgeCategory $category} U8String {
+  written [
+    Member [$name "id", $value (quoted (U8String of (category $id)))],
+    Member [$name "name", $value (quoted (category $name))],
+    Member [$name "style", $value (U8String of (category $style))]
+  ] at depth 4
+}.
+core {written WorkspaceGraph $graph} U8String {
+  graph $document → document.
+  written [
+    Member [$name "id", $value (quoted (U8String of (graph $id)))],
+    Member [$name "name", $value (quoted (graph $name))],
+    Member [$name "nodes", $value (written list of ((document $nodes) map {written _}) at depth 3)],
+    Member [$name "edges", $value (written list of ((document $edges) map {written _}) at depth 3)],
+    Member [$name "categories", $value (written list of ((document $categories) map {written _}) at depth 3)]
+  ] at depth 2
+}.
+core {text of Workspace $workspace} U8String {
+  written [
+    Member [$name "format", $value (quoted (format name))],
+    Member [$name "version", $value (U8String of (format version))],
+    Member [$name "graphs", $value (written list of ((workspace $graphs) map {written _}) at depth 1)],
+    Member [$name "tabs", $value (written list of ((workspace $tabs) map {quoted (U8String of _)}) at depth 1)],
+    Member [$name "activeTab", $value (quoted (U8String of (workspace $activeTab)))]
+  ] at depth 0
+}.
+
+# ---- reading ------------------------------------------------------------------------------------
+
+# A value of a file with the first problem of it, if it has one. A value with a problem holds something else in its
+# place, so that the code can go on, and the first problem of the whole file is the one that counts.
+core {Read of Type $valueType} Type {Struct [$value valueType, $problem (U8String?)]}.
+core {first of the problems (List of (U8String?)) $problems} U8String? {
+  (first of problems where {_ exists}) match [$none {nothing}, $some {_}]
+}.
+core {problem at U8String $path because U8String $expected should be there and not U8String $found} U8String {
+  ["Invalid graph at ", path, ": expected ", expected, ", found ", found, "."] separated by ""
+}.
+core {none if Boolean $valid or U8String $problem} U8String? {valid match [$true {nothing}, $false {problem}]}.
+
+# What a value is, for a message. It never has the text of the user, which could be very long.
+core {description of (Json?) $value} U8String {
+  value match [
+    $none {"nothing"},
+    $some {
+      _ → json.
+      (kind of json) match [
+        $null {"null"},
+        $boolean {(truth of json)! match [$true {"boolean true"}, $false {"boolean false"}]},
+        $number {"number " joined with (number text of json)!},
+        $text {["a text of ", U8String of (units of ((List of Char) of (text of json)!)), " characters"] separated by ""},
+        $list {["an array of ", U8String of (length of (items of json)!), " items"] separated by ""},
+        $object {"an object"}
+      ]
+    }
+  ]
+}.
+core {(Json?) $value is null} Boolean {value match [$none {true}, $some {(kind of _) equals (JsonKind [$null (nothing)])}]}.
+
+# The members of an object that must have some names and no other ones.
+(Map [$key U8String, $value Json]) → Members.
+core {members (List of U8String) $names of (Json?) $value at U8String $path} (Read of Members) {
+  names separated by ", " → list.
+  value match [$none {nothing}, $some {members of _}] → ((Map [$key U8String, $value Json])?) read.
+  read match [
+    $none {
+      (Read of Members) [
+        $value (Members of ((Map [$key U8String, $value Json]) of [])),
+        $problem (problem at path because ("an object with " joined with list) should be there and not (description of value))
+      ]
+    },
+    $some {
+      Members of _ → members.
+      names keep {not ((members at _) exists)}; separated by ", " → missing.
+      (entries of members) map {_ $key}; keep {not (names contains _)}; separated by ", " → others.
+      (Read of Members) [$value members, $problem (first of the problems [
+        none if (missing equals "") or (problem at path because ("the fields " joined with list) should be there and not ("no " joined with missing)),
+        none if (others equals "") or (problem at path because ("only the fields " joined with list) should be there and not ("also " joined with others))
+      ])]
+    }
+  ]
+}.
+
+core {items of (Json?) $value at U8String $path up to NaturalNumber $most} (Read of (List of Json)) {
+  value match [$none {nothing}, $some {items of _}] → ((List of Json)?) read.
+  read match [
+    $none {
+      (Read of (List of Json)) [$value [], $problem (problem at path because "an array" should be there and not (description of value))]
+    },
+    $some {
+      _ → list.
+      U8String of (length of list) → count.
+      (Read of (List of Json)) [$value list, $problem (none if ((length of list) at most most) or (
+        problem at path because (["at most ", U8String of most, " items"] separated by "") should be there and not (count joined with " items")
+      ))]
+    }
+  ]
+}.
+core {text of (Json?) $value at U8String $path up to NaturalNumber $longest} (Read of U8String) {
+  value match [$none {nothing}, $some {text of _}] → (U8String?) read.
+  read match [$none {false}, $some {(units of ((List of Char) of _)) at most longest}] → valid.
+  (Read of U8String) [
+    $value (valid match [$true {read!}, $false {""}]),
+    $problem (none if valid or (
+      problem at path because (["a text of at most ", U8String of longest, " characters"] separated by "") should be there and not (description of value)
+    ))
+  ]
+}.
+core {coordinate of (Json?) $value at U8String $path} (Read of Float64) {
+  value match [$none {nothing}, $some {float of _}] → (Float64?) read.
+  read match [$none {false}, $some {(absolute value of _) at most (coordinate limit)}] → valid.
+  U8String of (rounded (coordinate limit))! → limit.
+  (Read of Float64) [
+    $value (valid match [$true {read!}, $false {0.0}]),
+    $problem (none if valid or (
+      problem at path because (["a number between -", limit, " and ", limit] separated by "") should be there and not (description of value)
+    ))
+  ]
+}.
+# An integer from 0 on, also when the file writes it as `2.0`.
+core {count in (Json?) $value} NaturalNumber? {
+  value match [$none {nothing}, $some {float of _}] → (Float64?) read.
+  read match [
+    $none {nothing},
+    $some {
+      _ → number.
+      ((number at least 0.0) and ((number less than 4294967296.0) and (number equals (floor of number)))) match [
+        $true {(NaturalNumber of (rounded number)!)!},
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+core {identifier in (Json?) $value at U8String $path} (Read of U8String) {
+  text of value at path up to 64 → read.
+  (Read of U8String) [$value (read $value), $problem (first of the problems [
+    read $problem,
+    none if ((read $value) is an identifier) or (
+      problem at path because "an id made of letters, digits, \"_\" or \"-\"" should be there and not (quoted (read $value))
+    )
+  ])]
+}.
+
+# The first item of a list that the ones before it have too, with its position.
+core {repeated item of (List of U8String) $items} (Struct [$index NaturalNumber, $item U8String])? {
+  ((items numbered) fold from (Repetition [$known ((Map [$key U8String, $value Boolean]) of []), $found (nothing)]) {
+    _ → step.
+    step $accumulated → state.
+    (step $item) $item → item.
+    ((state $known) at item) match [
+      $none {state with [$known ((state $known) with item as (true))]},
+      $some {(state $found) match [$none {state with [$found [$index ((step $item) $index), $item item]]}, $some {state}]}
+    ]
+  }) $found
+}.
+Struct [$known (Map [$key U8String, $value Boolean]), $found ((Struct [$index NaturalNumber, $item U8String])?)] → Repetition.
+core {U8String $path at NaturalNumber $index} U8String {[path, "[", U8String of index, "]"] separated by ""}.
+
+core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
+  items of value at path up to (most tags of a node) → list.
+  (list $value) numbered; map {
+    _ → entry.
+    path at (entry $index) → place.
+    text of (entry $item) at place up to (longest tag) → read.
+    (Read of U8String) [$value (read $value), $problem (first of the problems [
+      read $problem,
+      none if ((tag in (read $value)) holds (read $value)) or (
+        problem at place because "a tag without commas, surrounding spaces, leading \"#\" or repeated spaces" should be there and not (quoted (read $value))
+      )
+    ])]
+  } → tags.
+  (repeated item of (tags map {lowercase of (_ $value)})) match [
+    $none {nothing},
+    $some {
+      problem at (path at (_ $index)) because "a tag not listed before (ignoring case)" should be there and not
+        (quoted ((tags at (_ $index)) $value))
+    }
+  ] → (U8String?) repeated.
+  (Read of (List of U8String)) [
+    $value (tags map {_ $value}),
+    $problem (first of the problems (([list $problem] followed by (tags map {_ $problem})) followed by [repeated]))
+  ]
+}.
+
+core {node in Json $value at U8String $path of version NaturalNumber $version} (Read of GraphNode) {
+  (version at least 4) match [
+    $true {(List of U8String) of ["tags", "subgraph"]},
+    $false {(version at least 2) match [$true {(List of U8String) of ["tags"]}, $false {(List of U8String) of []}]}
+  ] → added.
+  members (["id", "description", "details", "pinnedPosition"] followed by added) of value at path → read.
+  read $value → fields.
+  path joined with ".pinnedPosition" → place.
+  members ["x", "y"] of (fields at "pinnedPosition") at place → position.
+  coordinate of ((position $value) at "x") at (place joined with ".x") → x.
+  coordinate of ((position $value) at "y") at (place joined with ".y") → y.
+  (fields at "pinnedPosition") is null → free.
+  identifier in (fields at "id") at (path joined with ".id") → id.
+  text of (fields at "description") at (path joined with ".description") up to (longest description) → description.
+  text of (fields at "details") at (path joined with ".details") up to (longest details) → details.
+  (version at least 2) match [
+    $true {tags in (fields at "tags") at (path joined with ".tags")},
+    $false {(Read of (List of U8String)) [$value [], $problem (nothing)]}
+  ] → tags.
+  (fields at "subgraph") is null → alone.
+  identifier in (fields at "subgraph") at (path joined with ".subgraph") → subgraph.
+  Point [$x (x $value), $y (y $value)] → fixedAt.
+  (Read of GraphNode) [
+    $value (GraphNode [
+      $id (NodeId of (id $value)),
+      $description (description $value),
+      $details (details $value),
+      $pinnedPosition (fixedAt when (not free)),
+      $tags (tags $value),
+      $subgraph ((GraphId of (subgraph $value)) when (not alone))
+    ]),
+    $problem (first of the problems [
+      read $problem,
+      free match [$true {nothing}, $false {first of the problems [position $problem, x $problem, y $problem]}],
+      id $problem,
+      description $problem,
+      details $problem,
+      tags $problem,
+      alone match [$true {nothing}, $false {subgraph $problem}]
+    ])
+  ]
+}.
+
+core {
+  edge in Json $value at U8String $path of version NaturalNumber $version between (Map [$key U8String, $value Boolean]) $nodes with
+    (List of EdgeCategory) $categories
+} (Read of GraphEdge) {
+  (version at least 3) match [
+    $true {(List of U8String) of ["source", "target", "category"]},
+    $false {(List of U8String) of ["source", "target"]}
+  ] → names.
+  members names of value at path → read.
+  read $value → fields.
+  identifier in (fields at "source") at (path joined with ".source") → source.
+  identifier in (fields at "target") at (path joined with ".target") → target.
+  identifier in (fields at "category") at (path joined with ".category") → category.
+  (fields at "category") is null → plain.
+  (Read of GraphEdge) [
+    $value (GraphEdge [
+      $source (NodeId of (source $value)),
+      $target (NodeId of (target $value)),
+      $category ((CategoryId of (category $value)) when (not plain))
+    ]),
+    $problem (first of the problems [
+      read $problem,
+      source $problem,
+      target $problem,
+      unknown id (source $value) at (path joined with ".source") when ((nodes at (source $value)) exists) where "the id of a node in the graph",
+      unknown id (target $value) at (path joined with ".target") when ((nodes at (target $value)) exists) where "the id of a node in the graph",
+      none if (not ((source $value) equals (target $value))) or (
+        problem at path because "an edge between two different nodes" should be there and not ("a self-loop on " joined with (quoted (source $value)))
+      ),
+      plain match [
+        $true {nothing},
+        $false {
+          first of the problems [
+            category $problem,
+            unknown id (category $value) at (path joined with ".category") when (categories any {(U8String of (_ $id)) equals (category $value)})
+              where "null or the id of a category of the graph"
+          ]
+        }
+      ]
+    ])
+  ]
+}.
+# A problem unless something with an identifier exists.
+core {unknown id U8String $id at U8String $path when Boolean $known where U8String $expected} U8String? {
+  none if known or (problem at path because expected should be there and not ("unknown id " joined with (quoted id)))
+}.
+
+core {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCategory)) {
+  items of value at path up to (most categories) → list.
+  (list $value) numbered; map {
+    _ → entry.
+    path at (entry $index) → place.
+    members ["id", "name", "style"] of (entry $item) at place → read.
+    read $value → fields.
+    count in (fields at "style") → style.
+    style match [$none {false}, $some {_ less than (most categories)}] → known.
+    identifier in (fields at "id") at (place joined with ".id") → id.
+    text of (fields at "name") at (place joined with ".name") up to (longest category name) → name.
+    U8String of ((most categories) minus 1)! → last.
+    (Read of EdgeCategory) [
+      $value (EdgeCategory [
+        $id (CategoryId of (id $value)),
+        $name (name $value),
+        $style (style match [$none {0}, $some {_}])
+      ]),
+      $problem (first of the problems [
+        read $problem,
+        none if known or (
+          problem at (place joined with ".style") because ("an integer from 0 to " joined with last) should be there and not
+            (description of (fields at "style"))
+        ),
+        id $problem,
+        name $problem
+      ])
+    ]
+  } → categories.
+  categories map {_ $value} → values.
+  (problem of the categories values) match [
+    $none {nothing},
+    $some {["Invalid graph at ", path, ": ", _, "."] separated by ""}
+  ] → (U8String?) invalid.
+  (Read of (List of EdgeCategory)) [
+    $value values,
+    $problem (first of the problems (([list $problem] followed by (categories map {_ $problem})) followed by [invalid]))
+  ]
+}.
+
+# The nodes, edges and categories of a graph. `prefix` comes before the names of its fields in the messages.
+core {graph in Members $fields after U8String $prefix of version NaturalNumber $version} (Read of GraphDocument) {
+  (version at least 3) match [
+    $true {categories in (fields at "categories") at (prefix joined with "categories")},
+    $false {(Read of (List of EdgeCategory)) [$value [], $problem (nothing)]}
+  ] → categories.
+  prefix joined with "nodes" → nodesPath.
+  items of (fields at "nodes") at nodesPath up to (most nodes) → nodeList.
+  (nodeList $value) numbered; map {node in (_ $item) at (nodesPath at (_ $index)) of version version} → nodes.
+  nodes map {U8String of ((_ $value) $id)} → ids.
+  (repeated item of ids) match [
+    $none {nothing},
+    $some {
+      problem at ((nodesPath at (_ $index)) joined with ".id") because "an id not used by another node" should be there and not
+        ("duplicate " joined with (quoted (_ $item)))
+    }
+  ] → (U8String?) repeatedNode.
+  ids fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → known.
+  prefix joined with "edges" → edgesPath.
+  items of (fields at "edges") at edgesPath up to (most edges) → edgeList.
+  (edgeList $value) numbered; map {
+    edge in (_ $item) at (edgesPath at (_ $index)) of version version between known with (categories $value)
+  } → edges.
+  (repeated item of (edges map {key of (_ $value)})) match [
+    $none {nothing},
+    $some {
+      _ $index → index.
+      (edges at index) $value → edge.
+      problem at (edgesPath at index) because "a connection not listed before" should be there and not (
+        ["a repeated ", quoted (U8String of (edge $source)), " -> ", quoted (U8String of (edge $target))] separated by ""
+      )
+    }
+  ] → (U8String?) repeatedEdge.
+  GraphDocument [$nodes (nodes map {_ $value}), $edges (edges map {_ $value}), $categories (categories $value)] → document.
+  first of the problems (
+    (([categories $problem, nodeList $problem] followed by (nodes map {_ $problem})) followed by [repeatedNode, edgeList $problem])
+      followed by ((edges map {_ $problem}) followed by [repeatedEdge])
+  ) → problem.
+  (Read of GraphDocument) [
+    $value document,
+    # The order needs edges between nodes that exist, so it comes after everything else.
+    $problem (problem match [$some {_}, $none {problem of the order of document at edgesPath}])
+  ]
+}.
+core {problem of the order of GraphDocument $document at U8String $path} U8String? {
+  (order of (links of document) among (length of (document $nodes))) $cyclic → cyclic.
+  (first of cyclic) match [
+    $none {nothing},
+    $some {
+      [
+        "Invalid graph at ", path, ": the connections form a cycle, so ", U8String of (length of cyclic), " nodes (including ",
+        quoted (U8String of (((document $nodes) at _) $id)), ") cannot be ordered."
+      ] separated by ""
+    }
+  ]
+}.
+
+core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
+  items of value at "graphs" up to (most graphs) → list.
+  (list $value) numbered; map {
+    _ → entry.
+    "graphs" at (entry $index) → path.
+    members ["id", "name", "nodes", "edges", "categories"] of (entry $item) at path → read.
+    read $value → fields.
+    text of (fields at "name") at (path joined with ".name") up to (longest graph name) → name.
+    identifier in (fields at "id") at (path joined with ".id") → id.
+    graph in fields after (path joined with ".") of version 4 → document.
+    (Read of WorkspaceGraph) [
+      $value (WorkspaceGraph [$id (GraphId of (id $value)), $name (name $value), $document (document $value)]),
+      $problem (first of the problems [
+        read $problem,
+        name $problem,
+        none if ((graph name in (name $value)) holds (name $value)) or (
+          problem at (path joined with ".name") because "a name that is not empty, without surrounding or repeated spaces" should be there and not
+            (quoted (name $value))
+        ),
+        id $problem,
+        document $problem
+      ])
+    ]
+  } → graphs.
+  graphs map {_ $value} → values.
+  values map {U8String of (_ $id)} → ids.
+  (repeated item of ids) match [
+    $none {nothing},
+    $some {
+      problem at (("graphs" at (_ $index)) joined with ".id") because "an id not used by another graph" should be there and not
+        ("duplicate " joined with (quoted (_ $item)))
+    }
+  ] → (U8String?) repeated.
+  flattened (values numbered; map {
+    _ → entry.
+    ("graphs" at (entry $index)) joined with ".nodes" → path.
+    ((entry $item) $document) $nodes → nodes.
+    nodes numbered; map {
+      _ → place.
+      ((place $item) $subgraph) match [$none {""}, $some {U8String of _}] → link.
+      unknown id link at ((path at (place $index)) joined with ".subgraph") when ((link equals "") or (ids contains link)) where
+        "null or the id of a graph of the file"
+    }
+  }) → links.
+  first of the problems (
+    [list $problem, none if ((length of (list $value)) greater than 0) or (
+      problem at "graphs" because "at least one graph" should be there and not "none"
+    )] followed by (((graphs map {_ $problem}) followed by [repeated]) followed by links)
+  ) → problem.
+  (Read of (List of WorkspaceGraph)) [$value values, $problem (problem match [$some {_}, $none {problem of the links of values}])]
+}.
+core {problem of the links of (List of WorkspaceGraph) $graphs} U8String? {
+  graphs in a loop of graphs → looping.
+  (first of looping) match [
+    $none {nothing},
+    $some {
+      [
+        "Invalid graph at graphs: the subgraph links form a loop, so ", U8String of (length of looping), " graphs (including ", quoted (_ $name),
+        ") would contain themselves."
+      ] separated by ""
+    }
+  ]
+}.
+
+core {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields} (Read of Workspace) {
+  graphs map {U8String of (_ $id)} → ids.
+  items of (fields at "tabs") at "tabs" up to (most graphs) → list.
+  (list $value) numbered; map {
+    _ → entry.
+    "tabs" at (entry $index) → path.
+    identifier in (entry $item) at path → id.
+    (Read of U8String) [$value (id $value), $problem (first of the problems [
+      id $problem,
+      unknown id (id $value) at path when (ids contains (id $value)) where "the id of a graph of the file"
+    ])]
+  } → tabs.
+  tabs map {_ $value} → open.
+  (repeated item of open) match [
+    $none {nothing},
+    $some {
+      problem at ("tabs" at (_ $index)) because "a graph not opened in another tab" should be there and not ("a repeated " joined with (quoted (_ $item)))
+    }
+  ] → (U8String?) repeated.
+  identifier in (fields at "activeTab") at "activeTab" → active.
+  (Read of Workspace) [
+    $value (Workspace [$graphs graphs, $tabs (open map {GraphId of _}), $activeTab (GraphId of (active $value))]),
+    $problem (first of the problems (([list $problem] followed by (tabs map {_ $problem})) followed by [
+      none if ((length of open) greater than 0) or (problem at "tabs" because "at least one open graph" should be there and not "none"),
+      repeated,
+      active $problem,
+      none if (open contains (active $value)) or (
+        problem at "activeTab" because "the id of a graph listed in tabs" should be there and not (quoted (active $value))
+      )
+    ]))
+  ]
+}.
+
+core {names of the fields of version NaturalNumber $version} (List of U8String) {
+  (version at least 4) match [
+    $true {["format", "version", "graphs", "tabs", "activeTab"]},
+    $false {
+      (version at least 3) match [
+        $true {["format", "version", "nodes", "edges", "categories"]},
+        $false {["format", "version", "nodes", "edges"]}
+      ]
+    }
+  ]
+}.
+
+core {workspace in Json $json of version NaturalNumber $version called U8String $name} (Read of Workspace) {
+  members (names of the fields of version version) of json at "the top level" → root.
+  root $value → fields.
+  (fields at "format") match [$none {false}, $some {(text of _) holds (format name)}] → known.
+  none if known or (
+    problem at "format" because (quoted (format name)) should be there and not (description of (fields at "format"))
+  ) → otherFormat.
+  (version at least 4) match [
+    $true {
+      graphs in (fields at "graphs") → graphs.
+      workspace of (graphs $value) with tabs in fields → workspace.
+      (Read of Workspace) [$value (workspace $value), $problem (first of the problems [graphs $problem, workspace $problem])]
+    },
+    $false {
+      graph in fields after "" of version version → document.
+      GraphId of "graph" → id.
+      WorkspaceGraph [$id id, $name name, $document (document $value)] → graph.
+      (Read of Workspace) [$value (Workspace [$graphs [graph], $tabs [id], $activeTab id]), $problem (document $problem)]
+    }
+  ] → workspace.
+  (Read of Workspace) [
+    $value (workspace $value),
+    $problem (first of the problems [root $problem, otherFormat, workspace $problem])
+  ]
+}.
+
+# The graphs of a file, or its first problem as a sentence for the user. A file of an earlier version has one graph,
+# which gets the name `name`.
+core {workspace from U8String $text (called U8String $name or (name of a new graph))} (Validated of Workspace) {
+  (json value of text) match [
+    $invalid {(Validated of Workspace) [$invalid (ValidationError [$message (["The graph is not valid JSON: ", _ $message, "."] separated by "")])]},
+    $valid {
+      _ → json.
+      (field "version" of json) match [$none {format version}, $some {(count in _) match [$none {0}, $some {_}]}] → version.
+      (version equals 0) match [
+        $true {
+          (Read of Workspace) [
+            $value (Workspace [$graphs [], $tabs [], $activeTab (GraphId of "graph")]),
+            $problem (problem at "version" because "a positive integer" should be there and not (description of (field "version" of json)))
+          ]
+        },
+        $false {
+          (version greater than (format version)) match [
+            $true {
+              (Read of Workspace) [$value (Workspace [$graphs [], $tabs [], $activeTab (GraphId of "graph")]), $problem ([
+                "The graph uses format version ", U8String of version, ", written by a newer release of the editor; this release reads up to version ",
+                U8String of (format version), "."
+              ] separated by "")]
+            },
+            $false {workspace in json of version version called name}
+          ]
+        }
+      ] → read.
+      (read $problem) match [
+        $none {(Validated of Workspace) [$valid (read $value)]},
+        $some {(Validated of Workspace) [$invalid (ValidationError [$message _])]}
+      ]
+    }
+  ]
+}.

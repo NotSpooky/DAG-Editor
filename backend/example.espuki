@@ -1,0 +1,66 @@
+# The graph that an empty canvas offers as an example. It shows short and long texts, tags, categories, a node that two
+# others need and an edge that crosses several layers.
+import "document.espuki".
+import "node_text.espuki" only [NodeText].
+import "types.espuki".
+
+Struct [$id U8String, $description U8String, $details U8String, $tags (List of U8String)] → ExampleNode.
+# An edge without a category has an empty one.
+Struct [$source U8String, $target U8String, $category U8String] → ExampleEdge.
+
+core {example nodes} (List of ExampleNode) {
+  [
+    ExampleNode [$id "idea", $description "Define the product idea.", $details "", $tags ["planning"]],
+    ExampleNode [
+      $id "research",
+      $description "Interview ten potential users.",
+      $details "Recruit people who already solve the problem with spreadsheets or paper. Ask them to walk through the last time they did it, note every workaround, and avoid pitching the idea until the end of the session.",
+      $tags ["research", "users"]
+    ],
+    ExampleNode [$id "stack", $description "Choose the tech stack.", $details "", $tags ["engineering", "planning"]],
+    ExampleNode [$id "sketch", $description "Sketch the main screens on paper.", $details "", $tags ["design"]],
+    ExampleNode [$id "prototype", $description "Build a clickable prototype.", $details "", $tags ["design", "engineering"]],
+    ExampleNode [$id "tests", $description "Write automated tests for the core flows.", $details "", $tags ["engineering", "quality"]],
+    ExampleNode [
+      $id "usability",
+      $description "Run a usability test with five users.",
+      $details "Give every participant the same three tasks and stay silent while they work. Record where they hesitate, count the tasks completed without help, and compare the findings with the problems collected during the interviews.",
+      $tags ["research", "users", "quality"]
+    ],
+    ExampleNode [$id "beta", $description "Launch the private beta.", $details "", $tags ["launch", "users"]]
+  ]
+}.
+core {example edges} (List of ExampleEdge) {
+  [
+    ExampleEdge [$source "idea", $target "research", $category ""],
+    ExampleEdge [$source "idea", $target "stack", $category ""],
+    ExampleEdge [$source "research", $target "sketch", $category "informs"],
+    ExampleEdge [$source "sketch", $target "prototype", $category ""],
+    ExampleEdge [$source "stack", $target "prototype", $category "requires"],
+    ExampleEdge [$source "prototype", $target "tests", $category "requires"],
+    ExampleEdge [$source "prototype", $target "usability", $category ""],
+    ExampleEdge [$source "research", $target "usability", $category "informs"],
+    ExampleEdge [$source "tests", $target "beta", $category "requires"],
+    ExampleEdge [$source "usability", $target "beta", $category ""]
+  ]
+}.
+
+core {example document} GraphDocument {
+  (example nodes) fold from (empty document) {
+    _ → step.
+    step $item → node.
+    NodeId of (node $id) → id.
+    ((step $accumulated) with a node id saying (NodeText [$description (node $description), $details (node $details)])) with id tagged (node $tags)
+  } → nodes.
+  (nodes with a category (CategoryId of "requires") called "Requires") with a category (CategoryId of "informs") called "Informs" → document.
+  (example edges) fold from document {
+    _ → step.
+    step $item → edge.
+    EdgeEnds [$source (NodeId of (edge $source)), $target (NodeId of (edge $target))] → ends.
+    (step $accumulated) with an edge ends → connected.
+    ((edge $category) equals "") match [
+      $true {connected},
+      $false {connected with the edge ends in (CategoryId of (edge $category))}
+    ]
+  }
+}.

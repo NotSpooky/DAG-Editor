@@ -1,0 +1,90 @@
+# Tests of the texts of a graph: backend/node_text.espuki, backend/names.espuki and backend/tags.espuki.
+import "algorithms" only [{_ repeated _}].
+import "../backend/document.espuki" only [{_ with a node _ saying _}, {_ with _ tagged _}].
+import "../backend/names.espuki".
+import "../backend/node_text.espuki".
+import "../backend/tags.espuki".
+import "../backend/types.espuki" only [{empty document}, CategoryId, EdgeCategory, NodeId, GraphDocument].
+import "checks.espuki".
+
+core {U8String $text times NaturalNumber $count} U8String {(text repeated count) separated by ""}.
+core {parts of U8String $text} U8String {
+  split of text up to 180 → split.
+  [(split $text) $description, "|", (split $text) $details, "|", U8String of (split $detailsStart)] separated by ""
+}.
+core {description of U8String $text} U8String {((split of text up to 180) $text) $description}.
+core {final U8String $description and U8String $details} U8String {
+  final form of (NodeText [$description description, $details details]) up to 180 → text.
+  [text $description, "|", text $details] separated by ""
+}.
+core {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
+core {tagged (List of (List of U8String)) $lists} GraphDocument {
+  lists fold from (empty document) {
+    _ → step.
+    NodeId of (U8String of (length of ((step $accumulated) $nodes))) → id.
+    ((step $accumulated) with a node id saying (NodeText [$description "", $details ""])) with id tagged (step $item)
+  }
+}.
+
+core {results} (List of TestResult) {
+  "Then ship it carefully. " times 8 → ship.
+  "東京は日本の首都です" times 20 → tokyo.
+  (split of tokyo up to 180) $text → cut.
+  ("word " times 35) joined with "words!" → marked.
+  ["Zeta", "alpha"] → first.
+  [
+    test "should keep the whole text when it fits in the description" expects ("x" times 180; joined with "||180") and finds (parts of ("x" times 180)),
+    test "should describe a node by its first sentence when the text is too long" expects
+      (["Plan the release.|", ship, "|18"] separated by "") and finds (parts of ("Plan the release. " joined with ship)),
+    test "should end the description after a question when the text is in Spanish" expects "¿Qué hacemos primero?" and finds (
+      description of ("¿Qué hacemos primero? " joined with ("Revisar los requisitos del cliente. " times 6))
+    ),
+    test "should cut after a whole word when the first sentence is too long" expects
+      (["word" , " word" times 35, "|", "word " times 8, "word.|180"] separated by "") and finds
+      (parts of (("word " times 44) joined with "word.")),
+    test "should keep a mark with its word when a long sentence is cut" expects
+      (["word", " word" times 34, "|words!|175"] separated by "") and finds (parts of marked),
+    test "should cut between words when a text has no spaces" with [
+      test "short" holds ((length of (cut $description)) at most 180),
+      test "long" holds ((length of (cut $description)) greater than 170),
+      test "whole" expects tokyo and finds ((cut $description) joined with (cut $details))
+    ],
+    test "should keep whole characters when a word is too long" expects (["😀" times 90, "|", "😀" times 10, "|180"] separated by "") and finds
+      (parts of ("😀" times 100)),
+    test "should find where the details start when the text starts with spaces" expects
+      (["First sentence here.|", ship, "|26"] separated by "") and finds (parts of ("   First sentence here.   " joined with ship)),
+    test "should give empty parts when a long text only has spaces" expects "||200" and finds (parts of (" " times 200)),
+    test "should end the description with the line when the first line has no mark" expects "Shopping list" and finds (
+      description of ("Shopping list\n" joined with ("milk, eggs, bread, " times 12))
+    ),
+    test "should drop a whole character when only half of it fits" expects "ab" and finds (start of "ab😀" up to 3),
+    test "should join the parts of a node when they fit in the description" expects "Title. Short body.|" and finds
+      (final " Title. " and " Short body. "),
+    test "should keep both parts of a node when they do not fit together" expects ("Summary|" joined with ("x" times 180)) and finds
+      (final "Summary" and ("x" times 180)),
+    test "should describe a node with its details when the description is empty" expects
+      (["Recovered title.|More text.", " More text." times 19] separated by "") and finds
+      (final "  " and ("Recovered title. " joined with ("More text. " times 20))),
+    test "should keep a tag in its normal form when the user types it loosely" expects "Needs review" and finds (or none (tag in "  #Needs   review ")),
+    test "should refuse a tag when it is empty or too long" expects "none none" and finds
+      ([or none (tag in " # "), or none (tag in ("x" times 41))] separated by " "),
+    test "should find every tag when commas separate them" expects "design|Q3|needs review" and finds
+      ((tags in " design, #Q3 ,, needs  review,") separated by "|"),
+    test "should refuse tags when only capital letters tell them apart" expects "\"design\" is repeated" and finds
+      (or none (problem of the tags ["Design", "design"])),
+    test "should count a tag once for each node when the spellings differ" expects "alpha alpha 2, zeta Zeta 1" and finds (
+      (tag uses in (tagged [first, ["ALPHA"], []])) map {[_ $key, _ $tag, U8String of (_ $count)] separated by " "}; separated by ", "
+    ),
+    test "should show a node when it has any tag of a filter for any" holds (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all (false)])),
+    test "should hide a node when it lacks a tag of a filter for all" holds (
+      not (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all (true)]))
+    ),
+    test "should show every node when the filter has no tags" holds (((List of U8String) of []) match (no filter)),
+    test "should give the same color when two spellings are the same tag" expects (U8String of (hue of the tag "design")) and finds
+      (U8String of (hue of the tag "Design")),
+    test "should give the first free look when a category is new" expects "1" and finds (
+      (free style in [EdgeCategory [$id (CategoryId of "a"), $name "A", $style 0], EdgeCategory [$id (CategoryId of "b"), $name "B", $style 2]]) match [$none {"none"}, $some {U8String of _}]
+    )
+  ]
+}.
+shell {main} Nothing {report (results)}.

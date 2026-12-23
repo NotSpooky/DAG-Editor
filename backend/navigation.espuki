@@ -1,0 +1,59 @@
+# The node that an arrow key goes to, and the nodes at a place or next to it.
+import "math".
+import "edge_routes.espuki" only [{half of _}, {point _ _}, CardRects].
+import "types.espuki".
+
+Sum [$up Nothing, $down Nothing, $left Nothing, $right Nothing] → Direction.
+
+core {center of Rect $rect} Point {point ((rect $x) add (half of (rect $width))) ((rect $y) add (half of (rect $height)))}.
+core {distance across Float64 $width and Float64 $height} Float64 {square root of ((square of width) add (square of height))}.
+
+# A node with how far it is, in some measure.
+Struct [$id NodeId, $distance Float64] → Candidate.
+core {nearest of (List of Candidate) $candidates} NodeId? {
+  (minimum of (candidates map {_ $distance})) match [
+    $none {nothing},
+    $some {_ → least. ((first of candidates where {(_ $distance) equals least})!) $id}
+  ]
+}.
+
+# The node whose card has its middle closest to a place.
+core {node nearest to Point $place among CardRects $cards} NodeId? {
+  nearest of ((entries of cards) map {
+    _ → entry.
+    center of (entry $value) → center.
+    Candidate [$id (entry $key), $distance (distance across ((center $x) sub (place $x)) and ((center $y) sub (place $y)))]
+  })
+}.
+
+# The node next to another one in a direction. The layers are rows, so the search takes the nearest card in a cone
+# around the direction, which is wide when it goes up or down, so the next row wins also with nodes far to the side, and
+# narrow when it goes to a side, so it stays in the row. With no card in the cone, it takes one outside, and the distance
+# to the side counts double.
+core {node Direction $direction from NodeId $start among CardRects $cards} NodeId? {
+  (cards at start) match [
+    $none {nothing},
+    $some {
+      center of _ → from.
+      direction match [$up {true}, $down {true}, $left {false}, $right {false}] → vertical.
+      vertical match [$true {2.0}, $false {0.5}] → slope.
+      (entries of cards) keep {not ((_ $key) equals start)}; map {
+        _ → entry.
+        center of (entry $value) → center.
+        (center $x) sub (from $x) → right.
+        (center $y) sub (from $y) → down.
+        direction match [$up {negative of down}, $down {down}, $left {negative of right}, $right {right}] → along.
+        vertical match [$true {absolute value of right}, $false {absolute value of down}] → across.
+        Seen [$id (entry $key), $along along, $across across]
+      }; keep {(_ $along) greater than 0.0} → ahead.
+      nearest of (ahead keep {(_ $across) at most ((_ $along) mul slope)}; map {
+        Candidate [$id (_ $id), $distance (distance across (_ $along) and (_ $across))]
+      }) → inside.
+      inside match [
+        $some {_},
+        $none {nearest of (ahead map {Candidate [$id (_ $id), $distance ((_ $along) add ((_ $across) mul 2.0))]})}
+      ]
+    }
+  ]
+}.
+Struct [$id NodeId, $along Float64, $across Float64] → Seen.

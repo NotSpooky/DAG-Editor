@@ -1,0 +1,157 @@
+# Tests of the graphs and of the links between them: backend/document.espuki, backend/order.espuki,
+# backend/workspace.espuki, backend/history.espuki and backend/example.espuki.
+import "algorithms" only [{_ repeated _}].
+import "../backend/document.espuki".
+import "../backend/history.espuki".
+import "../backend/node_text.espuki" only [NodeText].
+import "../backend/order.espuki" only [{order of _ among _}, Link].
+import "../backend/types.espuki".
+import "../backend/workspace.espuki".
+import "checks.espuki".
+
+core {edge U8String $source to U8String $target} EdgeEnds {EdgeEnds [$source (NodeId of source), $target (NodeId of target)]}.
+core {graph of U8String $names} GraphDocument {
+  names split by " "; fold from (empty document) {
+    (_ $accumulated) with a node (NodeId of (_ $item)) saying (NodeText [$description (_ $item), $details ""])
+  }
+}.
+core {chain} GraphDocument {(((graph of "a b c d") with an edge (edge "a" to "b")) with an edge (edge "b" to "c")) with an edge (edge "c" to "d")}.
+core {order U8String $links} U8String {
+  links split by " "; map {
+    (_ split by ">") map {(NaturalNumber from _)!} → ends.
+    Link [$source (ends at 0), $target (ends at 1)]
+  } → list.
+  order of list among 4 → order.
+  [(order $order) map {U8String of _}; separated by " ", (order $cyclic) map {U8String of _}; separated by " "] separated by "|"
+}.
+core {problem (ConnectionProblem?) $problem} U8String {
+  problem match [$none {"none"}, $some {_ match [$selfLoop {"itself"}, $duplicate {"duplicate"}, $cycle {"cycle"}, $edgeLimit {"limit"}]}]
+}.
+core {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
+
+core {categories U8String $names} GraphDocument {
+  names split by "," → list.
+  (list numbered) fold from ((graph of "a b") with an edge (edge "a" to "b")) {
+    (_ $accumulated) with a category (CategoryId of ("c" joined with (U8String of ((_ $item) $index)))) called ((_ $item) $item)
+  }
+}.
+core {looks of GraphDocument $document} U8String {(document $categories) map {U8String of (_ $style)}; separated by " "}.
+
+# ---- several graphs -----------------------------------------------------------------------------
+
+# A graph with the node `n`, which opens into another graph unless its name is empty.
+core {named U8String $name opening U8String $subgraph} WorkspaceGraph {
+  (GraphId of subgraph) when (not (subgraph equals "")) → link.
+  WorkspaceGraph [$id (GraphId of name), $name name, $document ((graph of "n") with (NodeId of "n") opening link)]
+}.
+# Alpha leads to Beta, and Beta to Gamma. Delta is alone.
+core {linked workspace} Workspace {
+  Workspace [
+    $graphs [named "Alpha" opening "Beta", named "Beta" opening "Gamma", named "Gamma" opening "", named "Delta" opening ""],
+    $tabs [GraphId of "Alpha", GraphId of "Delta"],
+    $activeTab (GraphId of "Delta")
+  ]
+}.
+core {link U8String $from to U8String $to} U8String {
+  problem of linking (GraphId of from) to (GraphId of to) in (documents of (linked workspace)); _ match [
+    $none {"none"},
+    $some {_ match [$itself {"itself"}, $cycle {"cycle"}]}
+  ]
+}.
+core {shown (List of ViewLevel) $levels} U8String {
+  levels map {
+    _ → level.
+    [U8String of (level $graph), (level $via) match [$none {""}, $some {" by " joined with (U8String of _)}]] separated by ""
+  }; separated by ", "
+}.
+core {imported} Workspace {
+  import of (linked workspace) as [GraphId of "f1", GraphId of "f2", GraphId of "f3", GraphId of "f4"] among ["alpha", "Beta", "Beta (2)"]
+}.
+core {names of Workspace $workspace} U8String {
+  (workspace $graphs) map {[U8String of (_ $id), _ $name] separated by ":"}; separated by ", "
+}.
+core {links of Workspace $workspace} U8String {
+  (workspace $graphs) map {(((_ $document) $nodes) at 0) $subgraph; _ match [$none {"-"}, $some {U8String of _}]}; separated by " "
+}.
+core {reused looks} U8String {
+  (categories "Blocks,Informs,Funds") without the category (CategoryId of "c1") → left.
+  [looks of left, looks of (left with a category (CategoryId of "c9") called "Reviews")] separated by ", "
+}.
+core {unlinked} U8String {
+  (named "Beta" opening "Gamma") $document → document.
+  ((document without links to (GraphId of "Gamma")) $nodes) at 0 → node.
+  [
+    ((document without links to (GraphId of "Delta")) equals document) match [$true {"true"}, $false {"false"}],
+    (node $subgraph) match [$none {"-"}, $some {U8String of _}]
+  ] separated by " "
+}.
+core {x NaturalNumber $count} U8String {("x" repeated count) separated by ""}.
+
+core {results} (List of TestResult) {
+  documents of (linked workspace) → documents.
+  TabView [$root (GraphId of "Alpha"), $path [NodeId of "n", NodeId of "n"]] → view.
+  GraphDocuments of (documents with (GraphId of "Beta") as ((named "Beta" opening "") $document)) → cut.
+  view with [$path [NodeId of "n", NodeId of "n", NodeId of "ghost"]] → long.
+  ((history of U8String from "a") to "b") to "c" → history.
+  (0 until 205) fold from (history of Integer from 0) {(_ $accumulated) to ((_ $item) plus 1)!} → counted.
+  (categories "Blocks") with the edge (edge "a" to "b") in (CategoryId of "c0") → categorized.
+  (((categorized without the category (CategoryId of "c0")) $edges) at 0) $category → uncategorized.
+  export of (GraphId of "Beta") from (linked workspace) → exported.
+  graph name from "  Build   the very very very very very very very very very very very very very long prototype " → name.
+  [
+    test "should keep the order of the list when several positions can come next" expects "1 2 3 0|" and finds (order "3>0 2>0"),
+    test "should list the positions on a cycle and after it when there is one" expects "0|1 2 3" and finds (order "0>1 1>2 2>1 2>3"),
+    test "should refuse an edge when it closes a long way" expects "cycle" and finds (problem (problem of connecting (edge "d" to "a") in (chain))),
+    test "should allow an edge when it shortens a way" expects "none" and finds (problem (problem of connecting (edge "a" to "d") in (chain))),
+    test "should refuse an edge when it is repeated or leads to its own node" expects "itself duplicate" and finds ([
+      problem (problem of connecting (edge "b" to "b") in (chain)),
+      problem (problem of connecting (edge "a" to "b") in (chain))
+    ] separated by " "),
+    test "should remove the edges of a node when it goes" expects "c>d" and finds (
+      ((chain) without the node (NodeId of "b")) $edges; map {key of _}; separated by " "
+    ),
+    test "should keep the looks of the others when a category goes" expects "0 2, 0 2 1" and finds (reused looks),
+    test "should make edges plain when their category goes" holds (not (uncategorized exists)),
+    test "should refuse the name of another category when only capitals and spaces differ" expects
+      "There is already a category called “Blocks”. none" and finds ([
+        or none (problem of naming a category "  blocks " in (categories "Blocks")),
+        or none (problem of naming a category "BLOCKS" in (categories "Blocks") instead of (CategoryId of "c0"))
+      ] separated by " "),
+    test "should refuse a new category when every look is taken" expects
+      "A graph can have at most 8 categories, one for each distinct look." and finds
+      (or none (problem of naming a category "One more" in (categories "0,1,2,3,4,5,6,7"))),
+    test "should refuse a link when it leads back to its graph" expects "itself cycle none none" and finds
+      ([link "Gamma" to "Gamma", link "Gamma" to "Alpha", link "Alpha" to "Gamma", link "Gamma" to "Delta"] separated by " "),
+    test "should find the graphs of a loop when it goes through several" expects "Alpha Beta Gamma" and finds (
+      graphs in a loop of [named "Alpha" opening "Beta", named "Beta" opening "Gamma", named "Gamma" opening "Alpha", named "Delta" opening ""];
+        map {_ $name}; separated by " "
+    ),
+    test "should follow the way of a tab when every node opens" expects "Alpha, Beta by n, Gamma by n" and finds (shown (levels of view in documents)),
+    test "should end the way of a tab when a node does not open any more" expects "Alpha, Beta by n; 1" and finds
+      ([shown (levels of long in cut), U8String of (length of ((long cut to cut) $path))] separated by "; "),
+    test "should remove the links to a graph when it goes" expects "true -" and finds (unlinked),
+    test "should export a graph with the ones that it leads to when they have links" expects "Beta:Beta, Gamma:Gamma Beta" and finds ([names of exported, U8String of (exported $activeTab)] separated by " "),
+    test "should give new names and identifiers when graphs come from a file" expects
+      "f1:Alpha (2), f2:Beta (3), f3:Gamma, f4:Delta; f2 f3 - -; f1 f4; f4" and finds ([
+        names of (imported),
+        links of (imported),
+        ((imported) $tabs) map {U8String of _}; separated by " ",
+        U8String of ((imported) $activeTab)
+      ] separated by "; "),
+    test "should shorten a name when its number does not fit" expects ((x 56) joined with " (2)") and finds (free name for (x 60) among [x 60]),
+    test "should name a graph after a long text when its node opens" expects "Build the very very very very very very very very very very…" and finds name,
+    test "should have a name for a graph when its node has no text" expects "Untitled graph" and finds (graph name from "  "),
+    test "should make a file name when a graph has marks and letters of other languages" expects "plan-q3-diseño graph" and finds
+      ([file name for the graph "Plan: Q3 / Diseño", file name for the graph "***"] separated by " "),
+    test "should go back and forth when the user undoes and redoes" expects "b a b" and finds ([
+      (undo in history) $present,
+      (undo in (undo in history)) $present,
+      (redo in (undo in (undo in history))) $present
+    ] separated by " "),
+    test "should forget what an undo left when a new change comes" holds (((length of (((undo in history) to "x") $future)) equals 0)),
+    test "should add no step when a change changes nothing" holds ((history to "c") equals history),
+    test "should forget the oldest steps when there are too many" expects "200 5" and finds
+      ([U8String of (length of (counted $past)), U8String of ((counted $past) at 0)] separated by " ")
+  ]
+}.
+shell {main} Nothing {report (results)}.

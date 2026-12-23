@@ -1,0 +1,109 @@
+# Moving and zooming the canvas. A view turns the places of the graph into places of the canvas, in pixels from its
+# corner at the top left: `canvas = graph * scale + (x, y)`.
+import "math".
+import "configuration.espuki" only [{least zoom}, {most zoom to fit}, {most zoom}, {view padding}].
+import "edge_routes.espuki" only [{greatest of _}, {least of _}, {point _ _}].
+import "types.espuki".
+
+Struct [$x Float64, $y Float64, $scale Float64] → Viewport.
+Struct [$width Float64, $height Float64] → Size.
+core {plain view} Viewport {Viewport [$x 0.0, $y 0.0, $scale 1.0]}.
+
+core {place in the graph of Point $place in Viewport $view} Point {
+  point (((place $x) sub (view $x)) div (view $scale)) (((place $y) sub (view $y)) div (view $scale))
+}.
+core {place on the canvas of Point $place in Viewport $view} Point {
+  point (((place $x) mul (view $scale)) add (view $x)) (((place $y) mul (view $scale)) add (view $y))
+}.
+
+# Zooms by a factor, within the limits, without moving what is under a place of the canvas.
+core {Viewport $view zoomed by Float64 $factor at Point $still} Viewport {
+  ((view $scale) mul factor) clamped from (least zoom) to (most zoom) → scale.
+  scale div (view $scale) → ratio.
+  Viewport [
+    $x ((still $x) sub (((still $x) sub (view $x)) mul ratio)),
+    $y ((still $y) sub (((still $y) sub (view $y)) mul ratio)),
+    $scale scale
+  ]
+}.
+
+# The smallest rectangle around some others, if there are any.
+core {bounds of (List of Rect) $rects} Rect? {
+  ((length of rects) equals 0) match [
+    $true {nothing},
+    $false {
+      least of (rects map {_ $x}) → left.
+      least of (rects map {_ $y}) → top.
+      Rect [
+        $x left,
+        $y top,
+        $width ((greatest of (rects map {(_ $x) add (_ $width)})) sub left),
+        $height ((greatest of (rects map {(_ $y) add (_ $height)})) sub top)
+      ]
+    }
+  ]
+}.
+
+# The view with a rectangle in the middle, zoomed out as much as it needs to show all of it.
+core {view of Rect $bounds in Size $canvas} Viewport {
+  larger of ((canvas $width) sub ((view padding) mul 2.0)) and 1.0 → width.
+  larger of ((canvas $height) sub ((view padding) mul 2.0)) and 1.0 → height.
+  least of [
+    width div (larger of (bounds $width) and 1.0),
+    height div (larger of (bounds $height) and 1.0),
+    most zoom to fit
+  ] → fitting.
+  fitting clamped from (least zoom) to (most zoom) → scale.
+  Viewport [
+    $x ((((canvas $width) sub ((bounds $width) mul scale)) mul 0.5) sub ((bounds $x) mul scale)),
+    $y ((((canvas $height) sub ((bounds $height) mul scale)) mul 0.5) sub ((bounds $y) mul scale)),
+    $scale scale
+  ]
+}.
+
+# Moves the view as little as it needs to show a rectangle with some space around it. A rectangle that does not fit
+# shows its corner at the top left.
+core {Viewport $view showing Rect $rect in Size $canvas} Viewport {
+  place on the canvas of (point (rect $x) (rect $y)) in view → corner.
+  view with [
+    $x ((view $x) add (move of (corner $x) with ((rect $width) mul (view $scale)) into (canvas $width))),
+    $y ((view $y) add (move of (corner $y) with ((rect $height) mul (view $scale)) into (canvas $height)))
+  ]
+}.
+core {move of Float64 $start with Float64 $length into Float64 $available} Float64 {
+  (available sub (view padding)) sub (start add length) → left.
+  ((start less than (view padding)) or (length greater than (available sub ((view padding) mul 2.0)))) match [
+    $true {(view padding) sub start},
+    $false {smaller of left and 0.0}
+  ]
+}.
+
+# How far the drawing moved between two layouts, seen from a node when both have it, or as the mean of all of the nodes
+# that they share. The view moves back by it, so that what the user looks at stays in its place.
+core {
+  drift from (Map [$key NodeId, $value Point]) $before to (Map [$key NodeId, $value Point]) $after around (NodeId?) $node
+} Point {
+  (node match [$none {nothing}, $some {move of _ from before to after}]) → (Point?) anchored.
+  anchored match [
+    $some {_},
+    $none {
+      flattened ((entries of after) map {
+        (move of (_ $key) from before to after) match [$none {(List of Point) of []}, $some {[_]}]
+      }) → moves.
+      exact Float64 of (length of moves) → count.
+      (count equals 0.0) match [
+        $true {point 0.0 0.0},
+        $false {point ((total of (moves map {_ $x})) div count) ((total of (moves map {_ $y})) div count)}
+      ]
+    }
+  ]
+}.
+core {move of NodeId $id from (Map [$key NodeId, $value Point]) $before to (Map [$key NodeId, $value Point]) $after} Point? {
+  (before at id) match [
+    $none {nothing},
+    $some {
+      _ → old.
+      (after at id) match [$none {nothing}, $some {point ((_ $x) sub (old $x)) ((_ $y) sub (old $y))}]
+    }
+  ]
+}.

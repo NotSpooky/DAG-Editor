@@ -1,0 +1,175 @@
+# Tests of backend/format.espuki: the files of every version open, and wrong ones say where the problem is.
+import "algorithms" only [{_ repeated _}].
+import "../backend/document.espuki" only [{_ with _ fixed at _}, {_ with _ opening _}, {_ with _ tagged _}].
+import "../backend/edge_routes.espuki" only [{point _ _}].
+import "../backend/example.espuki" only [{example document}].
+import "../backend/format.espuki" only [{text of _}, {workspace from _ called _}, {workspace from _}].
+import "../backend/types.espuki".
+import "checks.espuki".
+
+# JSON with `'` in the place of quotes, which is easier to read here.
+core {json U8String $text} U8String {(text split by "'") separated by "\""}.
+core {some nodes} U8String {
+  "{'id': 'a', 'description': 'Start.', 'details': '', 'pinnedPosition': null},
+   {'id': 'b', 'description': 'Finish.', 'details': 'Longer text.', 'pinnedPosition': {'x': 10.5, 'y': -20}}"
+}.
+core {some tagged nodes} U8String {
+  "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': null, 'tags': []},
+   {'id': 'b', 'description': '', 'details': '', 'pinnedPosition': null, 'tags': ['Design', 'urgent']}"
+}.
+# A file of one graph, as the versions before 4 wrote it.
+core {file of version U8String $version with U8String $nodes and U8String $edges (then U8String $more or "")} U8String {
+  json (["{'format': 'visualizador-dags', 'version': ", version, ", 'nodes': [", nodes, "], 'edges': [", edges, "]", more, "}"] separated by "")
+}.
+# A file of version 4 with the graphs `plan`, whose node opens into `build`, and `build`.
+core {plan opening U8String $subgraph} U8String {
+  [
+    "{'id': 'plan', 'name': 'Plan', 'nodes': [{'id': 'a', 'description': 'a', 'details': '', 'pinnedPosition': null, 'tags': [], 'subgraph': ",
+    subgraph, "}], 'edges': [], 'categories': []}"
+  ] separated by ""
+}.
+core {build opening U8String $subgraph} U8String {
+  [
+    "{'id': 'build', 'name': 'Build', 'nodes': [{'id': 'b', 'description': 'b', 'details': '', 'pinnedPosition': null, 'tags': [], 'subgraph': ",
+    subgraph, "}], 'edges': [], 'categories': []}"
+  ] separated by ""
+}.
+core {file of (List of U8String) $graphs (with tabs U8String $tabs or "'plan'") (showing U8String $active or "plan")} U8String {
+  json ([
+    "{'format': 'visualizador-dags', 'version': 4, 'graphs': [", graphs separated by ", ", "], 'tabs': [", tabs, "], 'activeTab': '", active, "'}"
+  ] separated by "")
+}.
+
+# The graphs of a file in a few words, or its problem.
+core {answer to U8String $file} U8String {
+  (workspace from file called "Launch") match [
+    $invalid {_ $message},
+    $valid {
+      _ → workspace.
+      (workspace $graphs) map {summary of _} → graphs.
+      [graphs separated by "; ", (workspace $tabs) map {U8String of _}; separated by " ", U8String of (workspace $activeTab)] separated by " | "
+    }
+  ]
+}.
+core {summary of WorkspaceGraph $graph} U8String {
+  graph $document → document.
+  (document $nodes) map {
+    _ → node.
+    (node $pinnedPosition) match [$none {"free"}, $some {[U8String of (_ $x), U8String of (_ $y)] separated by ","}] → place.
+    [U8String of (node $id), node $description, node $details, place, (node $tags) separated by ","] separated by "/"
+  } → nodes.
+  (document $edges) map {
+    _ → edge.
+    [key of edge, (edge $category) match [$none {"plain"}, $some {U8String of _}]] separated by ":"
+  } → edges.
+  (document $categories) map {[U8String of (_ $id), _ $name, U8String of (_ $style)] separated by ":"} → categories.
+  ([graph $name] followed by ((nodes followed by edges) followed by categories)) separated by " "
+}.
+
+core {full workspace} Workspace {
+  example document → example.
+  Workspace [
+    $graphs [
+      WorkspaceGraph [$id (GraphId of "plan"), $name "Plan \"ñ\" \\ 😀", $document (
+        (example with (NodeId of "prototype") opening (GraphId of "build")) with (NodeId of "idea") fixed at (point 10.25 -3.0)
+      )],
+      WorkspaceGraph [$id (GraphId of "build"), $name "Build", $document example],
+      WorkspaceGraph [$id (GraphId of "empty"), $name "Empty", $document (empty document)]
+    ],
+    $tabs [GraphId of "build", GraphId of "plan"],
+    $activeTab (GraphId of "plan")
+  ]
+}.
+core {small workspace} Workspace {
+  GraphId of "g" → id.
+  Workspace [$graphs [WorkspaceGraph [$id id, $name "One\ttwo", $document (empty document)]], $tabs [id], $activeTab id]
+}.
+
+core {results} (List of TestResult) {
+  file of version "1" with (some nodes) and "{'source': 'a', 'target': 'b'}" → first.
+  (["{'id': 'a', 'description': '", "x" repeated 181; separated by "", "', 'details': '', 'pinnedPosition': null}"] separated by "") → long.
+  "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': null}" → node.
+  "{'source': 'a', 'target': 'b'}" → edge.
+  "{'id': 'x', 'name': 'X', 'style': 1}, {'id': 'y', 'name': 'Y', 'style': 1}" → sameLook.
+  [
+    test "should open a file of version 1 as one graph when the first releases wrote it" expects
+      "Launch a/Start.//free/ b/Finish./Longer text./10.5,-20.0/ a>b:plain | graph | graph" and finds (answer to first),
+    test "should give the same graphs when a file of them is read" holds (
+      (workspace from (text of (full workspace))) match [$invalid {false}, $valid {_ equals (full workspace)}]
+    ),
+    test "should write a file as the web app does when the graphs are small" expects
+      "{\n  \"format\": \"visualizador-dags\",\n  \"version\": 4,\n  \"graphs\": [\n    {\n      \"id\": \"g\",\n      \"name\": \"One\\ttwo\",\n      \"nodes\": [],\n      \"edges\": [],\n      \"categories\": []\n    }\n  ],\n  \"tabs\": [\n    \"g\"\n  ],\n  \"activeTab\": \"g\"\n}"
+      and finds (text of (small workspace)),
+    test "should name the field when a description is too long" expects
+      "Invalid graph at nodes[0].description: expected a text of at most 180 characters, found a text of 181 characters." and finds
+      (answer to (file of version "1" with long and "")),
+    test "should refuse an edge when one of its nodes does not exist" expects
+      "Invalid graph at edges[0].target: expected the id of a node in the graph, found unknown id \"ghost\"." and finds
+      (answer to (file of version "1" with (some nodes) and "{'source': 'a', 'target': 'ghost'}")),
+    test "should refuse edges when they make a cycle" expects
+      "Invalid graph at edges: the connections form a cycle, so 2 nodes (including \"a\") cannot be ordered." and finds
+      (answer to (file of version "1" with (some nodes) and "{'source': 'a', 'target': 'b'}, {'source': 'b', 'target': 'a'}")),
+    test "should refuse nodes and edges when they are repeated" with [
+      test "node" expects "Invalid graph at nodes[1].id: expected an id not used by another node, found duplicate \"a\"." and finds
+        (answer to (file of version "1" with ([node, node] separated by ", ") and "")),
+      test "edge" expects "Invalid graph at edges[1]: expected a connection not listed before, found a repeated \"a\" -> \"b\"." and finds
+        (answer to (file of version "1" with (some nodes) and ([edge, edge] separated by ", ")))
+    ],
+    test "should name every field that a node lacks when there are several" expects
+      "Invalid graph at nodes[0]: expected the fields id, description, details, pinnedPosition, found no description, details, pinnedPosition." and finds
+      (answer to (file of version "1" with "{'id': 'a'}" and "")),
+    test "should refuse fields that it does not know when a file has them" expects
+      "Invalid graph at the top level: expected only the fields format, version, nodes, edges, found also title." and finds
+      (answer to (file of version "1" with (some nodes) and "" then ", 'title': 'x'")),
+    test "should refuse a place when it is too far away" expects
+      "Invalid graph at nodes[0].pinnedPosition.x: expected a number between -1000000 and 1000000, found number 1e300." and finds
+      (answer to (file of version "1" with "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': {'x': 1e300, 'y': 0}}" and "")),
+    test "should say that the app is too old when a newer one wrote the file" expects
+      "The graph uses format version 5, written by a newer release of the editor; this release reads up to version 4." and finds
+      (answer to (file of version "5" with "" and "")),
+    test "should read the tags when a file has version 2" expects "Launch a///free/ b///free/Design,urgent a>b:plain | graph | graph" and finds
+      (answer to (file of version "2" with (some tagged nodes) and edge)),
+    test "should need tags when a file has version 2" expects
+      "Invalid graph at nodes[0]: expected the fields id, description, details, pinnedPosition, tags, found no tags." and finds
+      (answer to (file of version "2" with node and "")),
+    test "should refuse tags when only capital letters tell them apart" expects
+      "Invalid graph at nodes[0].tags[1]: expected a tag not listed before (ignoring case), found \"design\"." and finds
+      (answer to (file of version "2" with "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': null, 'tags': ['Design', 'design']}" and "")),
+    test "should say where the text stops being JSON when it is not a file of the app" expects "The graph is not valid JSON: " and finds (
+      ((answer to "{ nodes: ") split by "JSON: ") at 0; joined with "JSON: "
+    ),
+    test "should read the categories when a file has version 3" expects
+      "Launch a///free/ b///free/Design,urgent a>b:blocks blocks:Blocks:5 | graph | graph" and finds (answer to (
+        file of version "3" with (some tagged nodes) and "{'source': 'a', 'target': 'b', 'category': 'blocks'}" then
+          ", 'categories': [{'id': 'blocks', 'name': 'Blocks', 'style': 5}]"
+      )),
+    test "should refuse an edge when its category does not exist" expects
+      "Invalid graph at edges[0].category: expected null or the id of a category of the graph, found unknown id \"ghost\"." and finds (answer to (
+        file of version "3" with (some tagged nodes) and "{'source': 'a', 'target': 'b', 'category': 'ghost'}" then ", 'categories': []"
+      )),
+    test "should refuse categories when two have the same look" expects "Invalid graph at categories: the look 1 is used twice." and finds
+      (answer to (file of version "3" with (some tagged nodes) and "" then ([", 'categories': [", sameLook, "]"] separated by ""))),
+    test "should name the node when it opens into a graph that the file lacks" expects
+      "Invalid graph at graphs[0].nodes[0].subgraph: expected null or the id of a graph of the file, found unknown id \"build\"." and finds
+      (answer to (file of [plan opening "'build'"])),
+    test "should refuse links when they lead back to their graph" expects
+      "Invalid graph at graphs: the subgraph links form a loop, so 2 graphs (including \"Plan\") would contain themselves." and finds
+      (answer to (file of [plan opening "'build'", build opening "'plan'"])),
+    test "should refuse tabs when they are unknown, repeated or none" with [
+      test "unknown" expects "Invalid graph at tabs[0]: expected the id of a graph of the file, found unknown id \"ghost\"." and finds
+        (answer to (file of [plan opening "null"] with tabs "'ghost'")),
+      test "repeated" expects "Invalid graph at tabs[1]: expected a graph not opened in another tab, found a repeated \"plan\"." and finds
+        (answer to (file of [plan opening "null"] with tabs "'plan', 'plan'")),
+      test "none" expects "Invalid graph at tabs: expected at least one open graph, found none." and finds
+        (answer to (file of [plan opening "null"] with tabs "")),
+      test "active" expects "Invalid graph at activeTab: expected the id of a graph listed in tabs, found \"build\"." and finds
+        (answer to (file of [plan opening "null", build opening "null"] showing "build"))
+    ],
+    test "should refuse a name when it has spaces to spare" expects
+      "Invalid graph at graphs[0].name: expected a name that is not empty, without surrounding or repeated spaces, found \" Plan \"." and finds
+      (answer to (file of ["{'id': 'plan', 'name': ' Plan ', 'nodes': [], 'edges': [], 'categories': []}"])),
+    test "should name the graph when the problem is inside one" expects "Invalid graph at graphs[0].categories: the look 1 is used twice." and finds
+      (answer to (file of [["{'id': 'plan', 'name': 'Plan', 'nodes': [], 'edges': [], 'categories': [", sameLook, "]}"] separated by ""]))
+  ]
+}.
+shell {main} Nothing {report (results)}.

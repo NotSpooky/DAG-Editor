@@ -58,3 +58,5 @@ core {U8String $text is an identifier} Boolean {
 # Whether an optional has a value, and whether it is a certain one.
 core {(Type $valueType)? $optional exists} Boolean {optional match [$none {false}, $some {true}]}.
 core {(Type $valueType)? $optional holds (valueType) $value} Boolean {optional match [$none {false}, $some {_ equals value}]}.
+# A value, or nothing when a condition does not hold.
+core {(Type $valueType) $value when Boolean $holds} valueType? {holds match [$true {value}, $false {nothing}]}.
