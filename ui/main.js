@@ -1,5 +1,7 @@
 // The page of the editor. It only draws the view that the backend gives and reports what the user does: `session.js`
 // talks with the backend, and this file gives each part of the view to the function that draws it.
+// @contract page-events
+// @contract page-view
 
 import * as canvas from './canvas.js';
 import * as cards from './cards.js';

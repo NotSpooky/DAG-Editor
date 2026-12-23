@@ -1,4 +1,6 @@
 // The dialogs of the window. The browser keeps the focus inside an open one, and gives it back when it closes.
+// @contract page-events
+// @contract page-view
 
 import { element, fill } from './dom.js';
 import { send, view } from './session.js';

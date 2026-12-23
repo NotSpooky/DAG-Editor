@@ -1,5 +1,7 @@
 // The canvas: it reports the pointer, the wheel, its size and the files that the user drops on it, and it moves the
 // graph with the view. The backend decides what each press means (`backend/gestures.espuki`).
+// @contract page-events
+// @contract page-view
 
 import { fill, element } from './dom.js';
 import { report, send, view } from './session.js';

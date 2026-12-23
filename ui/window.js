@@ -1,5 +1,7 @@
 // The parts of the window around the graph: the bars over and under it, and what floats over the canvas. Each function
 // draws one part of the view (`backend/view.espuki`).
+// @contract page-events
+// @contract page-view
 
 import { chooseFile } from './canvas.js';
 import { element, fill } from './dom.js';

@@ -7,7 +7,16 @@
   },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "visualizador-dags", "width": 640, "height": 420 }],
+    "windows": [
+      {
+        "title": "DAG editor",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 480,
+        "minHeight": 360,
+        "dragDropEnabled": false
+      }
+    ],
     "security": {
       "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost"
     }

@@ -1,6 +1,8 @@
 // The cards of the nodes, as options of the list `Nodes`. A card shows the description of its node, and the details
 // unfold under it when it is selected. The layout uses the height of the part `summary`, which never changes for that.
 // The attributes `data-node-id` and `data-part` tell `canvas.js` what is under the pointer.
+// @contract page-events
+// @contract page-view
 
 import { change, element, fill } from './dom.js';
 import { icon } from './icons.js';

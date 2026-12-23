@@ -1,6 +1,7 @@
 // The edges of the graph under the cards, the arrow that the user draws, and the samples of the looks of categories.
 // Screen readers skip the edges: each card describes its connections, and the toolbar of an edge describes it. The
 // attributes `data-source` and `data-target` tell `canvas.js` which edge is under the pointer.
+// @contract page-view
 
 import { change, element, fill } from './dom.js';
 import { view } from './session.js';

@@ -268,7 +268,7 @@ core {editor of (Validated of (Workspace?)) $saved in the session U8String $sess
       $stored workspace
     ]),
     $work []
-  ]
+  ]; _ settled
 }.
 
 # ---- the graph that shows -----------------------------------------------------------------------
