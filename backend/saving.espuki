@@ -61,7 +61,7 @@ core {Editor $editor after a failed save because U8String $reason} Editor {
     $true {failed},
     $false {
       failed complaining (
-        ["The graphs could not be saved on this computer: ", reason, " Use Export to keep a copy of your work."] separated by ""
+        "The graphs could not be saved on this computer. Use Export to keep a copy of your work. The reason: " joined with reason
       )
     }
   ]
@@ -75,8 +75,8 @@ core {Editor $editor after a failed export because U8String $reason} Editor {
 }.
 # Without a copy of the file that cannot be read, a save would destroy it.
 core {Editor $editor without saving because U8String $reason} Editor {
-  (editor with [$saving ((editor $saving) with [$disabled (true)])]) complaining ([
-    "The unreadable graphs could not be kept as a backup: ", reason,
-    " Changes will not be saved on this computer; use Export to keep them."
-  ] separated by "")
+  (editor with [$saving ((editor $saving) with [$disabled (true)])]) complaining (
+    "The unreadable graphs could not be kept as a backup, so changes will not be saved on this computer. Use Export to keep them. The reason: "
+      joined with reason
+  )
 }.
