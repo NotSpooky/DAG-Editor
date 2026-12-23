@@ -1,0 +1,155 @@
+# Tests of backend/layout.espuki: the places of the nodes, with and without fixed ones, and the ways of the edges.
+import "math".
+import "../backend/configuration.espuki" only [{node width}].
+import "../backend/edge_routes.espuki" only [{_ overlaps _}, {point _ _}, Waypoint].
+import "../backend/layout.espuki" only [{layout from _ to _ at _}, {layout of _ and _}, Layout, LayoutNode].
+import "../backend/types.espuki".
+import "checks.espuki".
+
+core {node U8String $name (at (Point?) $place or nothing)} LayoutNode {
+  LayoutNode [$id (NodeId of name), $height 50.0, $pinnedPosition place]
+}.
+# The edges of a text such as `a>b b>c`.
+core {edges U8String $text} (List of EdgeEnds) {
+  text split by " "; map {_ split by ">" → names. EdgeEnds [$source (NodeId of (names at 0)), $target (NodeId of (names at 1))]}
+}.
+core {place of U8String $name in Layout $layout} Point {((layout $positions) at (NodeId of name))!}.
+core {shown Point $place} U8String {[U8String of (place $x), U8String of (place $y)] separated by ","}.
+core {waypoints of U8String $edge in Layout $layout} (List of Waypoint) {
+  ((layout $waypoints) at edge) match [$none {(List of Waypoint) of []}, $some {_}]
+}.
+
+core {layout of U8String $nodes with U8String $edges} Layout {
+  layout of (nodes split by " "; map {node _}) and (edges edges)
+}.
+
+# ---- random graphs ------------------------------------------------------------------------------
+
+Struct [$state NaturalNumber, $nodes (List of LayoutNode), $edges (List of EdgeEnds)] → RandomGraph.
+core {random after NaturalNumber $state} NaturalNumber {
+  remainder of ((state times 1103515245)! plus 12345)! divided by 2147483648
+}.
+core {part of NaturalNumber $state} Float64 {(exact Float64 of state) div 2147483648.0}.
+core {numbered node NaturalNumber $index} NodeId {NodeId of ("n" joined with (U8String of index))}.
+# A graph whose edges go from each node to later ones, with one fixed node in each `pinnedEvery`.
+core {random graph from NaturalNumber $seed with NaturalNumber $size nodes fixing one of NaturalNumber $pinnedEvery} RandomGraph {
+  (0 until size) fold from (RandomGraph [$state seed, $nodes [], $edges []]) {
+    _ → step.
+    step $accumulated → graph.
+    step $item → index.
+    random after (graph $state) → first.
+    random after first → second.
+    random after second → third.
+    point (floor of (((part of first) mul 1200.0) sub 600.0)) (floor of ((part of second) mul 800.0)) → place.
+    ((remainder of index divided by pinnedEvery) equals 0) match [$true {place}, $false {nothing}] → (Point?) pinned.
+    LayoutNode [$id (numbered node index), $height (30.0 add (floor of ((part of third) mul 80.0))), $pinnedPosition pinned] → new.
+    (0 until index) fold from (RandomGraph [$state third, $nodes ((graph $nodes) followed by [new]), $edges (graph $edges)]) {
+      _ → inner.
+      inner $accumulated → found.
+      random after (found $state) → state.
+      ((part of state) mul (exact Float64 of index)) less than 2.2 → linked.
+      EdgeEnds [$source (numbered node (inner $item)), $target (numbered node index)] → edge.
+      found with [
+        $state state,
+        $edges (linked match [$true {(found $edges) followed by [edge]}, $false {found $edges}])
+      ]
+    }
+  }
+}.
+
+# A card in a layout.
+Struct [$id U8String, $rect Rect, $fixed Boolean] → Card.
+core {cards of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} (List of Card) {
+  layout of nodes and edges → layout.
+  nodes map {
+    _ → node.
+    place of (U8String of (node $id)) in layout → place.
+    Rect [$x (place $x), $y (place $y), $width (node width), $height (node $height)] → rect.
+    Card [$id (U8String of (node $id)), $rect rect, $fixed ((node $pinnedPosition) exists)]
+  }
+}.
+# The pairs of cards that share some place. Two fixed cards can, since the user put them there.
+core {overlaps of (List of Card) $cards} U8String {
+  flattened (cards numbered; map {
+    _ → first.
+    (cards without first ((first $index) plus 1)!) keep {
+      _ → second.
+      (((first $item) $rect) overlaps (second $rect)) and (not (((first $item) $fixed) and (second $fixed)))
+    }; map {[(first $item) $id, _ $id] separated by "/"}
+  }); separated by " "
+}.
+
+# ---- tests --------------------------------------------------------------------------------------
+
+core {uncrossed Layout $layout} Boolean {
+  ((place of "a1" in layout) $x) less than ((place of "a2" in layout) $x) → first.
+  ((place of "b1" in layout) $x) less than ((place of "b2" in layout) $x) → second.
+  first equals second
+}.
+core {results} (List of TestResult) {
+  layout of "a b c d" with "a>b a>c b>d c>d" → diamond.
+  layout of "root left middle right" with "root>left root>middle root>right" → fan.
+  ["left", "middle", "right"] map {(place of _ in fan) $x} → children.
+  layout of [node "a", node "b" at (point 913.0 377.0), node "c"] and (edges "a>b b>c") → pinned.
+  layout of [node "parent", node "pinned" at (point 2000.0 1000.0), node "child"] and (edges "parent>pinned pinned>child") → hanging.
+  (floor of ((1000.0 div (hanging $pitch)) add 0.5)) mul (hanging $pitch) → row.
+  layout of "a b c d e" with "a>b b>c c>d d>e" → natural.
+  layout of [node "a" at (point (((place of "a" in natural) $x) add 600.0) 0.0), node "b", node "c", node "d", node "e"] and
+    (edges "a>b b>c c>d d>e") → bent.
+  ["b", "c", "e"] map {((place of _ in bent) $x) sub ((place of _ in natural) $x)} → shifts.
+  layout of "a b x y" with "a>b x>y" → apart.
+  layout of [node "a" at (point -900.0 0.0), node "b", node "x", node "y"] and (edges "a>b x>y") → apartPinned.
+  random graph from 7 with 40 nodes fixing one of 6 → random.
+  layout of "a b c d" with "a>b b>c c>d a>d" → long.
+  layout of [node "a", node "b", node "c"] and (edges "a>c") → before.
+  layout of "a b c" with "a>b b>c a>c" → after.
+  layout from before to after at 0.5 → halfway.
+  layout of [node "a", node "b" at (point 2000.0 0.0), node "c"] and (edges "a>b b>c a>c") → direct.
+  [
+    test "should put every child a layer below its parents when nothing is fixed" with [
+      test "b" expects (U8String of (diamond $pitch)) and finds (U8String of ((place of "b" in diamond) $y)),
+      test "c" expects (U8String of (diamond $pitch)) and finds (U8String of ((place of "c" in diamond) $y)),
+      test "d" expects (U8String of ((diamond $pitch) mul 2.0)) and finds (U8String of ((place of "d" in diamond) $y))
+    ],
+    test "should center a parent over its children when it has several" expects ((total of children) div 3.0) within 1.0 and finds
+      ((place of "root" in fan) $x),
+    test "should uncross edges when the order of creation would cross them" holds (uncrossed (layout of "a1 a2 b2 b1" with "a1>b1 a2>b2 a1>b2")),
+    test "should keep fixed nodes where they are when the rest moves" expects "913.0,377.0" and finds (shown (place of "b" in pinned)),
+    test "should put the parent and the child of a fixed node next to its row when they are free" with [
+      test "parent" expects (U8String of (row sub (hanging $pitch))) and finds (U8String of ((place of "parent" in hanging) $y)),
+      test "child" expects (U8String of (row add (hanging $pitch))) and finds (U8String of ((place of "child" in hanging) $y))
+    ],
+    test "should bend the neighbors of a fixed node less when they are farther" holds (
+      ((600.0 greater than (shifts at 0)) and ((shifts at 0) greater than (shifts at 1))) and
+        (((shifts at 1) greater than (shifts at 2)) and ((shifts at 2) at least 0.0))
+    ),
+    test "should leave a part of the graph in its place when only another part has fixed nodes" with [
+      test "x" expects (shown (place of "x" in apart)) and finds (shown (place of "x" in apartPinned)),
+      test "y" expects (shown (place of "y" in apart)) and finds (shown (place of "y" in apartPinned))
+    ],
+    test "should move free nodes away when a fixed one is in their row" expects "" and finds (
+      overlaps of (cards of [node "a", node "b", node "c", node "blocker" at (point 0.0 0.0)] and [])
+    ),
+    test "should never put a card over another one when random graphs have fixed nodes" with (((NaturalNumber of 1) through 40) map {
+      random graph from _ with 30 nodes fixing one of 4 → graph.
+      test (U8String of (graph $state)) expects "" and finds (overlaps of (cards of (graph $nodes) and (graph $edges)))
+    }),
+    test "should give a waypoint for each layer when an edge crosses several" expects
+      ([U8String of (long $pitch), U8String of ((long $pitch) mul 2.0)] separated by " ") and finds
+      (waypoints of "a>d" in long; map {U8String of (_ $top)}; separated by " "),
+    test "should give no waypoints when an edge goes to the next layer" holds ((length of (waypoints of "a>b" in long)) equals 0),
+    test "should give the same layout when the graph is the same" holds (
+      (layout of (random $nodes) and (random $edges)) equals (layout of (random $nodes) and (random $edges))
+    ),
+    test "should move nodes in proportion when a layout changes into another" expects
+      (shown (point ((((place of "c" in before) $x) add ((place of "c" in after) $x)) div 2.0) (((place of "c" in before) $y) add ((place of "c" in after) $y); _ div 2.0)))
+      and finds (shown (place of "c" in halfway)),
+    test "should leave out waypoints until the end when their number changes" holds ((length of (waypoints of "a>c" in halfway)) equals 0),
+    test "should draw an edge directly when no card is in its way" with [
+      test "rows" holds ((((place of "c" in direct) $y) sub ((place of "a" in direct) $y)) greater than (direct $pitch)),
+      test "waypoints" holds ((length of (waypoints of "a>c" in direct)) equals 0)
+    ],
+    test "should go around a card when it is between the ends of an edge" holds ((length of (waypoints of "a>c" in after)) equals 1)
+  ]
+}.
+shell {main} Nothing {report (results)}.

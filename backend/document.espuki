@@ -1,0 +1,235 @@
+# The operations on one graph. Each one gives a new graph and asserts what it needs, so a graph always has different
+# identifiers, edges between nodes that exist, and no repeated edge and no cycle. backend/format.espuki checks the same
+# for the graphs of files. The links from a node to another graph need all of the graphs (backend/workspace.espuki).
+import "configuration.espuki" only [
+  {longest category name}, {longest description}, {longest details}, {most categories}, {most edges}, {most nodes}
+].
+import "names.espuki" only [{_ names the same as _}, {category name in _}, {free style in _}].
+import "node_text.espuki" only [NodeText].
+import "order.espuki" only [Link].
+import "tags.espuki" only [{problem of the tags _}].
+import "types.espuki".
+import "unicode.espuki" only [{units of _}].
+
+# ---- nodes and edges ----------------------------------------------------------------------------
+
+core {node NodeId $id in GraphDocument $document} GraphNode? {first of (document $nodes) where {(_ $id) equals id}}.
+core {existing node NodeId $id in GraphDocument $document} GraphNode {
+  node id in document → node.
+  assert (node exists) because "The node must be in the graph.".
+  node!
+}.
+core {GraphDocument $document has a node NodeId $id} Boolean {(document $nodes) any {(_ $id) equals id}}.
+
+core {edge EdgeEnds $edge in GraphDocument $document} GraphEdge? {first of (document $edges) where {(ends of _) equals edge}}.
+core {GraphDocument $document has an edge EdgeEnds $edge} Boolean {(document $edges) any {(ends of _) equals edge}}.
+
+core {parents of NodeId $id in GraphDocument $document} (List of NodeId) {
+  (document $edges) keep {(_ $target) equals id}; map {_ $source}
+}.
+core {children of NodeId $id in GraphDocument $document} (List of NodeId) {
+  (document $edges) keep {(_ $source) equals id}; map {_ $target}
+}.
+
+# The places of the nodes in the list of a graph.
+core {places of the nodes in GraphDocument $document} (Map [$key NodeId, $value NaturalNumber]) {
+  (Map [$key NodeId, $value NaturalNumber]) of (
+    (document $nodes) numbered; map {(Struct [$key NodeId, $value NaturalNumber]) [$key ((_ $item) $id), $value (_ $index)]}
+  )
+}.
+core {links of GraphDocument $document} (List of Link) {
+  places of the nodes in document → places.
+  (document $edges) map {Link [$source (places at (_ $source))!, $target (places at (_ $target))!]}
+}.
+
+# Whether a way of edges goes from a node to another one. A node reaches itself.
+core {NodeId $start reaches NodeId $end in GraphDocument $document} Boolean {
+  (document $edges) fold from ((Map [$key NodeId, $value (List of NodeId)]) of []) {
+    _ → step.
+    step $accumulated → found.
+    step $item → edge.
+    (found at (edge $source)) match [
+      $none {found with (edge $source) as [edge $target]},
+      $some {found with (edge $source) as (_ followed by [edge $target])}
+    ]
+  } → children.
+  ((nodes reached from [start] through children with ((Map [$key NodeId, $value Boolean]) of [[$key start, $value (true)]])) at end) match [
+    $none {false},
+    $some {_}
+  ]
+}.
+core {
+  nodes reached from (List of NodeId) $ids through (Map [$key NodeId, $value (List of NodeId)]) $children with
+    (Map [$key NodeId, $value Boolean]) $reached
+} (Map [$key NodeId, $value Boolean]) {
+  ((length of ids) equals 0) match [
+    $true {reached},
+    $false {
+      flattened (ids map {(children at _) match [$none {(List of NodeId) of []}, $some {_}]}) → next.
+      next fold from (ReachedNodes [$new [], $all reached]) {
+        _ → step.
+        step $accumulated → state.
+        step $item → id.
+        ((state $all) at id) match [
+          $some {state},
+          $none {ReachedNodes [$new ((state $new) followed by [id]), $all ((state $all) with id as (true))]}
+        ]
+      } → state.
+      nodes reached from (state $new) through children with (state $all)
+    }
+  ]
+}.
+Struct [$new (List of NodeId), $all (Map [$key NodeId, $value Boolean])] → ReachedNodes.
+
+# Why a graph cannot have a new edge.
+Sum [$selfLoop Nothing, $duplicate Nothing, $cycle Nothing, $edgeLimit Nothing] → ConnectionProblem.
+
+core {problem of connecting EdgeEnds $edge in GraphDocument $document} ConnectionProblem? {
+  assert ((document has a node (edge $source)) and (document has a node (edge $target))) because "The graph must have both nodes of the edge.".
+  ((edge $source) equals (edge $target)) match [
+    $true {ConnectionProblem [$selfLoop (nothing)]},
+    $false {
+      (document has an edge edge) match [
+        $true {ConnectionProblem [$duplicate (nothing)]},
+        $false {
+          ((edge $target) reaches (edge $source) in document) match [
+            $true {ConnectionProblem [$cycle (nothing)]},
+            $false {((length of (document $edges)) at least (most edges)) match [
+              $true {ConnectionProblem [$edgeLimit (nothing)]},
+              $false {nothing}
+            ]}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {GraphDocument $document with a node NodeId $id saying NodeText $text} GraphDocument {
+  assert (not (document has a node id)) because "The graph must not have the node already.".
+  assert ((length of (document $nodes)) less than (most nodes)) because "The graph already has as many nodes as it can.".
+  GraphNode [
+    $id id,
+    $description (text $description),
+    $details (text $details),
+    $pinnedPosition (nothing),
+    $tags [],
+    $subgraph (nothing)
+  ] → node.
+  document with [$nodes ((document $nodes) followed by [checked text of node])]
+}.
+
+core {GraphDocument $document with an edge EdgeEnds $edge} GraphDocument {
+  assert (not ((problem of connecting edge in document) exists)) because "The new edge must keep the graph without cycles, without repeated edges and within its limit.".
+  GraphEdge [$source (edge $source), $target (edge $target), $category (nothing)] → new.
+  document with [$edges ((document $edges) followed by [new])]
+}.
+core {GraphDocument $document without the edge EdgeEnds $edge} GraphDocument {
+  assert (document has an edge edge) because "The edge must be in the graph.".
+  document with [$edges ((document $edges) keep {not ((ends of _) equals edge)})]
+}.
+# Removes a node and every edge from it or into it.
+core {GraphDocument $document without the node NodeId $id} GraphDocument {
+  assert (document has a node id) because "The node must be in the graph.".
+  document with [
+    $nodes ((document $nodes) keep {not ((_ $id) equals id)}),
+    $edges ((document $edges) keep {not (((_ $source) equals id) or ((_ $target) equals id))})
+  ]
+}.
+
+core {checked text of GraphNode $node} GraphNode {
+  units of ((List of Char) of (node $description)) → description.
+  units of ((List of Char) of (node $details)) → details.
+  assert ((description at most (longest description)) and (details at most (longest details))) because "The text of a node must be within its limits.".
+  node
+}.
+
+core {
+  GraphDocument $document with NodeId $id changed by (Block [$input GraphNode, $result GraphNode]) $change
+} GraphDocument {
+  assert (document has a node id) because "The node must be in the graph.".
+  document with [$nodes ((document $nodes) map {
+    _ → node.
+    ((node $id) equals id) match [$true {change of node}, $false {node}]
+  })]
+}.
+core {GraphDocument $document with NodeId $id saying NodeText $text} GraphDocument {
+  document with id changed by {checked text of (_ with [$description (text $description), $details (text $details)])}
+}.
+core {GraphDocument $document with NodeId $id tagged (List of U8String) $tags} GraphDocument {
+  assert (not ((problem of the tags tags) exists)) because "The tags of a node must be valid.".
+  document with id changed by {_ with [$tags tags]}
+}.
+# Fixes a node at a place, or gives it back to the layout.
+core {GraphDocument $document with NodeId $id fixed at (Point?) $position} GraphDocument {
+  document with id changed by {_ with [$pinnedPosition position]}
+}.
+# Makes a node open into a graph, or into none. `problem of linking _ to _ in _` in backend/workspace.espuki tells
+# whether it can.
+core {GraphDocument $document with NodeId $id opening (GraphId?) $graph} GraphDocument {
+  document with id changed by {_ with [$subgraph graph]}
+}.
+core {GraphDocument $document with no fixed node} GraphDocument {
+  document with [$nodes ((document $nodes) map {_ with [$pinnedPosition (nothing)]})]
+}.
+
+# ---- categories ---------------------------------------------------------------------------------
+
+core {category CategoryId $id in GraphDocument $document} EdgeCategory? {first of (document $categories) where {(_ $id) equals id}}.
+core {GraphDocument $document has a category CategoryId $id} Boolean {(document $categories) any {(_ $id) equals id}}.
+
+# Why a new category cannot have a name, or the category `renamed` when there is one, as a sentence for the user.
+core {problem of naming a category U8String $text in GraphDocument $document (instead of (CategoryId?) $renamed or nothing)} U8String? {
+  (category name in text) match [
+    $none {["A category name needs 1 to ", U8String of (longest category name), " characters."] separated by ""},
+    $some {
+      _ → name.
+      (document $categories) keep {not (renamed holds (_ $id))} → others.
+      (first of others where {(_ $name) names the same as name}) match [
+        $some {["There is already a category called “", _ $name, "”."] separated by ""},
+        $none {
+          (not ((renamed exists) or ((free style in (document $categories)) exists))) match [
+            $true {["A graph can have at most ", U8String of (most categories), " categories, one for each distinct look."] separated by ""},
+            $false {nothing}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+core {GraphDocument $document with a category CategoryId $id called U8String $text} GraphDocument {
+  assert (not ((problem of naming a category text in document) exists)) because "The name of a new category must be valid.".
+  assert (not (document has a category id)) because "The identifier of a new category must be new.".
+  EdgeCategory [$id id, $name (category name in text)!, $style (free style in (document $categories))!] → category.
+  document with [$categories ((document $categories) followed by [category])]
+}.
+core {GraphDocument $document with the category CategoryId $id renamed to U8String $text} GraphDocument {
+  assert (document has a category id) because "The category must be in the graph.".
+  assert (not ((problem of naming a category text in document instead of id) exists)) because "The new name of a category must be valid.".
+  (category name in text)! → name.
+  document with [$categories ((document $categories) map {
+    _ → category.
+    ((category $id) equals id) match [$true {category with [$name name]}, $false {category}]
+  })]
+}.
+# Removes a category. Its edges become plain ones.
+core {GraphDocument $document without the category CategoryId $id} GraphDocument {
+  assert (document has a category id) because "The category must be in the graph.".
+  document with [
+    $categories ((document $categories) keep {not ((_ $id) equals id)}),
+    $edges ((document $edges) map {
+      _ → edge.
+      ((edge $category) holds id) match [$true {edge with [$category (nothing)]}, $false {edge}]
+    })
+  ]
+}.
+# Puts an edge in a category, or in none.
+core {GraphDocument $document with the edge EdgeEnds $edge in (CategoryId?) $category} GraphDocument {
+  category match [$none {true}, $some {document has a category _}] → known.
+  assert ((document has an edge edge) and known) because "The graph must have the edge and its category.".
+  document with [$edges ((document $edges) map {
+    _ → candidate.
+    ((ends of candidate) equals edge) match [$true {candidate with [$category category]}, $false {candidate}]
+  })]
+}.

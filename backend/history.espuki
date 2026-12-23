@@ -1,0 +1,62 @@
+# Values that the user can undo and redo (backend/editor.espuki has one history for each graph). A change that goes on,
+# such as typing, replaces the present, and `_ recording _` makes one step of all of it when it ends.
+import "configuration.espuki" only [{most undo steps}].
+
+#   $past: The values before this one, oldest first.
+#   $future: The values that an undo left behind. The last one is the next to redo.
+core {History of Type $valueType} Type {
+  Struct [$past (List of valueType), $present valueType, $future (List of valueType)]
+}.
+
+core {history of Type $valueType from (valueType) $present} (History of valueType) {
+  (History of valueType) [$past [], $present present, $future []]
+}.
+
+# Makes an undo return to `before`, and drops the steps to redo and the oldest ones.
+core {(History of (Type $valueType)) $history recording (valueType) $before} (History of valueType) {
+  history with [$past (last (most undo steps) of ((history $past) followed by [before])), $future []]
+}.
+
+# One change as one step. A present that does not change adds none.
+core {(History of (Type $valueType)) $history to (valueType) $next} (History of valueType) {
+  (next equals (history $present)) match [
+    $true {history},
+    $false {(history with [$present next]) recording (history $present)}
+  ]
+}.
+
+core {undo in (History of (Type $valueType)) $history} (History of valueType) {
+  (last of (history $past)) match [
+    $none {history},
+    $some {
+      (History of valueType) [
+        $past ((history $past) without last 1),
+        $present _,
+        $future ((history $future) followed by [history $present])
+      ]
+    }
+  ]
+}.
+core {redo in (History of (Type $valueType)) $history} (History of valueType) {
+  (last of (history $future)) match [
+    $none {history},
+    $some {
+      (History of valueType) [
+        $past ((history $past) followed by [history $present]),
+        $present _,
+        $future ((history $future) without last 1)
+      ]
+    }
+  ]
+}.
+
+# Changes every value of a history, such as a link that all of them must lose.
+core {
+  (History of (Type $valueType)) $history changed by (Block [$input valueType, $result valueType]) $change
+} (History of valueType) {
+  (History of valueType) [
+    $past ((history $past) map {change of _}),
+    $present (change of (history $present)),
+    $future ((history $future) map {change of _})
+  ]
+}.

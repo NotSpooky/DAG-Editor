@@ -1,0 +1,61 @@
+# Names of graphs, categories and tags (backend/tags.espuki) in the form that the graphs keep: one line, without spaces at its ends or
+# several in a row. Two names that differ only in capital letters are the same one.
+import "configuration.espuki" only [{longest category name}, {most categories}].
+import "types.espuki" only [EdgeCategory].
+import "unicode.espuki" only [{lowercase of _}, {single line of _}, {units of _}].
+
+core {U8String $first names the same as U8String $second} Boolean {(lowercase of first) equals (lowercase of second)}.
+
+# A name that the user typed, or nothing when it is empty or longer than `longest`.
+core {name in U8String $text up to NaturalNumber $longest} U8String? {
+  single line of text → name.
+  ((name equals "") or ((units of ((List of Char) of name)) greater than longest)) match [$true {nothing}, $false {name}]
+}.
+core {U8String $name is a name up to NaturalNumber $longest} Boolean {(name in name up to longest) equals (U8String? of name)}.
+
+core {category name in U8String $text} U8String? {name in text up to (longest category name)}.
+
+# The look of a new category: the first one that no category has, or nothing when all of them are taken.
+core {free style in (List of EdgeCategory) $categories} NaturalNumber? {
+  first of (0 until (most categories)) where {
+    _ → style.
+    not (categories any {(_ $style) equals style})
+  }
+}.
+
+# Why a graph cannot have some categories, or nothing when it can.
+core {problem of the categories (List of EdgeCategory) $categories} U8String? {
+  ((length of categories) greater than (most categories)) match [
+    $true {["a graph can have at most ", U8String of (most categories), " categories"] separated by ""},
+    $false {
+      categories numbered; map {problem of the category (_ $item) after (first (_ $index) of categories)} → problems.
+      (first of problems where {_ match [$none {false}, $some {true}]}) match [$none {nothing}, $some {_}]
+    }
+  ]
+}.
+core {problem of the category EdgeCategory $category after (List of EdgeCategory) $earlier} U8String? {
+  category $name → name.
+  U8String of (category $style) → look.
+  (name is a name up to (longest category name)) match [
+    $false {
+      ["\"", name, "\" is not a name of 1 to ", U8String of (longest category name), " characters in normal form"] separated by ""
+    },
+    $true {
+      first of [
+        ((category $style) at least (most categories)) match [
+          $true {["category \"", name, "\" has the unknown look ", look] separated by ""},
+          $false {""}
+        ],
+        (earlier any {(_ $id) equals (category $id)}) match [
+          $true {["the id ", U8String of (category $id), " is used twice"] separated by ""},
+          $false {""}
+        ],
+        (earlier any {(_ $name) names the same as name}) match [$true {["\"", name, "\" is repeated"] separated by ""}, $false {""}],
+        (earlier any {(_ $style) equals (category $style)}) match [
+          $true {["the look ", look, " is used twice"] separated by ""},
+          $false {""}
+        ]
+      ] where {not (_ equals "")}
+    }
+  ]
+}.

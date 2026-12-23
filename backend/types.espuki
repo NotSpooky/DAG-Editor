@@ -1,0 +1,60 @@
+# The data of the graphs. backend/document.espuki has the operations on one graph, backend/workspace.espuki the ones on
+# all of them and backend/format.espuki their files.
+
+# Identifiers of 1 to 64 letters, digits, `_` or `-`. The ones of nodes and categories are unique in their graph.
+U8String → NodeId.
+U8String → CategoryId.
+U8String → GraphId.
+
+Struct [$x Float64, $y Float64] → Point.
+# A rectangle by its corner at the top left and its size.
+Struct [$x Float64, $y Float64, $width Float64, $height Float64] → Rect.
+
+#   $description: The text of the card, and `$details` the text that goes on after it, which only shows when the user
+#     opens the node.
+#   $pinnedPosition: The corner at the top left where the user fixed the node. The layout places the other nodes.
+#   $tags: Unique without regard to capital letters, in their normal form (backend/tags.espuki).
+#   $subgraph: The graph that the node opens into.
+Struct [
+  $id NodeId,
+  $description U8String,
+  $details U8String,
+  $pinnedPosition (Point?),
+  $tags (List of U8String),
+  $subgraph (GraphId?)
+] → GraphNode.
+
+# An edge goes down from its source to its target. An edge without a category is a plain one.
+Struct [$source NodeId, $target NodeId] → EdgeEnds.
+Struct [$source NodeId, $target NodeId, $category (CategoryId?)] → GraphEdge.
+
+#   $style: The look of the edges, from 0 up to the number of looks. Each category of a graph has its own.
+Struct [$id CategoryId, $name U8String, $style NaturalNumber] → EdgeCategory.
+
+# A directed acyclic graph. The nodes are in the order in which the user made them, which decides ties of the layout.
+Struct [$nodes (List of GraphNode), $edges (List of GraphEdge), $categories (List of EdgeCategory)] → GraphDocument.
+core {empty document} GraphDocument {GraphDocument [$nodes [], $edges [], $categories []]}.
+
+Struct [$id GraphId, $name U8String, $document GraphDocument] → WorkspaceGraph.
+
+# Every graph and the ones that are open in tabs, which is what a file holds.
+#   $graphs: At least one, in the order in which the user made them.
+#   $tabs: At least one, without repetitions.
+#   $activeTab: The tab that shows, which is one of `$tabs`.
+Struct [$graphs (List of WorkspaceGraph), $tabs (List of GraphId), $activeTab GraphId] → Workspace.
+
+core {ends of GraphEdge $edge} EdgeEnds {EdgeEnds [$source (edge $source), $target (edge $target)]}.
+# The key of an edge. No identifier has a `>`, so two edges never share one.
+core {key of EdgeEnds $edge} U8String {[U8String of (edge $source), ">", U8String of (edge $target)] separated by ""}.
+core {key of GraphEdge $edge} U8String {key of (ends of edge)}.
+
+core {U8String $text is an identifier} Boolean {
+  (List of Char) of text → characters.
+  ((((length of characters) at least 1) and ((length of characters) at most 64)) and (characters all {
+    ((List of Char) of "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz") contains _
+  }))
+}.
+
+# Whether an optional has a value, and whether it is a certain one.
+core {(Type $valueType)? $optional exists} Boolean {optional match [$none {false}, $some {true}]}.
+core {(Type $valueType)? $optional holds (valueType) $value} Boolean {optional match [$none {false}, $some {_ equals value}]}.

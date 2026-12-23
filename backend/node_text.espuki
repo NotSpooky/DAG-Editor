@@ -1,0 +1,92 @@
+# The two parts of the text of a node: a short description, which the card shows, and the details that go on after it.
+# A text that fits in a description has no details. A longer one keeps its first sentence, or as many whole words as
+# fit, as the description. The editor of a node splits the text while the user types.
+import "types.espuki" only [GraphNode].
+import "unicode.espuki".
+
+Struct [$description U8String, $details U8String] → NodeText.
+core {text of GraphNode $node} NodeText {NodeText [$description (node $description), $details (node $details)]}.
+
+#   $detailsStart: Where the details start in the text that was split, in units of UTF-16.
+Struct [$text NodeText, $detailsStart NaturalNumber] → TextSplit.
+
+# The start of a text up to a position, without the spaces before that position.
+core {(List of Char) $characters cut at NaturalNumber $position} (List of Char) {(first position of characters) without spaces after}.
+
+# The last space among the first characters, or 0.
+core {last space in (List of Char) $characters} NaturalNumber {
+  (first of (reversed (characters numbered)) where {(_ $item) is a space}) match [$none {0}, $some {_ $index}]
+}.
+
+# Where a text without spaces before it ends its description, in characters: after the first sentence if it fits,
+# before the last space that fits, so that a mark stays with its word, at the last end of a word in the languages that
+# write no spaces, or after the last whole grapheme.
+core {end of the description of (List of Char) $body up to NaturalNumber $longest} NaturalNumber {
+  characters of body within longest units → limit.
+  length of (body cut at (end of first sentence in body)) → sentence.
+  (sentence at most limit) match [$true {sentence}, $false {last space in (first (limit plus 1)! of body)}] → whole.
+  ((length of (body cut at whole)) equals 0) match [
+    $false {whole},
+    $true {
+      last word boundary in body within limit → word.
+      ((length of (body cut at word)) equals 0) match [$false {word}, $true {last grapheme boundary in body within limit}]
+    }
+  ]
+}.
+
+core {split of U8String $text up to NaturalNumber $longest} TextSplit {
+  assert (longest greater than 0) because "A description needs at least one character.".
+  (List of Char) of text → characters.
+  units of characters → size.
+  (size at most longest) match [
+    $true {TextSplit [$text (NodeText [$description text, $details ""]), $detailsStart size]},
+    $false {
+      characters without spaces before → body.
+      ((length of body) equals 0) match [
+        $true {TextSplit [$text (NodeText [$description "", $details ""]), $detailsStart size]},
+        $false {
+          end of the description of body up to longest → end.
+          (body without first end) without spaces before → details.
+          TextSplit [
+            $text (NodeText [$description (U8String of (body cut at end)), $details (U8String of details)]),
+            $detailsStart (size minus (units of details))!
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The start of a text with at most `longest` units, without a part of a grapheme.
+core {start of U8String $text up to NaturalNumber $longest} U8String {
+  (List of Char) of text → characters.
+  U8String of (first (last grapheme boundary in characters within (characters of characters within longest units)) of characters)
+}.
+
+# Two texts in a row, with a space between them unless one is empty or the first one ends with a space.
+core {U8String $first goes on with U8String $second} U8String {
+  (last of ((List of Char) of first)) match [
+    $none {second},
+    $some {
+      _ is a space → spaced.
+      ((second equals "") or spaced) match [$true {first joined with second}, $false {[first, second] separated by " "}]
+    }
+  ]
+}.
+
+# The text of a node when its editor closes: without spaces at its ends, in one part if it fits, and split again if
+# only the details are left.
+core {final form of NodeText $text up to NaturalNumber $longest} NodeText {
+  trimmed (text $description) → description.
+  trimmed (text $details) → details.
+  description goes on with details → whole.
+  ((units of ((List of Char) of whole)) at most longest) match [
+    $true {NodeText [$description whole, $details ""]},
+    $false {
+      (description equals "") match [
+        $true {(split of details up to longest) $text},
+        $false {NodeText [$description description, $details details]}
+      ]
+    }
+  ]
+}.

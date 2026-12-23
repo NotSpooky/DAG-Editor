@@ -1,0 +1,90 @@
+# The tags of nodes, and the filter that shows the nodes with some tags. A tag is a name (backend/names.espuki) without
+# commas and without a `#` at its start.
+import "algorithms" only [{_ dropped while _}].
+import "configuration.espuki" only [{longest tag}, {most tags of a node}].
+import "names.espuki" only [{_ names the same as _}, {name in _ up to _}].
+import "types.espuki" only [GraphDocument].
+import "unicode.espuki" only [{lowercase of _}, {single line of _}].
+
+# A tag that the user typed, with or without the `#` that people write before tags, or nothing when no tag is left.
+# Commas separate tags, so no tag has one.
+core {tag in U8String $text} U8String? {
+  U8String of (((List of Char) of (single line of text)) dropped while {_ equals (Char of "#")}) → tag.
+  ((length of (tag split by ",")) greater than 1) match [$true {nothing}, $false {name in tag up to (longest tag)}]
+}.
+core {tags in U8String $text} (List of U8String) {
+  text split by "," → parts.
+  flattened (parts map {(tag in _) match [$none {(List of U8String) of []}, $some {[_]}]})
+}.
+core {(List of U8String) $tags with the tag U8String $tag} (List of U8String) {
+  (tags any {_ names the same as tag}) match [$true {tags}, $false {tags followed by [tag]}]
+}.
+
+# Why a node cannot have some tags, or nothing when it can.
+core {problem of the tags (List of U8String) $tags} U8String? {
+  ((length of tags) greater than (most tags of a node)) match [
+    $true {["a node can have at most ", U8String of (most tags of a node), " tags"] separated by ""},
+    $false {nothing}
+  ] → (U8String?) excess.
+  tags fold from (CheckedTags [$known ((Map [$key U8String, $value Boolean]) of []), $problem excess]) {
+    _ → step.
+    step $accumulated → checked.
+    step $item → tag.
+    lowercase of tag → key.
+    (checked $problem) match [
+      $some {checked},
+      $none {
+        ((tag in tag) equals (U8String? of tag)) match [
+          $false {
+            checked with [$problem (["\"", tag, "\" is not a tag of 1 to ", U8String of (longest tag), " characters in normal form"] separated by "")]
+          },
+          $true {
+            ((checked $known) at key) match [
+              $some {checked with [$problem (["\"", tag, "\" is repeated"] separated by "")]},
+              $none {checked with [$known ((checked $known) with key as (true))]}
+            ]
+          }
+        ]
+      }
+    ]
+  }; _ $problem
+}.
+Struct [$known (Map [$key U8String, $value Boolean]), $problem (U8String?)] → CheckedTags.
+
+
+# ---- filter -------------------------------------------------------------------------------------
+
+#   $keys: The lowercase forms of the tags to look for. An empty list shows every node.
+#   $all: Whether a node needs all of the tags. If not, one of them is enough.
+Struct [$keys (List of U8String), $all Boolean] → TagFilter.
+core {no filter} TagFilter {TagFilter [$keys [], $all (false)]}.
+
+core {(List of U8String) $tags match TagFilter $filter} Boolean {
+  tags map {lowercase of _} → keys.
+  filter $keys → sought.
+  ((length of sought) equals 0) or ((filter $all) match [$true {sought all {keys contains _}}, $false {sought any {keys contains _}}])
+}.
+
+# A tag of a graph as the first node with it writes it, and how many nodes have it.
+Struct [$key U8String, $tag U8String, $count NaturalNumber] → TagUse.
+
+# Every tag of a graph. The page puts them in alphabetical order, which depends on the language of the user.
+core {tag uses in GraphDocument $document} (List of TagUse) {
+  flattened ((document $nodes) map {_ $tags}) → tags.
+  tags fold from ((Map [$key U8String, $value TagUse]) of []) {
+    _ → step.
+    step $accumulated → uses.
+    lowercase of (step $item) → key.
+    (uses at key) match [
+      $none {uses with key as (TagUse [$key key, $tag (step $item), $count 1])},
+      $some {uses with key as (_ with [$count ((_ $count) plus 1)!])}
+    ]
+  }; entries of _; map {_ $value}
+}.
+
+# The hue of a tag, from 0 to 359, which is the same one wherever the tag is.
+core {hue of the tag U8String $tag} NaturalNumber {
+  ((List of Char) of (lowercase of tag)) fold from (NaturalNumber of 0) {
+    remainder of ((((_ $accumulated) times 31)! plus (NaturalNumber of (_ $item)))!) divided by 4294967296
+  }; remainder of _ divided by 360
+}.

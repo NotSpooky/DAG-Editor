@@ -1,0 +1,106 @@
+# The order of the nodes of a graph in which every edge goes forward, or of the graphs that open into others. It finds
+# the cycles too. Everything is a position of a list here, so both can use it.
+
+# A link between two positions of a list, such as the ones of two nodes in a graph.
+Struct [$source NaturalNumber, $target NaturalNumber] → Link.
+
+#   $order: The positions in an order in which every link goes forward. Of the ones that can come next, the first one of
+#     the list does.
+#   $cyclic: The positions on a cycle or after one.
+Struct [$order (List of NaturalNumber), $cyclic (List of NaturalNumber)] → LinkOrder.
+
+# The positions that can come next, as a leftist heap: each part has the least position of the ones below it, and
+# `$rank` is the length of the way to its right, which is never the longest one.
+Sum [
+  $empty Nothing,
+  $part (Struct [$least NaturalNumber, $rank NaturalNumber, $left Waiting, $right Waiting])
+] → Waiting.
+core {nothing waits} Waiting {Waiting [$empty (nothing)]}.
+core {rank of Waiting $heap} NaturalNumber {heap match [$empty {0}, $part {_ $rank}]}.
+core {NaturalNumber $least over Waiting $first and Waiting $second} Waiting {
+  ((rank of first) at least (rank of second)) match [
+    $true {Waiting [$part [$least least, $rank ((rank of second) plus 1)!, $left first, $right second]]},
+    $false {Waiting [$part [$least least, $rank ((rank of first) plus 1)!, $left second, $right first]]}
+  ]
+}.
+core {Waiting $first joined to Waiting $second} Waiting {
+  first match [
+    $empty {second},
+    $part {
+      _ → one.
+      second match [
+        $empty {first},
+        $part {
+          _ → other.
+          ((one $least) at most (other $least)) match [
+            $true {(one $least) over (one $left) and ((one $right) joined to second)},
+            $false {(other $least) over (other $left) and ((other $right) joined to first)}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {Waiting $heap with NaturalNumber $position} Waiting {
+  heap joined to (Waiting [$part [$least position, $rank 1, $left (nothing waits), $right (nothing waits)]])
+}.
+
+# For each of `count` positions, the targets of its links, in the order of the links.
+core {targets of (List of Link) $links among NaturalNumber $count} (List of (List of NaturalNumber)) {
+  links fold from ((Map [$key NaturalNumber, $value (List of NaturalNumber)]) of []) {
+    _ → step.
+    step $accumulated → found.
+    step $item → link.
+    (found at (link $source)) match [
+      $none {found with (link $source) as [link $target]},
+      $some {found with (link $source) as (_ followed by [link $target])}
+    ]
+  } → bySource.
+  (0 until count) map {(bySource at _) match [$none {(List of NaturalNumber) of []}, $some {_}]}
+}.
+
+#   $waiting: How many links each position with links into it still waits for.
+Struct [$ready Waiting, $waiting (Map [$key NaturalNumber, $value NaturalNumber]), $order (List of NaturalNumber)] → Ordering.
+
+# One more position of the order, if one is ready.
+core {Ordering $ordering after one step with (List of (List of NaturalNumber)) $targets} Ordering {
+  (ordering $ready) match [
+    $empty {ordering},
+    $part {
+      _ → first.
+      Ordering [
+        $ready ((first $left) joined to (first $right)),
+        $waiting (ordering $waiting),
+        $order ((ordering $order) followed by [first $least])
+      ] → taken.
+      (targets at (first $least)) fold from taken {
+        _ → step.
+        step $accumulated → state.
+        step $item → target.
+        ((state $waiting) at target)! → links.
+        (links equals 1) match [
+          $true {state with [$ready ((state $ready) with target), $waiting ((state $waiting) without target)]},
+          $false {state with [$waiting ((state $waiting) with target as (links minus 1)!)]}
+        ]
+      }
+    }
+  ]
+}.
+
+core {order of (List of Link) $links among NaturalNumber $count} LinkOrder {
+  targets of links among count → targets.
+  links fold from ((Map [$key NaturalNumber, $value NaturalNumber]) of []) {
+    _ → step.
+    step $accumulated → waiting.
+    (step $item) $target → target.
+    (waiting at target) match [$none {waiting with target as 1}, $some {waiting with target as (_ plus 1)!}]
+  } → waiting.
+  (0 until count) fold from (nothing waits) {
+    _ → step.
+    (waiting at (step $item)) match [$none {(step $accumulated) with (step $item)}, $some {step $accumulated}]
+  } → ready.
+  (0 until count) fold from (Ordering [$ready ready, $waiting waiting, $order []]) {
+    (_ $accumulated) after one step with targets
+  } → end.
+  LinkOrder [$order (end $order), $cyclic ((entries of (end $waiting)) map {_ $key})]
+}.
