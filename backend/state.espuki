@@ -578,10 +578,33 @@ core {Editor $editor noting its changes} Editor {
   ]
 }.
 
+# Ends the gesture on a card that is gone, which happens when the user undoes something or opens another graph in the
+# middle of a drag. The card that a new edge would join can also be gone.
+core {Editor $editor without gestures on lost cards} Editor {
+  document of editor → document.
+  (editor $gesture) match [
+    $none {nothing},
+    $some {
+      _ → gesture.
+      gesture match [
+        $pan {gesture},
+        $pinch {gesture},
+        $move {gesture when (document has a node (_ $id))},
+        $connect {
+          _ → connect.
+          (connect $choice) match [$none {nothing}, $some {_ when (document has a node _)}] → (NodeId?) choice.
+          (Gesture [$connect (connect with [$choice choice])]) when (document has a node ((connect $edge) $anchor))
+        }
+      ]
+    }
+  ] → (Gesture?) left.
+  (left exists) match [$true {editor with [$gesture left]}, $false {editor with [$gesture (nothing), $held (nothing)]}]
+}.
+
 # Does what a change of the state leads to: the layout and its motion, the parts of the view that wait for them, and the
 # note that there is something to save. backend/events.espuki does it after the events of each request.
 core {Editor $editor settled} Editor {
-  editor arranged → arranged.
+  editor without gestures on lost cards; _ arranged → arranged.
   ((arranged $drawing) $isNew) match [$true {arranged moving to its layout}, $false {arranged}] → moving.
   (moving with [$drawing ((moving $drawing) at (moving $now))]) with its showing done → shown.
   (document of shown) $nodes → nodes.

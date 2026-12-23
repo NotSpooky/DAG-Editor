@@ -250,7 +250,17 @@ core {navigation tests} (List of TestResult) {
   temporary pressing (part "card" of id) at (middle of id in temporary);
     _ doing "move" with (pointer at ((middle of id in temporary) moved by 100.0 and 0.0) on (background) over "");
     _ doing "undo"; _ releasing at ((middle of id in temporary) moved by 100.0 and 0.0) over "" → undone.
+  example adding "Goal" → target.
+  named "Goal" in target → goal.
+  target pressing (part "output" of "beta") at (middle of "beta" in target);
+    _ doing "move" with (pointer at (middle of goal in target) on (background) over ""); _ doing "undo" → choiceless.
   [
+    test "should_forget_the_goal_of_a_new_edge_when_it_was_undone" with [
+      test "card" expects "anchor" and finds ("role" in "card:beta" of choiceless),
+      test "edge" expects (U8String of (length of ((document of example) $edges))) and finds (
+        U8String of (length of ((document of (choiceless releasing at (middle of "beta" in choiceless) over "beta")) $edges))
+      )
+    ],
     test "should_go_to_the_next_row_and_along_it_with_the_arrows" with [
       test "down" expects "research" and finds (selected in down),
       test "right" expects "stack" and finds (selected in (down doing "moveRight")),
