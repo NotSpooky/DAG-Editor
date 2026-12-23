@@ -1,0 +1,526 @@
+# Tests of the editor as the page uses it: each one sends the events of a user and looks at the graphs or at the view.
+# They cover the state, the commands, the gestures, the events and the view of the folder `backend`.
+import "json".
+import "math".
+import "algorithms" only [{_ repeated _}, {_ starts with _}].
+import "../backend/commands.espuki" only [{edge between _ and _ in _}].
+import "../backend/configuration.espuki".
+import "../backend/document.espuki".
+import "../backend/edge_routes.espuki" only [{point _ _}, CardRects].
+import "../backend/events.espuki" only [{_ after the request _}, {commands}].
+import "../backend/format.espuki" only [{text of _}].
+import "../backend/navigation.espuki" only [{center of _}].
+import "../backend/saving.espuki".
+import "../backend/shortcuts.espuki" only [{combinations}].
+import "../backend/state.espuki".
+import "../backend/storage.espuki" only [FileContent].
+import "../backend/types.espuki".
+import "../backend/unicode.espuki" only [{units of _}].
+import "../backend/view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}, View].
+import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
+import "checks.espuki".
+
+# ---- what a user does ---------------------------------------------------------------------------
+
+core {request of U8String $name with the value U8String $value at Float64 $now} (Validated of Json) {
+  json value of (["{\"now\": ", U8String of now, ", \"events\": [{\"name\": \"", name, "\", \"value\": ", value, "}]}"] separated by "")
+}.
+# One second goes by before each event, so the motion of the one before has ended.
+core {Editor $editor doing U8String $name (with U8String $value or "null")} Editor {
+  (request of name with the value value at ((editor $now) add 1000.0)) match [$invalid {nothing}, $valid {_}] → (Json?) request.
+  (editor after the request request!) match [$invalid {nothing}, $valid {_}] → (Editor?) after.
+  after!
+}.
+core {Editor $editor telling U8String $name about U8String $text} Editor {editor doing name with ((json of text) $text)}.
+core {Editor $editor doing each of U8String $names} Editor {
+  names split by " "; fold from editor {(_ $accumulated) doing (_ $item)}
+}.
+# Types a text in the description of the open node, as the page sends it.
+core {Editor $editor typing U8String $text} Editor {
+  editor doing "type" with ((["{\"description\": ", (json of text) $text, ", \"details\": \"\", \"caret\": ",
+    U8String of (units of text), ", \"number\": 1}"] separated by ""))
+}.
+core {Editor $editor adding U8String $text} Editor {
+  editor doing "addNode"; _ typing text; _ doing "doneEditing"
+}.
+core {Editor $editor importing U8String $text from U8String $name} Editor {
+  editor doing "import" with ((["{\"name\": ", (json of name) $text, ", \"bytes\": ", U8String of (length of text),
+    ", \"text\": ", (json of text) $text, "}"] separated by ""))
+}.
+
+core {pointer at Point $place on U8String $thing over U8String $id} U8String {
+  (["{\"pointer\": 1, \"x\": ", U8String of (place $x), ", \"y\": ", U8String of (place $y), ", \"thing\": ", thing,
+    ", \"id\": \"", id, "\"}"] separated by "")
+}.
+core {part U8String $kind of U8String $id} U8String {["{\"kind\": \"", kind, "\", \"id\": \"", id, "\"}"] separated by ""}.
+core {background} U8String {"{\"kind\": \"background\"}"}.
+core {edge thing U8String $source to U8String $target} U8String {
+  ["{\"kind\": \"edge\", \"source\": \"", source, "\", \"target\": \"", target, "\"}"] separated by ""
+}.
+
+core {card U8String $id of Editor $editor} Rect {((drawn cards of editor) at (NodeId of id))!}.
+# The middle of a card on the canvas.
+core {middle of U8String $id in Editor $editor} Point {
+  place on the canvas of (center of (card id of editor)) in (editor $viewport)
+}.
+core {Point $place moved by Float64 $x and Float64 $y} Point {point ((place $x) add x) ((place $y) add y)}.
+core {Editor $editor pressing U8String $thing at Point $place} Editor {
+  editor doing "press" with (pointer at place on thing over "")
+}.
+core {Editor $editor releasing at Point $place over U8String $id} Editor {
+  editor doing "release" with (pointer at place on (background) over id)
+}.
+core {Editor $editor clicking U8String $kind of U8String $id} Editor {
+  middle of id in editor → place.
+  editor pressing (part kind of id) at place; _ releasing at place over id
+}.
+core {Editor $editor dragging U8String $kind of U8String $id from Point $start to Point $end over U8String $goal} Editor {
+  editor pressing (part kind of id) at start;
+  _ doing "move" with (pointer at (point (((start $x) add (end $x)) div 2.0) (((start $y) add (end $y)) div 2.0)) on (background) over "");
+  _ doing "move" with (pointer at end on (background) over "");
+  _ releasing at end over goal
+}.
+core {Editor $editor connecting the U8String $side of U8String $id to U8String $goal} Editor {
+  editor dragging side of id from (middle of id in editor) to (middle of goal in editor) over goal
+}.
+core {Editor $editor moving U8String $id by Float64 $x and Float64 $y} Editor {
+  editor dragging "card" of id from (middle of id in editor) to ((middle of id in editor) moved by x and y) over id
+}.
+
+core {start} Editor {
+  editor of ((Validated of (Workspace?)) [$valid (nothing)]) in the session "s"; _ doing "resize" with ("{\"x\": 1200, \"y\": 800}")
+}.
+core {Editor $editor measured} Editor {
+  ((document of editor) $nodes) map {[(json of (U8String of (_ $id))) $text, ": 80"] separated by ""}; separated by ", " → heights.
+  editor doing "measure" with ((["{", heights, "}"] separated by "")); _ doing "frame"
+}.
+core {with the example} Editor {(start) doing "loadExample"; _ measured}.
+
+# ---- what a user sees ---------------------------------------------------------------------------
+
+core {shown Editor $editor} Json {
+  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$invalid {nothing}, $valid {_}] → (Json?) answer.
+  (field "changes" of answer!)!
+}.
+# The part of the view with a name, or a field of it as a text.
+core {part U8String $name of Editor $editor} Json {(field name of (shown editor))!}.
+core {U8String $field in U8String $name of Editor $editor} U8String {
+  (field field of (part name of editor)) match [
+    $none {"none"},
+    $some {
+      _ → value.
+      (text of value) match [$some {_}, $none {(json of value) $text}]
+    }
+  ]
+}.
+core {names of (List of GraphState) $graphs} U8String {graphs map {_ $name}; separated by ", "}.
+core {U8String $text mentions U8String $words} Boolean {(length of (text split by words)) greater than 1}.
+core {tabs of Editor $editor} U8String {(editor $tabs) map {(graph (_ $root) of editor) $name}; separated by ", "}.
+core {last notice of Editor $editor} U8String {(last of (editor $notices)) match [$none {"none"}, $some {_ $message}]}.
+core {count of the nodes of Editor $editor} NaturalNumber {length of ((document of editor) $nodes)}.
+core {U8String $source leads to U8String $target in Editor $editor} Boolean {
+  ((document of editor) $edges) any {(ends of _) equals (EdgeEnds [$source (NodeId of source), $target (NodeId of target)])}
+}.
+# The node with a text, for the ones with identifiers that the editor made.
+core {named U8String $text in Editor $editor} U8String {
+  (first of ((document of editor) $nodes) where {(_ $description) equals text}) match [$none {"none"}, $some {U8String of (_ $id)}]
+}.
+core {node U8String $id of Editor $editor} GraphNode {(node (NodeId of id) in (document of editor))!}.
+core {selected in Editor $editor} U8String {(selected node of editor) match [$none {"none"}, $some {U8String of _}]}.
+core {category of U8String $source to U8String $target in Editor $editor} U8String {
+  (edge (EdgeEnds [$source (NodeId of source), $target (NodeId of target)]) in (document of editor))! → edge.
+  (edge $category) match [$none {"none"}, $some {_ → id. (first of ((document of editor) $categories) where {(_ $id) equals id})! $name}]
+}.
+core {overlaps in Editor $editor} NaturalNumber {
+  entries of (drawn cards of editor) → cards.
+  length of (flattened (cards map {
+    _ → first.
+    first $value → a.
+    cards keep {
+      _ → second.
+      second $value → b.
+      ((((first $key) equals (second $key)) equals (false)) and (((a $x) less than ((b $x) add (b $width))) and ((b $x) less than ((a $x) add (a $width)))))
+        and (((a $y) less than ((b $y) add (b $height))) and ((b $y) less than ((a $y) add (a $height))))
+    }
+  }))
+}.
+
+# ---- tests --------------------------------------------------------------------------------------
+
+core {connection tests} (List of TestResult) {
+  with the example → example.
+  length of ((document of example) $edges) → edges.
+  example connecting the "output" of "tests" to "idea" → cyclic.
+  example dragging "output" of "beta" from (middle of "beta" in example) to ((middle of "beta" in example) moved by 330.0 and 20.0) over "" → child.
+  child typing "Collect feedback."; _ doing "doneEditing" → withChild.
+  example dragging "input" of "idea" from (middle of "idea" in example) to ((middle of "idea" in example) moved by -350.0 and 0.0) over "" → parent.
+  parent typing "Spot the opportunity."; _ doing "doneEditing"; _ measured → withParent.
+  example clicking "card" of "idea"; _ doing "connect" → connecting.
+  example clicking "card" of "tests"; _ doing "connect"; _ clicking "card" of "research" → above.
+  example clicking "card" of "stack"; _ doing "connect"; _ clicking "card" of "beta" → below.
+  (middle of "idea" in connecting) moved by -300.0 and -30.0 → empty.
+  connecting pressing (background) at empty; _ releasing at empty over ""; _ typing "Before."; _ doing "doneEditing" → beside.
+  [
+    test "should_connect_two_nodes_when_the_output_of_one_is_dropped_on_the_other" holds (
+      "research" leads to "tests" in (example connecting the "output" of "research" to "tests")
+    ),
+    test "should_connect_a_parent_when_the_input_is_dropped_on_it" holds (
+      "research" leads to "tests" in (example connecting the "input" of "tests" to "research")
+    ),
+    test "should_refuse_an_edge_when_it_would_close_a_cycle" with [
+      test "edges" expects (U8String of edges) and finds (U8String of (length of ((document of cyclic) $edges))),
+      test "notice" expects "“Define the product idea.” already leads to “Write automated tests for the core flow…”, so this connection would create a cycle."
+        and finds (last notice of cyclic)
+    ],
+    test "should_add_a_child_when_an_output_is_dropped_on_empty_space" holds ("beta" leads to (named "Collect feedback." in withChild) in withChild),
+    test "should_add_a_parent_above_when_an_input_is_dropped_on_empty_space" with [
+      test "edge" holds ((named "Spot the opportunity." in withParent) leads to "idea" in withParent),
+      test "place" holds (((card (named "Spot the opportunity." in withParent) of withParent) $y) less than ((card "idea" of withParent) $y))
+    ],
+    test "should_change_nothing_when_a_handle_is_clicked_once" with [
+      test "nodes" expects "8" and finds (U8String of (count of the nodes of (example clicking "output" of "research"))),
+      test "edit" holds (not (((example clicking "output" of "research") $editing) exists))
+    ],
+    test "should_add_a_child_when_an_output_is_double_clicked" holds (
+      length of ((document of (example doing "doubleClick" with (pointer at (middle of "stack" in example) on (part "output" of "stack") over ""))) $edges);
+      _ equals (edges plus 1)!
+    ),
+    test "should_remove_an_edge_when_connect_mode_chooses_a_connected_node" holds (
+      not ("idea" leads to "research" in (connecting doing each of "moveDown edit"))
+    ),
+    test "should_make_a_parent_of_a_node_above_and_a_child_of_one_below_in_connect_mode" with [
+      test "parent" holds ("research" leads to "tests" in above),
+      test "child" holds ("stack" leads to "beta" in below)
+    ],
+    test "should_add_a_parent_when_connect_mode_gets_a_click_on_empty_space_above" holds ((named "Before." in beside) leads to "idea" in beside),
+    test "should_show_the_arrow_and_the_refusal_while_a_handle_is_dragged" with [
+      test "arrow" expects "true" and finds ("refused" in "arrow" of (
+        example pressing (part "output" of "tests") at (middle of "tests" in example);
+        _ doing "move" with (pointer at (middle of "idea" in example) on (background) over "")
+      )),
+      test "card" expects "invalid" and finds ("role" in "card:idea" of (
+        example pressing (part "output" of "tests") at (middle of "tests" in example);
+        _ doing "move" with (pointer at (middle of "idea" in example) on (background) over "")
+      ))
+    ],
+    test "should_delete_an_edge_when_it_is_selected" holds (
+      not ("idea" leads to "research" in (example pressing (edge thing "idea" to "research") at (point 0.0 0.0); _ doing "delete"))
+    )
+  ]
+}.
+
+core {category tests} (List of TestResult) {
+  with the example → example.
+  example pressing (edge thing "idea" to "research") at (point 0.0 0.0) → selected.
+  selected doing "nameNewCategory"; _ telling "name" about "Funds" → created.
+  selected doing "nameNewCategory"; _ telling "name" about "requires" → refused.
+  selected telling "categorizeEdge" about "informs" → assigned.
+  example telling "renameCategory" about "informs"; _ telling "name" about "Feeds into"; _ telling "deleteCategory" about "requires" → edited.
+  example clicking "card" of "idea"; _ doing "stepConnections" → first.
+  [
+    test "should_give_a_new_category_to_the_selected_edge_with_a_look_of_its_own" with [
+      test "category" expects "Funds" and finds (category of "idea" to "research" in created),
+      test "looks" expects "0 1 2" and finds (((document of created) $categories) map {U8String of (_ $style)}; separated by " "),
+      test "field" expects "null" and finds ((json of (part "naming" of created)) $text)
+    ],
+    test "should_refuse_the_name_of_another_category" expects "There is already a category called “Requires”."
+      and finds ("problem" in "naming" of refused),
+    test "should_set_and_remove_the_category_of_an_edge" with [
+      test "set" expects "Informs" and finds (category of "idea" to "research" in assigned),
+      test "removed" expects "none" and finds (category of "idea" to "research" in (assigned doing "plainEdge"))
+    ],
+    test "should_rename_and_delete_categories" with [
+      test "names" expects "Feeds into" and finds (((document of edited) $categories) map {_ $name}; separated by ", "),
+      test "edges" expects "none" and finds (category of "stack" to "prototype" in edited)
+    ],
+    test "should_step_through_the_edges_of_the_selected_node" with [
+      test "first" expects "“Define the product idea.” to “Interview ten potential users.”" and finds ("label" in "edgeTools" of first),
+      test "second" expects "“Define the product idea.” to “Choose the tech stack.”"
+        and finds ("label" in "edgeTools" of (first doing "stepConnections"))
+    ]
+  ]
+}.
+
+core {navigation tests} (List of TestResult) {
+  with the example → example.
+  example clicking "card" of "idea"; _ doing "moveDown" → down.
+  example clicking "card" of "prototype"; _ doing "delete" → deleted.
+  (start) adding "Temporary" → temporary.
+  named "Temporary" in temporary → id.
+  temporary pressing (part "card" of id) at (middle of id in temporary);
+    _ doing "move" with (pointer at ((middle of id in temporary) moved by 100.0 and 0.0) on (background) over "");
+    _ doing "undo"; _ releasing at ((middle of id in temporary) moved by 100.0 and 0.0) over "" → undone.
+  [
+    test "should_go_to_the_next_row_and_along_it_with_the_arrows" with [
+      test "down" expects "research" and finds (selected in down),
+      test "right" expects "stack" and finds (selected in (down doing "moveRight")),
+      test "focus" expects "node-research" and finds ("id" in "focus" of down)
+    ],
+    test "should_select_a_neighbor_when_a_node_is_deleted" with [
+      test "count" expects "7" and finds (U8String of (count of the nodes of deleted)),
+      test "selection" holds ((selected node of deleted) exists),
+      test "focus" expects ("node-" joined with (selected in deleted)) and finds ("id" in "focus" of deleted)
+    ],
+    test "should_edit_a_node_when_it_is_double_clicked" expects "Choose the tech stack." and finds (
+      "description" in "editor" of (example doing "doubleClick" with (pointer at (middle of "stack" in example) on (part "card" of "stack") over ""))
+    ),
+    test "should_ignore_a_drag_when_its_node_was_undone" with [
+      test "nodes" expects "0" and finds (U8String of (count of the nodes of undone)),
+      test "notices" expects "none" and finds (last notice of undone)
+    ],
+    test "should_have_a_command_for_every_shortcut" expects "" and finds (
+      (entries of (combinations)) keep {not (((commands) at (_ $value)) exists)}; map {_ $value}; separated by ", "
+    )
+  ]
+}.
+
+core {layout tests} (List of TestResult) {
+  with the example → example.
+  card "stack" of example → natural.
+  example moving "stack" by 280.0 and 100.0 → moved.
+  card "stack" of moved → pinned.
+  (example $viewport) $scale → scale.
+  moved clicking "pin" of "stack"; _ doing "frame" → freed.
+  example doing "doubleClick" with (pointer at (point 1050.0 420.0) on (background) over ""); _ typing "Placed."; _ doing "doneEditing"; _ measured → placed.
+  place on the canvas of (center of (card (named "Placed." in placed) of placed)) in (placed $viewport) → place.
+  [
+    test "should_place_the_cards_in_rows_without_overlaps" with [
+      test "overlaps" expects "0" and finds (U8String of (overlaps in example)),
+      test "research" holds (((card "research" of example) $y) greater than (((card "idea" of example) $y) add 80.0)),
+      test "beta" holds (((card "beta" of example) $y) greater than (((card "research" of example) $y) add 80.0))
+    ],
+    test "should_show_the_whole_graph_when_the_example_has_its_heights" holds (
+      (entries of (drawn cards of example)) all {
+        place on the canvas of (point ((_ $value) $x) ((_ $value) $y)) in (example $viewport) → corner.
+        (((corner $x) greater than 0.0) and ((corner $x) less than 1200.0)) and (((corner $y) greater than 0.0) and ((corner $y) less than 800.0))
+      }
+    ),
+    test "should_pin_a_node_where_it_is_dropped" with [
+      test "pin" holds ((node "stack" of moved) $pinnedPosition; _ exists),
+      test "way" expects (280.0 div scale) within 1.0 and finds ((pinned $x) sub (natural $x)),
+      test "overlaps" expects "0" and finds (U8String of (overlaps in moved)),
+      test "sketch" expects ((card "sketch" of example) $x) within 150.0 and finds ((card "sketch" of moved) $x)
+    ],
+    test "should_go_back_to_its_place_when_its_pin_is_clicked" with [
+      test "pin" holds (not ((node "stack" of freed) $pinnedPosition; _ exists)),
+      test "place" expects (natural $x) within 1.0 and finds ((card "stack" of freed) $x)
+    ],
+    test "should_make_a_node_where_empty_space_is_double_clicked" with [
+      test "x" expects 1050.0 within 2.0 and finds (place $x),
+      test "y" expects 420.0 within 30.0 and finds (place $y),
+      test "pin" holds ((node (named "Placed." in placed) of placed) $pinnedPosition; _ exists),
+      test "overlaps" expects "0" and finds (U8String of (overlaps in placed))
+    ],
+    test "should_move_the_view_when_empty_space_is_dragged" expects (((example $viewport) $x) add 60.0) within 0.01 and finds (
+      (example pressing (background) at (point 10.0 10.0); _ doing "move" with (pointer at (point 70.0 10.0) on (background) over "")) $viewport; _ $x
+    ),
+    test "should_keep_what_is_under_the_pointer_when_the_wheel_zooms" with (wheel tests example)
+  ]
+}.
+core {wheel tests Editor $example} (List of TestResult) {
+  middle of "beta" in example → place.
+  example doing "wheel" with ((["{\"x\": ", U8String of (place $x), ", \"y\": ", U8String of (place $y),
+    ", \"across\": 0, \"down\": -20, \"zooms\": true}"] separated by "")) → zoomed.
+  middle of "beta" in zoomed → after.
+  [
+    test "x" expects (place $x) within 0.01 and finds (after $x),
+    test "y" expects (place $y) within 0.01 and finds (after $y),
+    test "zoom" holds (((zoomed $viewport) $scale) greater than ((example $viewport) $scale))
+  ]
+}.
+
+core {text tests} (List of TestResult) {
+  "It covers the welcome screen, the creation of accounts with a check of the email, the step that invites a team, and a short tour of the product that shows the three features that people ask for the most." → U8String rest.
+  (start) doing "addNode" → opened.
+  opened typing (["Ship the onboarding flow.", rest] separated by " ") → split.
+  ("word " repeated 35; separated by "") joined with "words" → exact.
+  opened typing (exact joined with "!") → over.
+  opened typing ("Huge paste. " joined with ("lorem ipsum " repeated 2200; separated by "")) → huge.
+  opened doing "doneEditing" → discarded.
+  (start) adding "Write the notes." → added.
+  with the example → example.
+  [
+    test "should_split_a_text_that_grows_over_the_limit" with [
+      test "description" expects "Ship the onboarding flow." and finds ("description" in "editor" of split),
+      test "details" expects rest and finds ("details" in "editor" of split),
+      test "caret" expects "true" and finds ("caretInDetails" in "editor" of split),
+      test "offset" expects (U8String of (length of rest)) and finds ("caret" in "editor" of split)
+    ],
+    test "should_split_only_after_the_limit" with [
+      test "exact" expects exact and finds ((node (selected in (opened typing exact)) of (opened typing exact)) $description),
+      test "details" expects "" and finds ((node (selected in (opened typing exact)) of (opened typing exact)) $details),
+      test "over" expects "words!" and finds ((node (selected in over) of over) $details)
+    ],
+    test "should_cut_the_details_at_their_limit" with [
+      test "length" expects (U8String of (longest details)) and finds (U8String of (units of ((node (selected in huge) of huge) $details))),
+      test "note" expects "true" and finds ("truncated" in "editor" of huge)
+    ],
+    test "should_discard_a_new_node_when_it_stays_empty" with [
+      test "nodes" expects "0" and finds (U8String of (count of the nodes of discarded)),
+      test "undo" expects "false" and finds ("canUndo" in "toolbar" of discarded)
+    ],
+    test "should_undo_and_redo_a_new_node_in_one_step" with [
+      test "undone" expects "0" and finds (U8String of (count of the nodes of (added doing "undo"))),
+      test "redone" expects "1" and finds (U8String of (count of the nodes of (added doing each of "undo redo")))
+    ],
+    test "should_show_the_details_only_while_the_node_is_selected" with [
+      test "before" expects "" and finds ("details" in "card:research" of example),
+      test "selected" holds (("details" in "card:research" of (example clicking "card" of "research")) starts with "Recruit people"),
+      test "after" expects "" and finds ("details" in "card:research" of (example clicking "card" of "research"; _ doing "cancel"))
+    ]
+  ]
+}.
+
+core {tag tests} (List of TestResult) {
+  with the example → example.
+  example clicking "card" of "idea"; _ doing "editText" → editing.
+  editing telling "addTags" about "#Urgent"; _ telling "addTags" about "q3, urgent"; _ doing "doneEditing" → tagged.
+  example clicking "card" of "stack"; _ doing "editText"; _ telling "removeTag" about "planning"; _ doing "doneEditing" → fewer.
+  example telling "toggleTag" about "research"; _ telling "toggleTag" about "quality" → any.
+  any doing "matchAllTags" with "true" → all.
+  [
+    test "should_add_tags_once_without_regard_to_capital_letters" expects "planning, Urgent, q3"
+      and finds (((node "idea" of tagged) $tags) separated by ", "),
+    test "should_undo_an_edit_of_tags_in_one_step" with [
+      test "removed" expects "engineering" and finds (((node "stack" of fewer) $tags) separated by ", "),
+      test "undone" expects "engineering, planning" and finds (((node "stack" of (fewer doing "undo")) $tags) separated by ", ")
+    ],
+    test "should_fade_what_the_filter_leaves_out" with [
+      test "design" expects "2" and finds ("matching" in "filter" of (example telling "toggleTag" about "design")),
+      test "any" expects "3" and finds ("matching" in "filter" of any),
+      test "all" expects "1" and finds ("matching" in "filter" of all),
+      test "card" expects "true" and finds ("dimmed" in "card:research" of all),
+      test "edge" expects "true" and finds ("dimmed" in "edge:tests>beta" of all),
+      test "cleared" expects "8" and finds ("matching" in "filter" of (all doing "clearTags"))
+    ]
+  ]
+}.
+
+# The example whose prototype opens into a new graph with a node, which shows.
+core {with a subgraph} Editor {
+  (with the example) clicking "card" of "prototype"; _ doing "openSubgraph"; _ telling "expandIntoNewGraph" about "Build it"; _ adding "Wireframe the flows."
+}.
+core {id of U8String $name in Editor $editor} U8String {U8String of ((first of (editor $graphs) where {(_ $name) equals name})! $id)}.
+
+core {workspace tests} (List of TestResult) {
+  with the example → example.
+  example doing "newGraph" → second.
+  second telling "focusTab" about (id of "Untitled graph" in second) → back.
+  back telling "closeFocusedTab" about (id of "Untitled graph" in second) → closed.
+  with a subgraph → inside.
+  inside doing "leaveSubgraph" → outside.
+  inside clicking "card" of (named "Wireframe the flows." in inside); _ doing "openSubgraph" → asking.
+  outside doing "undo"; _ telling "openGraph" about (id of "Build it" in outside) → unlinked.
+  unlinked clicking "card" of (named "Wireframe the flows." in unlinked); _ doing "openSubgraph";
+    _ telling "expandIntoGraph" about (id of "Untitled graph" in unlinked);
+    _ telling "chooseTab" about (id of "Untitled graph" in unlinked); _ doing "redo" → looping.
+  outside doing "listGraphs"; _ telling "askToDelete" about (id of "Build it" in outside) → deleting.
+  deleting doing "deleteGraph" → deleted.
+  example telling "renameGraph" about (id of "Untitled graph" in example); _ telling "name" about "  Launch  " → renamed.
+  [
+    test "should_open_close_and_choose_tabs" with [
+      test "tabs" expects "Untitled graph, Untitled graph (2)" and finds (tabs of second),
+      test "empty" expects "0" and finds (U8String of (count of the nodes of second)),
+      test "back" expects "8" and finds (U8String of (count of the nodes of back)),
+      test "focus" expects ("graph-tab-" joined with (id of "Untitled graph" in second)) and finds ("id" in "focus" of back),
+      test "closed" expects "Untitled graph (2)" and finds (tabs of closed),
+      test "graphs" expects "Untitled graph, Untitled graph (2)" and finds (names of (closed $graphs)),
+      test "opened" expects "Untitled graph (2), Untitled graph"
+        and finds (tabs of (closed telling "openGraph" about (id of "Untitled graph" in second)))
+    ],
+    test "should_open_a_node_into_a_subgraph_and_come_back" with [
+      test "path" expects "2" and finds (U8String of (length of (levels of inside))),
+      test "tabs" expects "Untitled graph" and finds (tabs of inside),
+      test "nodes" expects "8" and finds (U8String of (count of the nodes of outside)),
+      test "selection" expects "prototype" and finds (selected in outside),
+      test "badge" expects "Build it" and finds ("subgraph" in "card:prototype" of outside),
+      test "click" expects "2" and finds (U8String of (length of (levels of (outside clicking "subgraph" of "prototype"))))
+    ],
+    test "should_refuse_a_subgraph_that_leads_back_to_its_node" holds (
+      ((json of (part "expanding" of asking)) $text) mentions "would contain itself"
+    ),
+    test "should_refuse_a_redo_that_closes_a_loop_through_another_graph" with [
+      test "notice" holds ((last notice of looping) mentions "contain themselves through their subgraphs"),
+      test "link" holds (not ((node "prototype" of looping) $subgraph; _ exists))
+    ],
+    test "should_free_the_nodes_that_open_into_a_deleted_graph" with [
+      test "links" expects "1" and finds ("links" in "deleting" of deleting),
+      test "graphs" expects "Untitled graph" and finds (names of (deleted $graphs)),
+      test "node" holds (not ((node "prototype" of deleted) $subgraph; _ exists))
+    ],
+    test "should_trim_the_new_name_of_a_graph" expects "Launch" and finds (names of (renamed $graphs))
+  ]
+}.
+
+core {old file} U8String {
+  "{\"format\": \"visualizador-dags\", \"version\": 1, \"nodes\": [{\"id\": \"a\", \"description\": \"Old.\", \"details\": \"\", \"pinnedPosition\": null}], \"edges\": []}"
+}.
+core {cyclic file} U8String {
+  "{\"format\": \"visualizador-dags\", \"version\": 1, \"nodes\": [{\"id\": \"a\", \"description\": \"a\", \"details\": \"\", \"pinnedPosition\": null}, {\"id\": \"b\", \"description\": \"b\", \"details\": \"\", \"pinnedPosition\": null}], \"edges\": [{\"source\": \"a\", \"target\": \"b\"}, {\"source\": \"b\", \"target\": \"a\"}]}"
+}.
+core {exported by Editor $editor} U8String {
+  (first of (editor $work))! match [$export {text of (_ $workspace)}, $keepUnreadable {""}, $setUnreadableAside {""}]
+}.
+core {reopened Editor $editor} Editor {editor of (graphs in (FileContent [$text (text to save of editor)!])) in the session "r"; _ doing "resize" with "{\"x\": 1200, \"y\": 800}"; _ measured}.
+
+core {file tests} (List of TestResult) {
+  with the example → example.
+  with a subgraph → inside.
+  inside doing "leaveSubgraph"; _ doing "newGraph" → several.
+  several telling "chooseTab" about (id of "Untitled graph" in several); _ doing "export" → exporting.
+  (start) importing (exported by exporting) from "plan.json" → imported.
+  example importing (cyclic file) from "cyclic.json" → refused.
+  (start) importing (old file) from "Release plan.json" → old.
+  example after a save → saved.
+  text of ((saved $saving) $latest) → stored.
+  reopened example; _ adding "Added in another window." → other.
+  saved after reading (FileContent [$text (text to save of other)!]) that was stored → merged.
+  FileContent [$text "not json"] → broken.
+  editor of (graphs in broken) in the session "u" → unreadable.
+  [
+    test "should_not_save_a_new_node_that_is_still_empty" expects "8" and finds (
+      U8String of (count of the nodes of (reopened (example doing "addNode")))
+    ),
+    test "should_open_what_it_saved" with [
+      test "tabs" expects (tabs of several) and finds (tabs of (reopened several)),
+      test "active" expects "Untitled graph (2)" and finds ((graph ((reopened several) $activeTab) of (reopened several)) $name),
+      test "again" holds (((reopened several) doing "newGraph"; text to save of _) exists)
+    ],
+    test "should_export_a_graph_with_its_subgraphs_and_import_it" with [
+      test "tabs" expects "Untitled graph, Untitled graph (2)" and finds (tabs of imported),
+      test "graphs" expects "Untitled graph, Untitled graph (2), Build it" and finds (names of (imported $graphs)),
+      test "nodes" expects "8" and finds (U8String of (count of the nodes of imported)),
+      test "subgraph" expects "Wireframe the flows." and finds (
+        (first of ((document of (imported measured; _ clicking "subgraph" of (named "Build a clickable prototype." in imported))) $nodes))! $description
+      )
+    ],
+    test "should_refuse_a_file_with_a_cycle" with [
+      test "notice" holds ((last notice of refused) mentions "the connections form a cycle"),
+      test "nodes" expects "8" and finds (U8String of (count of the nodes of refused))
+    ],
+    test "should_name_the_graph_of_an_old_file_after_the_file" expects "Untitled graph, Release plan" and finds (tabs of old),
+    test "should_refuse_a_file_over_the_limit" holds (
+      ((last notice of (example doing "import" with ("{\"name\": \"big.json\", \"bytes\": 9000000}"))) equals "none") equals (false)
+    ),
+    test "should_take_the_graphs_that_another_window_saved" with [
+      test "nodes" expects "9" and finds (U8String of (count of the nodes of merged)),
+      test "notice" holds (not ((last notice of merged) equals "none"))
+    ],
+    test "should_not_change_when_the_file_has_what_it_saved" expects "none"
+      and finds (last notice of (saved after reading (FileContent [$text stored]) that was stored)),
+    test "should_wait_for_a_decision_when_the_file_cannot_be_read" with [
+      test "state" expects "paused" and finds ("state" in "save" of unreadable),
+      test "nothing saved" holds (not ((text to save of (unreadable adding "x")) exists)),
+      test "started" expects "null" and finds ((json of (part "unreadable" of (unreadable doing "startAnew"))) $text),
+      test "set aside" expects "1" and finds (U8String of (length of ((unreadable doing "startAnew") $work)))
+    ]
+  ]
+}.
+
+core {results} (List of TestResult) {
+  flattened [
+    connection tests, category tests, navigation tests, layout tests, text tests, tag tests, workspace tests, file tests
+  ]
+}.
+
+shell {main} Nothing {report (results)}.

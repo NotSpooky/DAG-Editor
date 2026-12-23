@@ -1,27 +1,92 @@
-// The page of the app: what its buttons ask the backend for, and where the answers go.
+// The page of the editor. It only draws the view that the backend gives and reports what the user does: `session.js`
+// talks with the backend, and this file gives each part of the view to the function that draws it.
 
-import { invoke, listen } from './espuki.js';
+import * as canvas from './canvas.js';
+import * as cards from './cards.js';
+import * as dialogs from './dialogs.js';
+import * as edges from './edges.js';
+import * as editor from './editor.js';
+import { report, request, send, start, view } from './session.js';
+import * as bars from './window.js';
+import './keyboard.js';
 
-// Writes what a request gives, or why it failed, in an element of the page.
-async function show(id, request) {
-  const output = document.getElementById(id);
-  try {
-    output.textContent = await request;
-  } catch (failure) {
-    output.textContent = failure.message;
-  }
+// The names after `prefix` of the changed parts that are still there.
+function changedWith(prefix, changed) {
+  return [...changed].filter((name) => name.startsWith(prefix) && view.has(name)).map((name) => name.slice(prefix.length));
 }
 
-document.getElementById('greet').addEventListener('submit', (submission) => {
-  submission.preventDefault();
-  show('greeting', invoke('greet', document.getElementById('name').value));
-});
+let saveTimer;
 
-document.getElementById('countdown').addEventListener('submit', (submission) => {
-  submission.preventDefault();
-  show('left', invoke('count down', document.getElementById('seconds').valueAsNumber));
-});
+// Asks for a save some time after the last change, which `change` numbers.
+function planSave(change) {
+  clearTimeout(saveTimer);
+  if (change !== null) saveTimer = setTimeout(() => request('save'), view.get('app').autosaveDelay);
+}
 
-listen('tick', (left) => {
-  document.getElementById('left').textContent = left;
+function drawConstants(app) {
+  document.documentElement.style.setProperty('--node-width', `${app.nodeWidth}px`);
+  edges.drawArrowheads(app);
+}
+
+function focus({ id }) {
+  if (id !== null) document.getElementById(id)?.focus({ preventScroll: true });
+}
+
+// What draws the parts, in the order of the drawing: the constants first, and the focus once everything is there. A
+// function gets the part, or nothing when it draws several.
+const DRAWINGS = [
+  [['app'], drawConstants],
+  [['toolbar'], bars.drawToolbar],
+  [['tabs'], bars.drawTabs],
+  [['path'], bars.drawPath],
+  [['filter'], bars.drawFilter],
+  [['counts', 'hint', 'save'], bars.drawStatus],
+  [['viewport'], canvas.drawViewport],
+  [['connecting'], (isOn) => canvas.drawMode('connecting', isOn)],
+  [['panning'], (isOn) => canvas.drawMode('panning', isOn)],
+  [['nodes'], (nodes) => bars.drawEmptyState(nodes.length === 0)],
+  [['arrow'], edges.drawArrow],
+  [['refusal'], canvas.drawRefusal],
+  [['nodeTools'], bars.drawNodeTools],
+  [['edgeTools', 'categories', 'naming'], bars.drawEdgeTools],
+  [['categories', 'naming'], bars.drawLegend],
+  [['banner'], bars.drawBanner],
+  [['notices'], bars.drawNotices],
+  [['list', 'naming'], dialogs.drawGraphList],
+  [['deleting'], dialogs.drawDeletion],
+  [['expanding'], dialogs.drawExpansion],
+  [['help'], dialogs.drawHelp],
+  [['unreadable'], dialogs.drawUnreadable],
+  [['editor'], editor.drawEditor],
+  [['announcement'], bars.announce],
+  [['focus'], focus],
+  [['saving'], planSave],
+];
+
+// Draws the parts of the view with these names, which changed.
+function draw(changed) {
+  const isOtherGraph = changed.has('graph');
+  edges.drawEdges(isOtherGraph || changed.has('edges'), changedWith('edge:', changed), changedWith('route:', changed));
+  cards.drawCards(isOtherGraph, changed.has('nodes'), changedWith('card:', changed), changedWith('place:', changed));
+  for (const [parts, drawPart] of DRAWINGS) {
+    if (parts.some((name) => changed.has(name))) drawPart(...(parts.length === 1 ? [view.get(parts[0])] : []));
+  }
+  editor.placeEditor();
+}
+
+window.addEventListener('error', ({ error, message }) => report(error ?? new Error(message)));
+window.addEventListener('unhandledrejection', ({ reason }) => report(reason));
+// Another window may have saved other graphs since this one lost the focus.
+window.addEventListener('focus', () => request('refresh'));
+
+document.getElementById('hide-failure').addEventListener('click', () => {
+  document.getElementById('failure').hidden = true;
 });
+document.getElementById('add-first').addEventListener('click', () => send('addNode'));
+document.getElementById('load-example').addEventListener('click', () => send('loadExample'));
+
+const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+motion.addEventListener('change', () => send('withoutMotion', motion.matches));
+
+start(draw);
+send('withoutMotion', motion.matches);

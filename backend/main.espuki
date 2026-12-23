@@ -2,6 +2,7 @@
 # parts of the view that changed. The window starts this program and stops it.
 #
 # The commands of a request:
+#   "open": The page starts, also after the user loads it again, so its answer has every part of the view.
 #   "events": What happened in the page (backend/events.espuki).
 #   "save": The page sends it a moment after the last change.
 #   "refresh": The window has the focus again, so another window may have saved other graphs.
@@ -128,10 +129,12 @@ core {App $app after the events (Validated of Json) $payload} (Validated of App)
   ]
 }.
 core {App $app with its view} App {app with [$view ((app $view) updated to (app $editor))]}.
+core {App $app without its view} App {app with [$view (empty view)]}.
 core {answer of App $app after App $before} JsonText {answer from (before $view) to (app $view) of (app $editor)}.
 
 shell {App $app after answering TauriRequest $request} App {
   (kind of request) match [
+    $open {app answering request after (app without its view)},
     $events {
       (app after the events (request $payload)) match [
         $invalid {
@@ -158,10 +161,11 @@ shell {App $app after answering TauriRequest $request} App {
     }
   ]
 }.
-Sum [$events Nothing, $save Nothing, $refresh Nothing, $unknown Nothing] → RequestKind.
+Sum [$open Nothing, $events Nothing, $save Nothing, $refresh Nothing, $unknown Nothing] → RequestKind.
 core {kind of TauriRequest $request} RequestKind {
   request $command → command.
   [
+    KnownCommand [$name "open", $kind (RequestKind [$open (nothing)])],
     KnownCommand [$name "events", $kind (RequestKind [$events (nothing)])],
     KnownCommand [$name "save", $kind (RequestKind [$save (nothing)])],
     KnownCommand [$name "refresh", $kind (RequestKind [$refresh (nothing)])]

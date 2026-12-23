@@ -3,25 +3,63 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>visualizador-dags</title>
+    <meta name="color-scheme" content="light dark">
+    <title>DAG editor</title>
     <link rel="stylesheet" href="style.css">
     <script type="module" src="main.js"></script>
   </head>
   <body>
-    <main>
-      <h1>visualizador-dags</h1>
-      <form id="greet">
-        <label for="name">Your name</label>
-        <input id="name" autocomplete="off" required>
-        <button>Greet</button>
-      </form>
-      <p id="greeting" role="status"></p>
-      <form id="countdown">
-        <label for="seconds">Seconds</label>
-        <input id="seconds" type="number" min="0" max="60" value="5" required>
-        <button>Count down</button>
-      </form>
-      <p id="left" role="status"></p>
+    <!-- main.js and its modules fill the elements that are empty here. -->
+    <header id="toolbar" class="toolbar"></header>
+    <nav id="tabs" class="tab-bar" aria-label="Open graphs"></nav>
+    <nav id="path" class="subgraph-path" aria-label="Subgraph path" hidden></nav>
+    <section id="filter" class="tag-filter" aria-labelledby="filter-heading" hidden></section>
+    <main class="workspace">
+      <div id="panel" class="panel" role="tabpanel">
+        <section id="canvas" class="canvas" aria-label="Graph canvas" aria-describedby="canvas-help">
+          <p id="canvas-help" class="visually-hidden">
+            Use the arrow keys to move between nodes, Enter to edit the selected node, and the question mark key to list
+            every shortcut.
+          </p>
+          <div id="world" class="world">
+            <svg class="edges" aria-hidden="true">
+              <defs id="arrowheads"></defs>
+              <g id="edges"></g>
+              <g id="arrow"></g>
+            </svg>
+            <div id="nodes" class="nodes" role="listbox" aria-label="Nodes" aria-describedby="canvas-help" hidden></div>
+            <div id="editor" class="editor-place"></div>
+            <div id="refusal"></div>
+          </div>
+        </section>
+        <div id="node-tools"></div>
+        <div id="edge-tools"></div>
+        <div id="legend"></div>
+        <div id="banner"></div>
+        <div id="empty" class="empty-state" hidden>
+          <h2>Start your graph</h2>
+          <p>
+            Add steps as nodes and connect them in order. Nodes arrange themselves; drag one to pin it in place, and the
+            rest arrange around it.
+          </p>
+          <div class="empty-actions">
+            <button id="add-first" type="button" class="button primary">Add the first node</button>
+            <button id="load-example" type="button" class="button">Load an example</button>
+          </div>
+          <p class="empty-tip">You can also double-click anywhere, or press <kbd>N</kbd>.</p>
+        </div>
+        <div id="notices" class="notices"></div>
+      </div>
     </main>
+    <footer id="status" class="status-bar"></footer>
+    <p id="announcement" class="visually-hidden" aria-live="polite"></p>
+    <input id="file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
+    <div id="dialogs"></div>
+    <div id="failure" class="failure" role="alert" hidden>
+      <h2>Something in the editor failed</h2>
+      <p id="failure-message" class="message"></p>
+      <p>Your graphs are saved on this computer up to the last completed change. Close the window and open the app again.</p>
+      <button id="hide-failure" type="button" class="button">Hide this message</button>
+    </div>
   </body>
 </html>

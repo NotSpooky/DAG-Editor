@@ -396,6 +396,7 @@ core {app part} JsonText {
     part "nodeWidth" is (node width),
     part "autosaveDelay" is (autosave delay),
     part "noticeDuration" is (notice duration),
+    part "dragThreshold" is (drag threshold),
     part "looks" is (json of ((looks) map {
       object [part "dash" is (_ $dash), part "marker" is (_ $marker), part "description" is (_ $description)]
     })),
