@@ -1,0 +1,513 @@
+# The graphs that show a program in three levels: its files, the functions of a file, and the values of a function. A
+# node opens the graph of its file or of the function that it calls, so the way of a tab goes through the program. Only
+# the graphs that the user opened exist, and `graph for _ in _ under _` makes one of them.
+import "configuration.espuki".
+import "node_text.espuki" only [{start of _ up to _}].
+import "program_source.espuki".
+import "types.espuki".
+import "unicode.espuki" only [{single line of _}, {units of _}].
+
+# ---- identifiers --------------------------------------------------------------------------------
+
+# What a graph of a program shows, by the position in the source.
+Sum [$files Nothing, $file NaturalNumber, $function NaturalNumber] → ProgramPlace.
+# The graphs that a program can open.
+#   $names: The names that the user sees, by the identifier of the graph.
+Struct [$names (Map [$key GraphId, $value U8String]), $places (Map [$key GraphId, $value ProgramPlace])] → ProgramPlaces.
+
+# An identifier for a text, with a number in the place of each character that identifiers do not have. The same text
+# always has the same one, so a card stays the same when the program is read again.
+core {identifier for U8String $text} U8String {
+  (List of Char) of "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" → plain.
+  (List of Char) of text; map {
+    _ → character.
+    (plain contains character) match [
+      $true {U8String of character},
+      $false {["_", U8String of (NaturalNumber of character), "_"] separated by ""}
+    ]
+  }; separated by ""
+}.
+core {node of SourceFile $file} NodeId {NodeId of ("file-" joined with (identifier for (file $path)))}.
+core {node of SourceFunction $function} NodeId {NodeId of ("function-" joined with (identifier for (function $key)))}.
+core {node of the value NaturalNumber $position} NodeId {NodeId of ("value-" joined with (U8String of position))}.
+# The graph of a file or of a function has the identifier of its node after the one of the program.
+core {graph of NodeId $node under GraphId $root} GraphId {
+  GraphId of ([U8String of root, U8String of node] separated by "-")
+}.
+
+# ---- texts --------------------------------------------------------------------------------------
+
+core {U8String $text cut to NaturalNumber $longest} U8String {
+  ((units of text) at most longest) match [
+    $true {text},
+    $false {(start of text up to (longest minus 1)!) joined with "…"}
+  ]
+}.
+# The lines that have something, as the details of a node.
+core {details with (List of U8String) $lines} U8String {
+  lines keep {not (_ equals "")}; separated by "\n"; _ cut to (longest details)
+}.
+# A title over some lines, or nothing when there are no lines.
+core {U8String $title over (List of U8String) $lines} U8String {
+  ((length of lines) equals 0) match [
+    $true {""},
+    $false {["\n", title, (lines map {"\n  " joined with _}) separated by ""] separated by ""}
+  ]
+}.
+core {folder of U8String $path} U8String {
+  path split by "/" → parts.
+  ((length of parts) equals 1) match [
+    $true {""},
+    $false {((parts without last 1) separated by "/") joined with "/"}
+  ]
+}.
+# The path of a file from the folder of the program, or its whole path when it is outside.
+core {short path of SourceFile $file in ProgramSource $source} U8String {
+  folder of (((source $files) at 0) $path) → folder.
+  file $path → path.
+  (folder equals "") match [
+    $true {path},
+    $false {
+      path split by folder → parts.
+      (((length of parts) greater than 1) and ((parts at 0) equals "")) match [
+        $true {(parts without first 1) separated by folder},
+        $false {path}
+      ]
+    }
+  ]
+}.
+# The name of a program: its file with the folder that it is in, since many programs have the same file name.
+core {program name in U8String $path} U8String {
+  path split by "/"; keep {not (_ equals "")}; last 2 of _; separated by "/"
+}.
+core {place of SourceFunction $function in ProgramSource $source} U8String {
+  [short path of ((source $files) at (function $file)) in source, ":", U8String of (function $line)] separated by ""
+}.
+core {function NaturalNumber $position of ProgramSource $source with its place} U8String {
+  (source $functions) at position → function.
+  [function $key, " (", place of function in source, ")"] separated by ""
+}.
+core {U8String $text when Boolean $holds or nothing} (List of U8String) {holds match [$true {[text]}, $false {[]}]}.
+
+# ---- edges --------------------------------------------------------------------------------------
+
+# An edge without a category.
+core {plain edge from NodeId $source to NodeId $target} GraphEdge {
+  GraphEdge [$source source, $target target, $category (nothing)]
+}.
+# Whether a graph draws a link between two positions of the source. The links between the members of a loop only go
+# forward, so the graph never has a cycle, and the details of the nodes tell the other ones.
+core {link from NaturalNumber $source in (NaturalNumber?) $sourceLoop to NaturalNumber $target in (NaturalNumber?) $targetLoop is drawn} Boolean {
+  ((sourceLoop exists) and (sourceLoop equals targetLoop)) match [
+    $true {source less than target},
+    $false {not (source equals target)}
+  ]
+}.
+
+# ---- files --------------------------------------------------------------------------------------
+
+core {functions of NaturalNumber $file in ProgramSource $source} (List of NaturalNumber) {
+  (source $functions) numbered; keep {((_ $item) $file) equals file}; map {_ $index}
+}.
+core {count of the functions of each file in ProgramSource $source} (Map [$key NaturalNumber, $value NaturalNumber]) {
+  (source $functions) fold from ((Map [$key NaturalNumber, $value NaturalNumber]) of []) {
+    _ → step.
+    step $accumulated → counts.
+    (step $item) $file → file.
+    (counts at file) match [$none {counts with file as 1}, $some {counts with file as (_ plus 1)!}]
+  }
+}.
+
+core {graph of the files of ProgramSource $source under GraphId $root} GraphDocument {
+  source $files → files.
+  count of the functions of each file in source → counts.
+  files numbered; map {
+    _ → entry.
+    entry $index → position.
+    entry $item → file.
+    (counts at position) match [$none {NaturalNumber of 0}, $some {_}] → count.
+    (file $imports) map {files at _} → imported.
+    (file $imports) keep {
+      _ → target.
+      not (link from position in (file $cycle) to target in ((files at target) $cycle) is drawn)
+    } → loops.
+    GraphNode [
+      $id (node of file),
+      $description ((short path of file in source) cut to (longest description)),
+      $details (details with [
+        (count equals 0) match [
+          $true {"No function of this file is part of the program."},
+          $false {[U8String of count, (count equals 1) match [$true {" function"}, $false {" functions"}]] separated by ""}
+        ],
+        file $path,
+        "Imports:" over (imported map {short path of _ in source}),
+        "Imports that close a loop, which the graph leaves out:" over (loops map {short path of (files at _) in source})
+      ]),
+      $pinnedPosition (nothing),
+      $tags (flattened [
+        "program" when (position equals 0) or nothing,
+        "library" when (file $isLibrary) or nothing,
+        "loop" when ((file $cycle) exists) or nothing
+      ]),
+      $subgraph ((graph of (node of file) under root) when (count greater than 0))
+    ]
+  } → nodes.
+  flattened (files numbered; map {
+    _ → entry.
+    entry $index → position.
+    entry $item → file.
+    (file $imports) keep {
+      _ → target.
+      link from position in (file $cycle) to target in ((files at target) $cycle) is drawn
+    }; map {plain edge from (node of file) to (node of (files at _))}
+  }) → edges.
+  GraphDocument [$nodes nodes, $edges edges, $categories []]
+}.
+
+# ---- functions of a file ------------------------------------------------------------------------
+
+core {callers in ProgramSource $source of (List of NaturalNumber) $functions} (Map [$key NaturalNumber, $value (List of NaturalNumber)]) {
+  functions fold from ((Map [$key NaturalNumber, $value (List of NaturalNumber)]) of []) {
+    (_ $accumulated) with (_ $item) as []
+  } → start.
+  (source $functions) numbered; fold from start {
+    _ → step.
+    (step $item) $index → caller.
+    (((step $item) $item) $calls) fold from (step $accumulated) {
+      _ → inner.
+      inner $accumulated → found.
+      inner $item → called.
+      (found at called) match [$none {found}, $some {found with called as (_ followed by [caller])}]
+    }
+  }
+}.
+
+core {graph of the file NaturalNumber $file of ProgramSource $source under GraphId $root} GraphDocument {
+  source $functions → functions.
+  functions of file in source → members.
+  callers in source of members → callers.
+  members map {
+    _ → position.
+    functions at position → function.
+    ((functions at position) $calls) keep {(((functions at _) $file) equals file)} → near.
+    (function $calls) keep {not (((functions at _) $file) equals file)} → far.
+    near keep {
+      _ → target.
+      not (link from position in (function $cycle) to target in ((functions at target) $cycle) is drawn)
+    } → loops.
+    GraphNode [
+      $id (node of function),
+      $description ((function $key) cut to (longest description)),
+      $details (details with [
+        function $heading,
+        function $documentation,
+        place of function in source,
+        "Calls in other files:" over (far map {function _ of source with its place}),
+        "Calls that close a loop, which the graph leaves out:" over (loops map {(functions at _) $key}),
+        "Called by:" over ((callers at position)! map {function _ of source with its place}),
+        "Used in the types:" over (function $types)
+      ]),
+      $pinnedPosition (nothing),
+      $tags (flattened [
+        [function $layer],
+        "generic" when (function $isGeneric) or nothing,
+        "recursive" when ((function $cycle) exists) or nothing
+      ]),
+      $subgraph ((graph of (node of function) under root) when (function position of source has a graph))
+    ]
+  } → nodes.
+  flattened (members map {
+    _ → position.
+    functions at position → function.
+    (function $calls) keep {
+      _ → target.
+      functions at target → called.
+      ((called $file) equals file) and (link from position in (function $cycle) to target in (called $cycle) is drawn)
+    }; map {plain edge from (node of function) to (node of (functions at _))}
+  }) → edges.
+  GraphDocument [$nodes nodes, $edges edges, $categories []]
+}.
+core {function NaturalNumber $position of ProgramSource $source has a graph} Boolean {
+  not (((source $graphs) at position) equals "null")
+}.
+
+# ---- values of a function -----------------------------------------------------------------------
+
+core {into a block} EdgeCategory {EdgeCategory [$id (CategoryId of "into-block"), $name "Into a block", $style 0]}.
+core {result of a block} EdgeCategory {EdgeCategory [$id (CategoryId of "block-result"), $name "Result of a block", $style 1]}.
+core {order of effects} EdgeCategory {EdgeCategory [$id (CategoryId of "effect-order"), $name "Order of effects", $style 2]}.
+
+# What the drawing needs to know about the values of a function.
+#   $real: For each value, the one that it shows. A conversion shows the value that it converts.
+#   $names: The variables that hold each value, also through a conversion.
+#   $owners: The value whose call runs each block, except the body of the function.
+#   $shown: Whether each value has a card. A constant that only goes into calls has none, because their code has it, and
+#     neither has the empty result of code that only has effects.
+Struct [
+  $real (List of NaturalNumber),
+  $names (Map [$key NaturalNumber, $value (List of U8String)]),
+  $owners (Map [$key NaturalNumber, $value NaturalNumber]),
+  $shown (List of Boolean)
+] → ValueFacts.
+core {facts of FunctionGraph $graph} ValueFacts {
+  graph $values → values.
+  values fold from ((List of NaturalNumber) of []) {
+    _ → step.
+    step $accumulated → before.
+    step $item → value.
+    before followed by [((value $kind) equals "conversion") match [
+      $true {before at ((value $inputs) at 0)},
+      $false {length of before}
+    ]]
+  } → real.
+  values numbered; fold from ((Map [$key NaturalNumber, $value (List of U8String)]) of []) {
+    _ → step.
+    step $accumulated → found.
+    ((step $item) $item) $names → more.
+    real at ((step $item) $index) → position.
+    ((length of more) equals 0) match [
+      $true {found},
+      $false {
+        (found at position) match [
+          $none {found with position as more},
+          $some {_ → known. found with position as (known followed by (more keep {not (known contains _)}))}
+        ]
+      }
+    ]
+  } → names.
+  values numbered; fold from ((Map [$key NaturalNumber, $value NaturalNumber]) of []) {
+    _ → step.
+    (step $item) $index → owner.
+    (((step $item) $item) $blocks) fold from (step $accumulated) {(_ $accumulated) with (_ $item) as owner}
+  } → owners.
+  (graph $blocks) fold from ((Map [$key NaturalNumber, $value Boolean]) of []) {
+    _ → step.
+    (step $accumulated) with (real at ((step $item) $result)) as (true)
+  } → results.
+  values numbered; map {
+    _ → entry.
+    entry $index → position.
+    entry $item → value.
+    ((results at position) exists) and (not ((value $type) equals "Nothing")) → isResult.
+    (value $kind) equals "constant" → isConstant.
+    [
+      not ((value $kind) equals "conversion"),
+      (not isConstant) or (((names at position) exists) or isResult)
+    ] contains (false); not _
+  } → shown.
+  ValueFacts [$real real, $names names, $owners owners, $shown shown]
+}.
+
+# The edges to a value, once from each other value: the values that it uses, what its blocks give, what enters its
+# block when it is the parameter of one, and the effects before it.
+core {edges to NaturalNumber $position in FunctionGraph $graph with ValueFacts $facts} (List of GraphEdge) {
+  (graph $values) at position → value.
+  graph $blocks → blocks.
+  ((value $kind) equals "parameter") match [
+    $false {(List of NaturalNumber) of []},
+    $true {
+      ((facts $owners) at (value $block)) match [
+        $none {(List of NaturalNumber) of []},
+        $some {((graph $values) at _) $inputs}
+      ]
+    }
+  ] → entering.
+  flattened [
+    sources (value $inputs) with (nothing),
+    sources entering with ((into a block) $id),
+    sources ((value $blocks) map {(blocks at _) $result}) with ((result of a block) $id),
+    sources (value $after) with ((order of effects) $id),
+    flattened ((value $blocks) map {sources ((blocks at _) $lastEffect) with ((order of effects) $id)})
+  ] → candidates.
+  candidates fold from (FoundEdges [$sources [], $edges []]) {
+    _ → step.
+    step $accumulated → found.
+    (facts $real) at ((step $item) $source) → source.
+    # A value that enters a block can have a conversion that comes after the parameter.
+    [(facts $shown) at source, source less than position, not ((found $sources) contains source)] → conditions.
+    (conditions contains (false)) match [
+      $true {found},
+      $false {
+        FoundEdges [
+          $sources ((found $sources) followed by [source]),
+          $edges ((found $edges) followed by [
+            GraphEdge [
+              $source (node of the value source),
+              $target (node of the value position),
+              $category ((step $item) $category)
+            ]
+          ])
+        ]
+      }
+    ]
+  }; _ $edges
+}.
+Struct [$source NaturalNumber, $category (CategoryId?)] → ValueLink.
+Struct [$sources (List of NaturalNumber), $edges (List of GraphEdge)] → FoundEdges.
+core {sources (List of NaturalNumber) $sources with (CategoryId?) $category} (List of ValueLink) {
+  sources map {ValueLink [$source _, $category category]}
+}.
+core {sources (NaturalNumber?) $source with (CategoryId?) $category} (List of ValueLink) {
+  source match [$none {[]}, $some {[ValueLink [$source _, $category category]]}]
+}.
+
+# The code of a value in one line, without the names that it gives to the value at its end.
+core {code of SourceValue $value without (List of U8String) $names} U8String {
+  (single line of (value $code)) split by " → " → parts.
+  # A name can have its type before it.
+  ((last of parts)! split by " "; last of _)! → name.
+  (((length of parts) greater than 1) and (names contains name)) match [
+    $true {parts without last 1},
+    $false {parts}
+  ]; separated by " → "
+}.
+# What a card shows of a value: the start of its code and its names. The details have all of the code.
+core {card text of SourceValue $value called (List of U8String) $names at the body Boolean $isBody} U8String {
+  (value $kind) equals "parameter" → isParameter.
+  (isParameter and (not isBody)) match [
+    $true {"_"},
+    $false {(code of value without names) cut to (longest code of a card)}
+  ] → text.
+  ((isParameter and isBody) or ((length of names) equals 0)) match [
+    $true {text},
+    $false {[text, " → ", names separated by ", "] separated by ""}
+  ]; _ cut to (longest description)
+}.
+
+core {card of the value NaturalNumber $position in FunctionGraph $graph with ValueFacts $facts for NaturalNumber $owner of ProgramSource $source under GraphId $root} GraphNode {
+  (graph $values) at position → value.
+  source $functions → functions.
+  (functions at owner) → function.
+  (value $block) equals 0 → isBody.
+  ((facts $names) at position) match [$none {(List of U8String) of []}, $some {_}] → names.
+  (((graph $blocks) at (value $block)) $label) match [$none {""}, $some {"$" joined with _}] → label.
+  (value $function) match [$none {nothing}, $some {functions at _}] → (SourceFunction?) called.
+  (value $function) holds owner → isItself.
+  called match [
+    $none {false},
+    $some {((function $cycle) exists) and ((_ $cycle) equals (function $cycle))}
+  ] → isLoop.
+  (((graph $blocks) at 0) $result) → last.
+  isBody and (((facts $real) at last) equals position) → isResult.
+  card text of value called names at the body isBody → description.
+  GraphNode [
+    $id (node of the value position),
+    $description description,
+    $details (details with [
+      (description equals (value $code)) match [$true {""}, $false {value $code}],
+      "Type: " joined with (value $type),
+      (value $value) match [$none {""}, $some {"Value, known before the program runs: " joined with _}],
+      called match [
+        $some {["Calls the function ", _ $heading, " in ", place of _ in source] separated by ""},
+        $none {(value $operation) match [$none {""}, $some {"Operation of the language: " joined with _}]}
+      ],
+      isItself match [$true {"The function calls itself here, so this node opens nothing."}, $false {""}],
+      isBody match [
+        $true {""},
+        $false {
+          single line of (((graph $values) at ((facts $owners) at (value $block))!) $code) → code.
+          [
+            (label equals "") match [$true {"In a block of: "}, $false {["In the case ", label, " of: "] separated by ""}],
+            code cut to (longest description)
+          ] separated by ""
+        }
+      ],
+      [
+        short path of ((source $files) at (function $file)) in source, ":", U8String of (value $line), ":", U8String of (value $column)
+      ] separated by ""
+    ]),
+    $pinnedPosition (nothing),
+    $tags ((flattened [
+      "parameter" when (isBody and ((value $kind) equals "parameter")) or nothing,
+      "constant" when ((value $kind) equals "constant") or nothing,
+      called match [$none {(List of U8String) of []}, $some {(_ $layer) when (not ((_ $layer) equals "core")) or nothing}],
+      "recursive" when isLoop or nothing,
+      label when (not (label equals "")) or nothing,
+      "result" when isResult or nothing
+    ]) keep {(units of _) at most (longest tag)}),
+    $subgraph ((value $function) match [
+      $none {nothing},
+      $some {
+        _ → target.
+        (graph of (node of (functions at target)) under root) when ((not isItself) and (function target of source has a graph))
+      }
+    ])
+  ]
+}.
+
+core {graph of the function NaturalNumber $function of ProgramSource $source under GraphId $root} GraphDocument? {
+  (function graph in ((source $graphs) at function)) match [
+    $none {nothing},
+    $some {
+      _ → graph.
+      facts of graph → facts.
+      ((facts $shown) numbered; keep {_ $item}; map {_ $index}) → shown.
+      flattened (shown map {edges to _ in graph with facts}) → edges.
+      GraphDocument [
+        $nodes (shown map {card of the value _ in graph with facts for function of source under root}),
+        $edges edges,
+        $categories ([into a block, result of a block, order of effects] keep {
+          _ $id → category.
+          edges any {(_ $category) holds category}
+        })
+      ]
+    }
+  ]
+}.
+
+# ---- all of them --------------------------------------------------------------------------------
+
+core {places of ProgramSource $source under GraphId $root called U8String $name} ProgramPlaces {
+  source $files; numbered; map {
+    PlacedGraph [
+      $id (graph of (node of (_ $item)) under root),
+      $name (short path of (_ $item) in source),
+      $place (ProgramPlace [$file (_ $index)])
+    ]
+  } → files.
+  source $functions; numbered; map {
+    PlacedGraph [
+      $id (graph of (node of (_ $item)) under root),
+      $name ((_ $item) $key),
+      $place (ProgramPlace [$function (_ $index)])
+    ]
+  } → functions.
+  (([PlacedGraph [$id root, $name name, $place (ProgramPlace [$files (nothing)])]] followed by files) followed by functions) → all.
+  ProgramPlaces [
+    $names ((Map [$key GraphId, $value U8String]) of (
+      all map {(Struct [$key GraphId, $value U8String]) [$key (_ $id), $value ((_ $name) cut to (longest graph name))]}
+    )),
+    $places ((Map [$key GraphId, $value ProgramPlace]) of (
+      all map {(Struct [$key GraphId, $value ProgramPlace]) [$key (_ $id), $value (_ $place)]}
+    ))
+  ]
+}.
+Struct [$id GraphId, $name U8String, $place ProgramPlace] → PlacedGraph.
+
+core {graph for ProgramPlace $place in ProgramSource $source under GraphId $root} (Validated of GraphDocument) {
+  place match [
+    $files {graph of the files of source under root},
+    $file {graph of the file _ of source under root},
+    $function {graph of the function _ of source under root}
+  ] → (GraphDocument?) document.
+  document match [
+    $none {refused graph because "This app cannot read the graph of that function. The compiler and the app may be of different versions."},
+    $some {
+      _ → graph.
+      length of (graph $nodes) → nodes.
+      length of (graph $edges) → edges.
+      ((nodes at most (most nodes)) and (edges at most (most edges))) match [
+        $true {(Validated of GraphDocument) [$valid graph]},
+        $false {
+          refused graph because ([
+            "That graph has ", U8String of nodes, " nodes and ", U8String of edges, " connections, and this app draws at most ",
+            U8String of (most nodes), " and ", U8String of (most edges), "."
+          ] separated by "")
+        }
+      ]
+    }
+  ]
+}.
+core {refused graph because U8String $reason} (Validated of GraphDocument) {
+  (Validated of GraphDocument) [$invalid (ValidationError [$message reason])]
+}.

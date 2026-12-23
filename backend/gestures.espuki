@@ -34,6 +34,21 @@ core {drawn node at Point $place of Editor $editor} NodeId? {
   node at place among ((document of editor) $nodes) with (drawn cards of editor)
 }.
 
+# The dots of a card make edges, which the graphs of programs do not let. There they are a part of the card.
+core {PressedThing $thing in Editor $editor} PressedThing {
+  thing match [
+    $background {thing},
+    $edge {thing},
+    $card {thing},
+    $handle {
+      _ $anchor → id.
+      (editor shows a program) match [
+        $true {PressedThing [$card [$id id, $part (CardPart [$card (nothing)])]]},
+        $false {thing}
+      ]
+    }
+  ]
+}.
 core {
   Editor $given pressed by Integer $pointer at Point $place on PressedThing $thing
 } Editor {
@@ -43,7 +58,7 @@ core {
   isFirst match [
     $false {((length of pressed) equals 2) match [$true {editor starting to pinch}, $false {editor}]},
     $true {
-      thing match [
+      (thing in editor) match [
         $background {
           editor with [$gesture (Gesture [$pan [$pointer pointer, $origin place, $start (editor $viewport), $moved (false)]])]
         },
@@ -257,11 +272,23 @@ core {Editor $editor losing Integer $pointer} Editor {
 }.
 
 core {Editor $editor double clicked at Point $place on PressedThing $thing} Editor {
-  thing match [
-    $background {editor adding a node at (place in the graph of place in (editor $viewport))},
-    $handle {editor adding a node linked by _},
-    $card {editor editing (_ $id)},
-    $edge {editor}
+  (editor shows a program) match [
+    $true {
+      (thing in editor) match [
+        $background {editor},
+        $handle {editor},
+        $card {editor opening the subgraph of (_ $id)},
+        $edge {editor}
+      ]
+    },
+    $false {
+      thing match [
+        $background {editor adding a node at (place in the graph of place in (editor $viewport))},
+        $handle {editor adding a node linked by _},
+        $card {editor editing (_ $id)},
+        $edge {editor}
+      ]
+    }
   ]
 }.
 

@@ -5,6 +5,7 @@ import "configuration.espuki" only [{largest import in bytes}, {most graphs}].
 import "document.espuki" only [{_ has a node _}, {_ with _ opening _}, {existing node _ in _}, {node _ in _}].
 import "format.espuki".
 import "history.espuki".
+import "program_graphs.espuki" only [{graph for _ in _ under _}, ProgramPlaces].
 import "state.espuki".
 import "tags.espuki" only [{no filter}].
 import "types.espuki".
@@ -21,7 +22,7 @@ core {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor
   (shown equals before) match [
     $true {editor},
     $false {
-      ((editor $graphs) any {(_ $id) equals before}) match [
+      ((every graph of editor) any {(_ $id) equals before}) match [
         $true {(editor $views) with before as view},
         $false {(editor $views) without before}
       ] → views.
@@ -63,9 +64,9 @@ core {tab NaturalNumber $index or the last of (List of TabView) $tabs} TabView {
 core {Editor $editor with its tabs settled} Editor {
   documents of editor → documents.
   (editor $tabs) keep {(documents at (_ $root)) exists}; map {_ cut to documents} → remaining.
-  ((length of remaining) equals 0) match [
-    $true {[tab of ((first of (editor $graphs))! $id)]},
-    $false {remaining}
+  (remaining any {not ((program (_ $root) of editor) exists)}) match [
+    $true {remaining},
+    $false {[tab of ((first of (editor $graphs))! $id)] followed by remaining}
   ] → tabs.
   (tabs any {(_ $root) equals (editor $activeTab)}) match [
     $true {editor $activeTab},
@@ -80,23 +81,35 @@ core {Editor $editor choosing the tab GraphId $graph} Editor {
     $false {editor}
   ]
 }.
-# Shows a graph in its tab, or in a new one after the active tab.
+# Shows a graph in its tab, or in a new one after the active tab. Another window can have deleted the graph meanwhile.
 core {Editor $editor opening the graph GraphId $graph} Editor {
-  editor showing after {
-    _ → current.
-    current $tabs → tabs.
-    (tabs any {(_ $root) equals graph}) match [
-      $true {tabs},
-      $false {
-        (((position of the tab of (current $activeTab) in current) plus 1)!) → place.
-        ((first place of tabs) followed by [tab of graph]) followed by (tabs without first place)
+  ((every graph of editor) any {(_ $id) equals graph}) match [
+    $false {editor},
+    $true {
+      editor showing after {
+        _ → current.
+        current $tabs → tabs.
+        (tabs any {(_ $root) equals graph}) match [
+          $true {tabs},
+          $false {
+            ((position of the tab of (current $activeTab) in current) plus 1)! → place.
+            ((first place of tabs) followed by [tab of graph]) followed by (tabs without first place)
+          }
+        ] → opened.
+        current with [$tabs opened, $activeTab graph]
       }
-    ] → opened.
-    current with [$tabs opened, $activeTab graph]
-  }
+    }
+  ]
+}.
+# Whether the user can close a tab. One tab of a graph that the user draws always stays, because the file needs it.
+core {tab GraphId $graph of Editor $editor can close} Boolean {
+  ((program graph of editor) exists) or ((editor $tabs) any {
+    _ $root → other.
+    not ((other equals graph) or ((program other of editor) exists))
+  })
 }.
 core {Editor $editor closing the tab GraphId $graph} Editor {
-  (((length of (editor $tabs)) greater than 1) and ((editor $tabs) any {(_ $root) equals graph})) match [
+  ((tab graph of editor can close) and ((editor $tabs) any {(_ $root) equals graph})) match [
     $false {editor},
     $true {
       editor showing after {
@@ -106,10 +119,16 @@ core {Editor $editor closing the tab GraphId $graph} Editor {
           $true {(tab (position of the tab of graph in current) or the last of tabs) $root},
           $false {current $activeTab}
         ] → active.
-        current with [$tabs tabs, $activeTab active]
-      }; _ announcing (
-        ["Closed the tab of ", quoted ((graph graph of editor) $name), "; the graph stays in All graphs."] separated by ""
-      )
+        current $programs → programs.
+        current with [
+          $tabs tabs,
+          $activeTab active,
+          $programs (programs with [$open ((programs $open) keep {not ((_ $root) equals graph)})])
+        ]
+      }; _ announcing ([
+        "Closed the tab of ", quoted ((graph graph of editor) $name),
+        ((program graph of editor) exists) match [$true {"."}, $false {"; the graph stays in All graphs."}]
+      ] separated by "")
     }
   ]
 }.
@@ -205,20 +224,66 @@ core {Editor $editor on the way (List of NodeId) $path} Editor {
   })]
 }.
 
+# Makes a graph of the program that shows, or tells why it cannot. The editor has the graph already when the user opened
+# it before, and always has the ones that the user draws.
+core {Editor $editor with the graph GraphId $graph made} (Validated of Editor) {
+  (shown program of editor) match [
+    $none {(Validated of Editor) [$valid editor]},
+    $some {
+      _ → program.
+      ((program $graphs) any {(_ $id) equals graph}) match [
+        $true {(Validated of Editor) [$valid editor]},
+        $false {
+          (graph for (((program $places) $places) at graph)! in (program $source) under (program $root)) match [
+            $invalid {(Validated of Editor) [$invalid _]},
+            $valid {
+              GraphState [
+                $id graph,
+                $name (((program $places) $names) at graph)!,
+                $history (history of GraphDocument from _)
+              ] → made.
+              (Validated of Editor) [$valid (
+                editor with the program (program with [$graphs ((program $graphs) followed by [made])])
+              )]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
 # Shows the graph that a node opens into, or offers to expand the node into one when it has none.
 core {Editor $given opening the subgraph of NodeId $id} Editor {
-  given finishing its edit → editor.
-  document of editor → document.
-  (node id in document) match [
+  given finishing its edit → drawn.
+  (node id in (document of drawn)) match [$none {nothing}, $some {_ $subgraph}] → (GraphId?) opened.
+  opened match [
+    $none {(Validated of Editor) [$valid drawn]},
+    $some {drawn with the graph _ made}
+  ]; match [
+    $invalid {drawn complaining (_ $message)},
+    $valid {_ opening the ready subgraph of id}
+  ]
+}.
+core {Editor $editor opening the ready subgraph of NodeId $id} Editor {
+  (node id in (document of editor)) match [
     $none {editor},
     $some {
       _ → node.
       (node $subgraph) match [
         $none {
-          editor with [
-            $connecting (nothing),
-            $naming (nothing),
-            $expanding (Expansion [$node id, $name (graph name from (node $description)), $problem (nothing)])
+          (editor shows a program) match [
+            $true {
+              editor informing ([
+                quoted (label of node), " opens nothing. A file opens its functions, a function its values, and a call the function that it calls."
+              ] separated by "")
+            },
+            $false {
+              editor with [
+                $connecting (nothing),
+                $naming (nothing),
+                $expanding (Expansion [$node id, $name (graph name from (node $description)), $problem (nothing)])
+              ]
+            }
           ]
         },
         $some {
@@ -392,8 +457,13 @@ core {name without json at the end of U8String $name} U8String {
 core {Editor $given exporting its graph} Editor {
   given finishing its edit → editor.
   shown graph of editor → shown.
-  export of shown from (workspace of editor) → workspace.
-  editor exporting workspace as (file name for the graph ((graph shown of editor) $name))
+  (editor shows a program) match [
+    $true {editor informing "The graphs of a program come from its files, so there is nothing to export. The other tabs can be exported."},
+    $false {
+      export of shown from (workspace of editor) → workspace.
+      editor exporting workspace as (file name for the graph ((graph shown of editor) $name))
+    }
+  ]
 }.
 core {Editor $given exporting every graph} Editor {
   given finishing its edit → editor.

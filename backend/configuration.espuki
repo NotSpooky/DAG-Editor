@@ -16,6 +16,10 @@ core {longest graph name} NaturalNumber {60}.
 # The largest distance from the origin at which a file can fix a node.
 core {coordinate limit} Float64 {1000000.0}.
 core {largest import in bytes} NaturalNumber {8388608}.
+# The code of a value of a program that its card shows, in units of UTF-16.
+core {longest code of a card} NaturalNumber {100}.
+# The programs that the dialog to open one remembers.
+core {most recent programs} NaturalNumber {8}.
 
 # Sizes of the drawing, in pixels of the graph.
 core {node width} Float64 {240.0}.
@@ -64,3 +68,4 @@ core {notice duration} NaturalNumber {5000}.
 # The files of the app, in its folder of the user's data (backend/storage.espuki).
 core {folder name} U8String {"visualizador-dags"}.
 core {workspace file name} U8String {"workspace.json"}.
+core {recent programs file name} U8String {"programs.txt"}.

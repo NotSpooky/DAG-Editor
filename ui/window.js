@@ -55,9 +55,11 @@ function tool(does, name, label, title, disabled = false, attributes = {}) {
   return button(does, { title, disabled, ...attributes }, icon(name), element('span', { class: 'label' }, label));
 }
 
-export function drawToolbar({ canUndo, canRedo, hasNodes, anyNodes, hasPinned, zoom }) {
+export function drawToolbar({ readOnly, canUndo, canRedo, hasNodes, anyNodes, hasPinned, zoom }) {
+  // The styles hide what a graph that only shows a program does not have, such as the dots that make connections.
+  document.body.classList.toggle('read-only', readOnly);
   const groups = [
-    [tool('addNode', 'plus', 'Add node', 'Add a node (N)', false, { class: 'primary' })],
+    readOnly ? [] : [tool('addNode', 'plus', 'Add node', 'Add a node (N)', false, { class: 'primary' })],
     [
       tool('undo', 'undo', 'Undo', 'Undo (Ctrl+Z)', !canUndo),
       tool('redo', 'redo', 'Redo', 'Redo (Ctrl+Shift+Z)', !canRedo),
@@ -74,13 +76,21 @@ export function drawToolbar({ canUndo, canRedo, hasNodes, anyNodes, hasPinned, z
       tool('fit', 'fit', 'Fit', 'Fit the whole graph in view (F)', !hasNodes),
     ],
     [
+      tool(
+        'askForProgram',
+        'program',
+        'Open program',
+        'Show the files, the functions and the values of an Espuki program as graphs (Ctrl+O)',
+      ),
+    ],
+    [
       tool(chooseFile, 'import', 'Import', 'Open the graphs of a .json file in new tabs'),
       tool(
         'export',
         'export',
         'Export',
         'Write this graph, with the graphs it expands into, to a .json file in the downloads folder',
-        !hasNodes,
+        !hasNodes || readOnly,
       ),
       tool('exportAll', 'export', 'Export all', 'Write every graph to one .json file in the downloads folder', !anyNodes),
     ],
@@ -92,18 +102,17 @@ export function drawToolbar({ canUndo, canRedo, hasNodes, anyNodes, hasPinned, z
     element(
       'div',
       { class: 'groups', role: 'toolbar', 'aria-label': 'Graph actions' },
-      groups.map((tools) => element('div', { class: 'group' }, tools)),
+      groups.filter((tools) => tools.length > 0).map((tools) => element('div', { class: 'group' }, tools)),
     ),
   );
 }
 
 export function drawTabs({ tabs, active, canCreate }) {
-  const closable = tabs.length > 1;
   function keyOnTab(event, position) {
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     const goals = { ArrowLeft: position - 1 + tabs.length, ArrowRight: position + 1, Home: 0, End: tabs.length - 1 };
     if (event.key in goals) send('focusTab', tabs[goals[event.key] % tabs.length].id);
-    else if (event.key === 'Delete' && closable) send('closeFocusedTab', tabs[position].id);
+    else if (event.key === 'Delete' && tabs[position].canClose) send('closeFocusedTab', tabs[position].id);
     else if (event.key !== 'Delete') return;
     // The same keys are shortcuts of the canvas.
     event.preventDefault();
@@ -113,7 +122,7 @@ export function drawTabs({ tabs, active, canCreate }) {
     element(
       'div',
       { class: 'tabs', role: 'tablist', 'aria-label': 'Open graphs' },
-      tabs.map(({ id, name }, position) =>
+      tabs.map(({ id, name, program, canClose }, position) =>
         element(
           'div',
           { key: id, class: id === active ? 'tab active' : 'tab', role: 'presentation' },
@@ -125,12 +134,13 @@ export function drawTabs({ tabs, active, canCreate }) {
               'aria-selected': id === active,
               'aria-controls': 'panel',
               tabindex: id === active ? 0 : -1,
-              title: closable ? `${name} (Delete closes the tab)` : name,
+              title: `${program === null ? name : `The program ${program}`}${canClose ? ' (Delete closes the tab)' : ''}`,
               onkeydown: (event) => keyOnTab(event, position),
             },
+            program === null ? null : icon('program'),
             element('span', { class: 'name' }, name),
           ),
-          closable
+          canClose
             ? button(
                 ['closeTab', id],
                 {
@@ -138,7 +148,7 @@ export function drawTabs({ tabs, active, canCreate }) {
                   class: 'close',
                   tabindex: -1,
                   'aria-label': `Close the tab of ${name}`,
-                  title: 'Close the tab; the graph stays in All graphs',
+                  title: program === null ? 'Close the tab; the graph stays in All graphs' : 'Close the program',
                 },
                 icon('close'),
               )
@@ -266,6 +276,7 @@ export function drawNodeTools(tools) {
     return;
   }
   const { x, y, width, height, label, hasDetails, connecting, pinned, subgraph } = tools;
+  const { readOnly } = view.get('toolbar');
   // Over the card there is only the gap to the row above. Without space there the tools go into the gap below, or
   // beside the card when its details unfold in that gap.
   const placement = y >= 56 ? 'above' : hasDetails ? 'beside' : 'below';
@@ -283,26 +294,34 @@ export function drawNodeTools(tools) {
         'aria-label': `Actions for ${label}`,
         style: { left: `${left}px`, top: `${top}px` },
       },
-      action('editText', 'edit', 'Edit', 'Edit the text (Enter)'),
-      action(
-        'connect',
-        'connect',
-        'Connect',
-        'Connect a node, or empty space for a new one: above it becomes a parent, below a child; a connected node is disconnected (L)',
-        { 'aria-pressed': connecting },
-      ),
+      readOnly
+        ? null
+        : [
+            action('editText', 'edit', 'Edit', 'Edit the text (Enter)', { key: 'edit' }),
+            action(
+              'connect',
+              'connect',
+              'Connect',
+              'Connect a node, or empty space for a new one: above it becomes a parent, below a child; a connected node is disconnected (L)',
+              { key: 'connect', 'aria-pressed': connecting },
+            ),
+          ],
       pinned
         ? action('togglePin', 'unpin', 'Unpin', 'Let the layout arrange this node again (P)', { 'aria-pressed': true })
         : action('togglePin', 'pin', 'Pin', 'Keep this node where it is (P)', { 'aria-pressed': false }),
-      subgraph === null
-        ? action('openSubgraph', 'subgraph', 'Expand', 'Expand the node into a graph of its own (O)')
-        : [
-            action('openSubgraph', 'subgraph', 'Open', `Open the subgraph “${subgraph}” (O)`),
-            action('unlinkSubgraph', 'unlink', 'Unlink', `Stop expanding into “${subgraph}”; the graph stays in All graphs`, {
-              key: 'unlink',
-            }),
-          ],
-      action('delete', 'trash', 'Delete', 'Delete the node and its connections (Delete)', { key: 'delete', class: 'danger' }),
+      subgraph !== null
+        ? action('openSubgraph', 'subgraph', 'Open', `Open the subgraph “${subgraph}” (O)`, { key: 'open' })
+        : readOnly
+          ? null
+          : action('openSubgraph', 'subgraph', 'Expand', 'Expand the node into a graph of its own (O)', { key: 'expand' }),
+      readOnly || subgraph === null
+        ? null
+        : action('unlinkSubgraph', 'unlink', 'Unlink', `Stop expanding into “${subgraph}”; the graph stays in All graphs`, {
+            key: 'unlink',
+          }),
+      readOnly
+        ? null
+        : action('delete', 'trash', 'Delete', 'Delete the node and its connections (Delete)', { key: 'delete', class: 'danger' }),
     ),
   );
 }
@@ -404,6 +423,7 @@ export function drawLegend() {
   const { limits, looks } = view.get('app');
   const naming = view.get('naming');
   const named = naming?.kind === 'category' ? naming.id : null;
+  const { readOnly } = view.get('toolbar');
   const toggle = () => {
     showsLegend = !showsLegend;
     drawLegend();
@@ -423,11 +443,15 @@ export function drawLegend() {
               element('span', { class: 'visually-hidden' }, `, ${looks[look].description},`),
             ),
             element('span', { key: 'count', class: 'count' }, count === 1 ? '1 connection' : `${count} connections`),
-            iconButton(['renameCategory', id], 'edit', `Rename ${name}`, { title: 'Rename' }),
-            iconButton(['deleteCategory', id], 'trash', `Delete the category ${name}`, {
-              class: 'icon-button danger',
-              title: 'Delete the category; its connections stay, without a category',
-            }),
+            readOnly
+              ? null
+              : [
+                  iconButton(['renameCategory', id], 'edit', `Rename ${name}`, { title: 'Rename' }),
+                  iconButton(['deleteCategory', id], 'trash', `Delete the category ${name}`, {
+                    class: 'icon-button danger',
+                    title: 'Delete the category; its connections stay, without a category',
+                  }),
+                ],
           ],
     );
   fill(
@@ -449,7 +473,7 @@ export function drawLegend() {
         ? [
             element('ul', {}, categories.map(row)),
             named === null ? null : problemText(naming.problem),
-            element('p', { key: 'tip', class: 'tip' }, 'Select a connection to set its category.'),
+            readOnly ? null : element('p', { key: 'tip', class: 'tip' }, 'Select a connection to set its category.'),
           ]
         : null,
     ),
@@ -471,9 +495,17 @@ export function drawBanner(text) {
   );
 }
 
-// Draws the first steps of an empty graph.
-export function drawEmptyState(isEmpty) {
-  byId('empty').hidden = !isEmpty;
+// Tells which programs the compiler reads now.
+export function drawReading(names) {
+  fill(
+    byId('reading'),
+    names === '' ? null : element('div', { class: 'mode-banner reading', role: 'status' }, `Reading ${names}…`),
+  );
+}
+
+// Draws the first steps of an empty graph. The graphs of programs are never empty, and nobody adds nodes to them.
+export function drawEmptyState() {
+  byId('empty').hidden = view.get('nodes').length > 0 || view.get('toolbar').readOnly;
 }
 
 // The timers that close the notices which only inform, by number.

@@ -1,0 +1,233 @@
+# What the Espuki compiler tells about a program: the text of `espuki graph --json`. Its first line has the files and the
+# functions, and each next line the graph of one function, which is only read when the user opens it. COMMANDS.md of the
+# compiler describes the fields, and the contract `program-graphs` there names the code that writes them.
+import "json".
+import "json_fields.espuki".
+import "types.espuki".
+
+#   $path: As the compiler got it, so it starts with the path of the program. A file of the standard library has a path
+#     that starts with `(standard library)/`.
+#   $imports: The positions of the files that it imports.
+#   $cycle: A number that the files of a loop of imports share.
+Struct [$path U8String, $isLibrary Boolean, $imports (List of NaturalNumber), $cycle (NaturalNumber?)] → SourceFile.
+
+#   $key: The words of the function with the types of its parameters, which no other function of the program has.
+#   $layer: `core`, `shell` or `input`.
+#   $calls: The positions of the functions that it calls.
+#   $cycle: A number that the functions of a loop of calls share, such as a function that calls itself.
+#   $types: The names of the types whose definitions call it.
+Struct [
+  $key U8String,
+  $heading U8String,
+  $documentation U8String,
+  $layer U8String,
+  $isGeneric Boolean,
+  $file NaturalNumber,
+  $line NaturalNumber,
+  $calls (List of NaturalNumber),
+  $cycle (NaturalNumber?),
+  $types (List of U8String)
+] → SourceFunction.
+
+#   $files: The program is the first one.
+#   $graphs: The line with the graph of each function.
+Struct [$files (List of SourceFile), $functions (List of SourceFunction), $graphs (List of U8String)] → ProgramSource.
+
+#   $kind: `constant`, `parameter`, `call` or `conversion`, which is a change of type that the code does not write.
+#   $code: The text that makes the value, and `names` the variables that hold it.
+#   $value: The value when it is known at compile time.
+#   $function: The position of the function that it calls, or `operation` the words of an operation of the language.
+#   $inputs: The positions of the values that it uses, which come before it.
+#   $blocks: The positions of the blocks that it runs, and `block` the one that it is in.
+#   $after: The effect that must happen before this one.
+Struct [
+  $kind U8String,
+  $code U8String,
+  $names (List of U8String),
+  $type U8String,
+  $value (U8String?),
+  $function (NaturalNumber?),
+  $operation (U8String?),
+  $inputs (List of NaturalNumber),
+  $blocks (List of NaturalNumber),
+  $after (NaturalNumber?),
+  $block NaturalNumber,
+  $line NaturalNumber,
+  $column NaturalNumber
+] → SourceValue.
+#   $label: The case of a `match`, such as `some`.
+#   $result: The value that the block gives, and `lastEffect` the last effect in it.
+Struct [$label (U8String?), $result NaturalNumber, $lastEffect (NaturalNumber?)] → SourceBlock.
+# The first block is the body of the function.
+Struct [$values (List of SourceValue), $blocks (List of SourceBlock)] → FunctionGraph.
+
+core {file in Json $value} SourceFile? {
+  text "path" in value → path.
+  truth "standardLibrary" in value → isLibrary.
+  counts "imports" in value → imports.
+  ([path exists, isLibrary exists, imports exists] contains (false)) match [
+    $true {nothing},
+    $false {SourceFile [$path path!, $isLibrary isLibrary!, $imports imports!, $cycle (count "cycle" in value)]}
+  ]
+}.
+core {function in Json $value} SourceFunction? {
+  text "key" in value → key.
+  text "heading" in value → heading.
+  text "documentation" in value → documentation.
+  text "layer" in value → layer.
+  truth "generic" in value → isGeneric.
+  count "file" in value → file.
+  count "line" in value → line.
+  counts "calls" in value → calls.
+  texts "types" in value → types.
+  [
+    key exists, heading exists, documentation exists, layer exists, isGeneric exists, file exists, line exists, calls exists,
+    types exists
+  ] → parts.
+  (parts contains (false)) match [
+    $true {nothing},
+    $false {
+      SourceFunction [
+        $key key!,
+        $heading heading!,
+        $documentation documentation!,
+        $layer layer!,
+        $isGeneric isGeneric!,
+        $file file!,
+        $line line!,
+        $calls calls!,
+        $cycle (count "cycle" in value),
+        $types types!
+      ]
+    }
+  ]
+}.
+core {value in Json $value} SourceValue? {
+  text "kind" in value → kind.
+  text "code" in value → code.
+  texts "names" in value → names.
+  text "type" in value → type.
+  counts "inputs" in value → inputs.
+  counts "blocks" in value → blocks.
+  count "block" in value → block.
+  count "line" in value → line.
+  count "column" in value → column.
+  [
+    kind exists, code exists, names exists, type exists, inputs exists, blocks exists, block exists, line exists, column exists
+  ] → parts.
+  (parts contains (false)) match [
+    $true {nothing},
+    $false {
+      SourceValue [
+        $kind kind!,
+        $code code!,
+        $names names!,
+        $type type!,
+        $value (text "value" in value),
+        $function (count "function" in value),
+        $operation (text "operation" in value),
+        $inputs inputs!,
+        $blocks blocks!,
+        $after (count "after" in value),
+        $block block!,
+        $line line!,
+        $column column!
+      ]
+    }
+  ]
+}.
+core {block in Json $value} SourceBlock? {
+  (count "result" in value) match [
+    $none {nothing},
+    $some {SourceBlock [$label (text "label" in value), $result _, $lastEffect (count "lastOrdered" in value)]}
+  ]
+}.
+
+# The graph in a line. It is nothing when this app cannot read the line, or when it points to values that are not there.
+core {function graph in U8String $line} FunctionGraph? {
+  (json value of line) match [
+    $invalid {nothing},
+    $valid {
+      _ → value.
+      list "nodes" in value reading SourceValue with {value in _} → values.
+      list "blocks" in value reading SourceBlock with {block in _} → blocks.
+      ((values exists) and (blocks exists)) match [
+        $false {nothing},
+        $true {
+          FunctionGraph [$values values!, $blocks blocks!] → graph.
+          graph when (graph is sound)
+        }
+      ]
+    }
+  ]
+}.
+# Whether the positions lead to values and blocks, and each value only uses the ones before it.
+core {FunctionGraph $graph is sound} Boolean {
+  length of (graph $blocks) → blocks.
+  length of (graph $values) → count.
+  (graph $values) numbered; all {
+    _ → entry.
+    entry $index → position.
+    entry $item → value.
+    [
+      (value $inputs) all {_ less than position},
+      (value $after) match [$none {true}, $some {_ less than position}],
+      (value $block) less than blocks,
+      (value $blocks) all {
+        _ → block.
+        (block less than blocks) match [
+          $false {false},
+          $true {
+            (graph $blocks) at block → run.
+            ((run $result) less than position) and ((run $lastEffect) match [$none {true}, $some {_ less than position}])
+          }
+        ]
+      },
+      ((value $kind) equals "conversion") match [$true {(length of (value $inputs)) equals 1}, $false {true}]
+    ] contains (false); not _
+  } → isOrdered.
+  (first of (graph $blocks)) match [$none {false}, $some {isOrdered and ((_ $result) less than count)}]
+}.
+
+core {unreadable program} (Validated of ProgramSource) {
+  (Validated of ProgramSource) [$invalid (ValidationError [
+    $message "This app cannot read the answer of the compiler. The two may be of different versions, so update both."
+  ])]
+}.
+# The program in the text of the compiler.
+core {program in U8String $text} (Validated of ProgramSource) {
+  text split by "\n"; keep {not (_ equals "")} → lines.
+  ((length of lines) equals 0) match [
+    $true {unreadable program},
+    $false {
+      (json value of (lines at 0)) match [
+        $invalid {unreadable program},
+        $valid {
+          _ → summary.
+          list "files" in summary reading SourceFile with {file in _} → files.
+          list "functions" in summary reading SourceFunction with {function in _} → functions.
+          ((files exists) and (functions exists)) match [
+            $false {unreadable program},
+            $true {
+              ProgramSource [$files files!, $functions functions!, $graphs (lines without first 1)] → source.
+              (source is sound) match [$true {(Validated of ProgramSource) [$valid source]}, $false {unreadable program}]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {ProgramSource $source is sound} Boolean {
+  length of (source $files) → files.
+  length of (source $functions) → functions.
+  [
+    files greater than 0,
+    functions equals (length of (source $graphs)),
+    (source $files) all {(_ $imports) all {_ less than files}},
+    (source $functions) all {
+      _ → function.
+      ((function $file) less than files) and ((function $calls) all {_ less than functions})
+    }
+  ] contains (false); not _
+}.

@@ -8,8 +8,13 @@ import "document.espuki" only [{_ has a category _}, {_ has a node _}].
 import "example.espuki" only [{example document}].
 import "gestures.espuki".
 import "graph_commands.espuki".
+import "json_fields.espuki" only [{count _ in _}, {number _ in _}, {text _ in _}, {truth _ in _}].
 import "navigation.espuki" only [Direction].
 import "node_text.espuki" only [NodeText].
+import "programs.espuki" only [
+  {_ asking for a program}, {_ browsing for a program}, {_ opening the program _}, {_ without the choice of a program},
+  {_ without the failure of a program}
+].
 import "state.espuki".
 import "tags.espuki" only [{no filter}].
 import "types.espuki".
@@ -17,18 +22,6 @@ import "viewport.espuki" only [Size].
 
 # ---- values -------------------------------------------------------------------------------------
 
-core {text U8String $name in Json $value} U8String? {
-  (field name of value) match [$none {nothing}, $some {text of _}]
-}.
-core {number U8String $name in Json $value} Float64? {
-  (field name of value) match [$none {nothing}, $some {float of _}]
-}.
-core {count U8String $name in Json $value} NaturalNumber? {
-  (field name of value) match [$none {nothing}, $some {natural number of _}]
-}.
-core {truth U8String $name in Json $value} Boolean? {
-  (field name of value) match [$none {nothing}, $some {truth of _}]
-}.
 core {node in Json $value} NodeId? {(text "id" in value) match [$none {nothing}, $some {NodeId of _}]}.
 core {pair of (Float64?) $first and (Float64?) $second} Point? {
   first match [
@@ -142,10 +135,11 @@ core {imported file in Json $value} ImportedFile? {
 # An editor with what a command got from the page.
 core {with the value of Type $valueType} Type {Struct [$editor Editor, $value valueType]}.
 #   $work: What the command does. It gives nothing when it cannot use the value of the event.
-Struct [$name U8String, $work (Block [$input (with the value of (Json?)), $result (Editor?)])] → Command.
+#   $edits: Whether it changes the nodes or the edges of the graph that shows, which the graphs of programs do not let.
+Struct [$name U8String, $edits Boolean, $work (Block [$input (with the value of (Json?)), $result (Editor?)])] → Command.
 
 core {command U8String $name does (Block [$input Editor, $result Editor]) $work} Command {
-  Command [$name name, $work {work of (_ $editor)}]
+  Command [$name name, $edits (false), $work {work of (_ $editor)}]
 }.
 # A command that takes a value of a type, which `read` finds in the value of the event.
 core {
@@ -154,6 +148,7 @@ core {
 } Command {
   Command [
     $name name,
+    $edits (false),
     $work {
       _ → given.
       (given $value) match [
@@ -171,6 +166,7 @@ core {
 core {command U8String $name with a text does (Block [$input (with the value of U8String), $result Editor]) $work} Command {
   command name reading U8String with {text of _} does work
 }.
+core {editing Command $command} Command {command with [$edits (true)]}.
 
 # Does something with the selected node, if there is one.
 core {Editor $editor with its selected node (Block [$input NodeId, $result Editor]) $change} Editor {
@@ -179,12 +175,15 @@ core {Editor $editor with its selected node (Block [$input NodeId, $result Edito
 core {Editor $editor adding a node on Side $side of the selected one} Editor {
   editor with its selected node {editor adding a node linked by (NewEdge [$anchor _, $side side])}
 }.
-# Enter: in connect mode it chooses the selected node, and otherwise it opens the text of the node.
+# Enter: in connect mode it chooses the selected node, and otherwise it opens the text of the node. The nodes of a program
+# open what they lead to.
 core {Editor $editor entering its selected node} Editor {
   editor with its selected node {
     _ → id.
     (anchor of editor) match [
-      $none {editor editing id},
+      $none {
+        (editor shows a program) match [$true {editor opening the subgraph of id}, $false {editor editing id}]
+      },
       $some {_ → anchor. (anchor equals id) match [$true {editor editing id}, $false {editor connecting anchor and id}]}
     ]
   }
@@ -193,16 +192,16 @@ core {Editor $editor entering its selected node} Editor {
 # The commands of the shortcuts (backend/shortcuts.espuki) and of the buttons, menus and dialogs.
 core {commands without a value} (List of Command) {
   [
-    command "addNode" does {_ adding a node},
-    command "addChild" does {_ adding a node on (Side [$output (nothing)]) of the selected one},
-    command "addParent" does {_ adding a node on (Side [$input (nothing)]) of the selected one},
-    command "connect" does {_ → editor. editor with its selected node {editor connecting from _}},
+    editing (command "addNode" does {_ adding a node}),
+    editing (command "addChild" does {_ adding a node on (Side [$output (nothing)]) of the selected one}),
+    editing (command "addParent" does {_ adding a node on (Side [$input (nothing)]) of the selected one}),
+    editing (command "connect" does {_ → editor. editor with its selected node {editor connecting from _}}),
     command "togglePin" does {_ → editor. editor with its selected node {editor pinning or freeing _}},
     command "stepConnections" does {_ stepping through connections},
     command "openSubgraph" does {_ → editor. editor with its selected node {editor opening the subgraph of _}},
     command "leaveSubgraph" does {_ leaving the subgraph},
     command "edit" does {_ entering its selected node},
-    command "delete" does {_ deleting its selection},
+    editing (command "delete" does {_ deleting its selection}),
     command "moveUp" does {_ going (Direction [$up (nothing)])},
     command "moveDown" does {_ going (Direction [$down (nothing)])},
     command "moveLeft" does {_ going (Direction [$left (nothing)])},
@@ -219,20 +218,20 @@ core {commands without a value} (List of Command) {
     command "fit" does {_ fitting its graph},
     command "help" does {(_ finishing its edit) with [$helps (true)]},
     command "closeHelp" does {_ with [$helps (false)]},
-    command "editText" does {_ → editor. editor with its selected node {editor editing _}},
-    command "unlinkSubgraph" does {_ → editor. editor with its selected node {editor unlinking the subgraph of _}},
+    editing (command "editText" does {_ → editor. editor with its selected node {editor editing _}}),
+    editing (command "unlinkSubgraph" does {_ → editor. editor with its selected node {editor unlinking the subgraph of _}}),
     command "unpinAll" does {_ freeing every node},
     command "stopConnecting" does {_ with [$connecting (nothing)]},
-    command "loadExample" does {_ replaced by (example document) because "Loaded the example graph."},
+    editing (command "loadExample" does {_ replaced by (example document) because "Loaded the example graph."}),
     command "newGraph" does {_ starting a graph},
     command "listGraphs" does {(_ finishing its edit) with [$listsGraphs (true)]},
     command "closeList" does {_ with [$listsGraphs (false), $naming (nothing)]},
     command "keepGraph" does {_ with [$deleting (nothing)]},
     command "deleteGraph" does {_ → editor. (editor $deleting) match [$none {editor}, $some {editor deleting the graph _}]},
     command "closeExpansion" does {_ with [$expanding (nothing)]},
-    command "nameNewCategory" does {_ with [$naming (Naming [$thing (NamedThing [$newCategory (nothing)]), $problem (nothing)])]},
+    editing (command "nameNewCategory" does {_ with [$naming (Naming [$thing (NamedThing [$newCategory (nothing)]), $problem (nothing)])]}),
     command "stopNaming" does {_ with [$naming (nothing)]},
-    command "plainEdge" does {_ with the selected edge in (nothing)},
+    editing (command "plainEdge" does {_ with the selected edge in (nothing)}),
     command "clearTags" does {_ with [$tagFilter (no filter)]},
     command "removeLastTag" does {_ without its last tag},
     command "doneEditing" does {_ done with its edit},
@@ -244,6 +243,10 @@ core {commands without a value} (List of Command) {
       editor with [$work ((editor $work) followed by [FileWork [$keepUnreadable (nothing)]])]
     },
     command "startAnew" does {_ starting anew},
+    command "askForProgram" does {_ asking for a program},
+    command "closeProgramChoice" does {_ without the choice of a program},
+    command "browseProgram" does {_ browsing for a program},
+    command "closeProgramFailure" does {_ without the failure of a program},
     # The next step of a motion. The time that comes with every request is all that it needs.
     command "frame" does {_}
   ]
@@ -274,23 +277,24 @@ core {commands with a text} (List of Command) {
     command "openGraph" with a text does {
       ((_ $editor) with [$listsGraphs (false), $naming (nothing)]) opening the graph (GraphId of (_ $value))
     },
+    command "openProgram" with a text does {(_ $editor) opening the program (_ $value)},
     command "renameGraph" with a text does {
       (_ $editor) with [$naming (Naming [$thing (NamedThing [$graph (GraphId of (_ $value))]), $problem (nothing)])]
     },
     command "askToDelete" with a text does {(_ $editor) with [$deleting (GraphId of (_ $value)), $naming (nothing)]},
-    command "renameCategory" with a text does {
+    editing (command "renameCategory" with a text does {
       (_ $editor) with [$naming (Naming [$thing (NamedThing [$category (CategoryId of (_ $value))]), $problem (nothing)])]
-    },
-    command "deleteCategory" with a text does {(_ $editor) without the category (CategoryId of (_ $value))},
-    command "categorizeEdge" with a text does {
+    }),
+    editing (command "deleteCategory" with a text does {(_ $editor) without the category (CategoryId of (_ $value))}),
+    editing (command "categorizeEdge" with a text does {
       _ → given.
       given $editor → editor.
       CategoryId of (given $value) → id.
       ((document of editor) has a category id) match [$true {editor with the selected edge in id}, $false {editor}]
-    },
+    }),
     command "name" with a text does {(_ $editor) naming it (_ $value)},
-    command "expandIntoNewGraph" with a text does {(_ $editor) expanding into a new graph (_ $value)},
-    command "expandIntoGraph" with a text does {(_ $editor) expanding into the graph (GraphId of (_ $value))},
+    editing (command "expandIntoNewGraph" with a text does {(_ $editor) expanding into a new graph (_ $value)}),
+    editing (command "expandIntoGraph" with a text does {(_ $editor) expanding into the graph (GraphId of (_ $value))}),
     command "addTags" with a text does {(_ $editor) tagging (_ $value)},
     command "removeTag" with a text does {(_ $editor) without the tag (_ $value)},
     command "toggleTag" with a text does {(_ $editor) with the tag (_ $value) in or out of the filter}
@@ -392,7 +396,18 @@ core {Editor $editor after the event Json $event} (Validated of Editor) {
   ((commands) at name) match [
     $none {invalid event because (["There is no event `", name, "`."] separated by "")},
     $some {
-      ((_ $work) of ((with the value of (Json?)) [$editor editor, $value (field "value" of event)])) match [
+      _ → command.
+      ((command $edits) and (editor shows a program)) match [
+        $true {
+          Command [
+            $name name,
+            $edits (true),
+            $work {(_ $editor) informing "This graph shows a program, so it only changes when the files of the program do."}
+          ]
+        },
+        $false {command}
+      ] → allowed.
+      ((allowed $work) of ((with the value of (Json?)) [$editor editor, $value (field "value" of event)])) match [
         $none {invalid event because (["The event `", name, "` cannot use the value that it got."] separated by "")},
         $some {(Validated of Editor) [$valid (_ settled)]}
       ]

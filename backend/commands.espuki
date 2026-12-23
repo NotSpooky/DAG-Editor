@@ -372,7 +372,10 @@ core {Editor $given stepping through connections} Editor {
           (editor selecting (Selection [$edge (ends of next)])) with [$stepNode node, $connecting (nothing)];
           _ announcing ([
             "Connection ", U8String of (index plus 1)!, " of ", U8String of count, ": from ", names of (ends of next) in document, ", ",
-            category, ". Press Tab to change it, E for the next one."
+            category, (editor shows a program) match [
+              $true {". Press E for the next one."},
+              $false {". Press Tab to change it, E for the next one."}
+            ]
           ] separated by "")
         }
       ]

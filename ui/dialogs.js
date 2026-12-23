@@ -82,6 +82,7 @@ const GESTURES = [
   ['Drag empty space, or scroll', 'Move around'],
   ['Ctrl/⌘ + scroll, or pinch', 'Zoom'],
   ['Drop a .json file', 'Open its graphs in new tabs'],
+  ['Double-click a card of a program', 'Open the file, the function or the call that it shows'],
 ];
 
 function table(caption, rows) {
@@ -123,6 +124,89 @@ export function drawHelp(isOpen) {
       ),
     ),
     actions: button('closeHelp', { class: 'button primary' }, 'Close'),
+  });
+}
+
+// Asks for the file of a program.
+export function drawProgramChoice(choice) {
+  if (choice === null) {
+    drawDialog('program-choice', null);
+    return;
+  }
+  const { path, problem, browses, recent } = choice;
+  drawDialog('program-choice', {
+    title: 'Open an Espuki program',
+    close: 'closeProgramChoice',
+    content: [
+      element(
+        'p',
+        { key: 'about' },
+        'A tab shows the files of the program. A file opens its functions, a function opens its values, and a call opens the function that it calls. The graphs follow the files when they change.',
+      ),
+      element(
+        'form',
+        {
+          onsubmit: (event) => {
+            event.preventDefault();
+            send('openProgram', document.getElementById('program-path').value);
+          },
+        },
+        element('label', { for: 'program-path' }, 'File with the function main'),
+        element(
+          'div',
+          { class: 'row' },
+          element('input', {
+            id: 'program-path',
+            placeholder: '~/project/main.espuki',
+            spellcheck: 'false',
+            autocomplete: 'off',
+            'aria-invalid': problem !== null,
+            'aria-describedby': problem === null ? null : 'program-path-problem',
+            mounted: (field) => {
+              field.value = path;
+              field.focus();
+            },
+          }),
+          button('browseProgram', { class: 'button', disabled: browses }, 'Browse…'),
+          element('button', { type: 'submit', class: 'button primary' }, 'Open'),
+        ),
+        problemText(problem, { id: 'program-path-problem' }),
+      ),
+      recent.length === 0
+        ? null
+        : element(
+            'section',
+            { 'aria-labelledby': 'recent-programs' },
+            element('h3', { id: 'recent-programs' }, 'Last programs'),
+            element(
+              'ul',
+              {},
+              recent.map((file) => element('li', { key: file }, button(['openProgram', file], { class: 'button' }, file))),
+            ),
+          ),
+    ],
+    actions: button('closeProgramChoice', { class: 'button' }, 'Cancel'),
+  });
+}
+
+// Shows why the compiler could not read a program.
+export function drawProgramFailure(failure) {
+  if (failure === null) {
+    drawDialog('program-failure', null);
+    return;
+  }
+  const { path, name, message } = failure;
+  drawDialog('program-failure', {
+    title: `${name} cannot be shown`,
+    close: 'closeProgramFailure',
+    content: [
+      element('p', {}, 'The app shows programs that compile. This is what came back:'),
+      element('pre', { tabindex: 0 }, message),
+    ],
+    actions: [
+      button('closeProgramFailure', { class: 'button' }, 'Close'),
+      button(['openProgram', path], { class: 'button primary' }, 'Try again'),
+    ],
   });
 }
 

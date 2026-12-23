@@ -78,6 +78,10 @@ core {shortcuts} (List of Shortcut) {
       shortcut "save" shown as ["Ctrl+S"] with the keys ["s"] to
         "Explain how the graph is saved"
     ) with [$control (true)],
+    (
+      shortcut "askForProgram" shown as ["Ctrl+O"] with the keys ["o"] to
+        "Show the graphs of an Espuki program"
+    ) with [$control (true)],
     shortcut "zoomIn" shown as ["+"] with the keys ["+", "="] to "Zoom in",
     shortcut "zoomOut" shown as ["−"] with the keys ["-", "_"] to "Zoom out",
     shortcut "resetZoom" shown as ["0"] with the keys ["0"] to "Zoom to 100%",

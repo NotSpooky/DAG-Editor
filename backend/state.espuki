@@ -11,6 +11,8 @@ import "layout.espuki" only [
   {_ moved by _}, {layout from _ to _ at _}, {layout of _ and _}, {layout with pitch _}, Layout, LayoutNode
 ].
 import "node_text.espuki" only [NodeText].
+import "program_graphs.espuki" only [ProgramPlaces].
+import "program_source.espuki" only [ProgramSource].
 import "tags.espuki" only [{no filter}, TagFilter].
 import "types.espuki".
 import "unicode.espuki" only [{_ without spaces after}, {characters of _ within _ units}, {trimmed _}, {units of _}].
@@ -128,19 +130,63 @@ Struct [
   $stored Workspace
 ] → Saving.
 
-# Work with files that the shell does after a command (backend/main.espuki).
+# A program whose graphs show in a tab (backend/programs.espuki). They follow its files, so the user can only move their
+# cards.
+#   $root: The graph of its files, which its tab shows first.
+#   $path: The path that the user gave, which no other open program has.
+#   $texts: The files of the program as they were before the last reading, by path. Another reading that finds the same
+#     texts has nothing to do.
+#   $graphs: The graphs that the user opened, each with the moves of its cards as steps to undo.
+#   $isReading: Whether the compiler works on it now.
+#   $problem: Why the compiler could not read it the last time. The graphs are the ones from before.
+Struct [
+  $root GraphId,
+  $path U8String,
+  $source ProgramSource,
+  $texts FileTexts,
+  $places ProgramPlaces,
+  $graphs (List of GraphState),
+  $isReading Boolean,
+  $problem (U8String?)
+] → OpenProgram.
+(Map [$key U8String, $value U8String]) → FileTexts.
+core {no texts} FileTexts {FileTexts of ((Map [$key U8String, $value U8String]) of [])}.
+
+# The dialog where the user tells which program to open.
+#   $browses: Whether the dialog of the system to choose a file is open.
+Struct [$path U8String, $problem (U8String?), $browses Boolean] → ProgramChoice.
+# A program that the compiler could not read when the user opened it.
+Struct [$path U8String, $message U8String] → ProgramFailure.
+#   $opening: The paths of the programs that the compiler reads for the first time.
+#   $recent: The paths of the last programs that opened, the newest one first.
+Struct [
+  $open (List of OpenProgram),
+  $opening (List of U8String),
+  $choice (ProgramChoice?),
+  $failure (ProgramFailure?),
+  $recent (List of U8String)
+] → Programs.
+
+# Work outside the editor that the shell does after a command (backend/main.espuki).
 #   $export: Writes some graphs to a new file of the downloads, with a name without its date.
 #   $keepUnreadable: Copies the file that cannot be read to the downloads.
 #   $setUnreadableAside: Renames it, so that the editor can start with a new one.
+#   $chooseProgram: Lets the user choose a file in a dialog of the system.
+#   $readProgram: Reads a program with the compiler, unless its `files` still have the `known` texts.
+#   $keepRecent: Writes the paths of the last programs.
 Sum [
   $export (Struct [$name U8String, $workspace Workspace]),
   $keepUnreadable Nothing,
-  $setUnreadableAside Nothing
+  $setUnreadableAside Nothing,
+  $chooseProgram Nothing,
+  $readProgram (Struct [$path U8String, $files (List of U8String), $known FileTexts]),
+  $keepRecent (List of U8String)
 ] → FileWork.
 
 #   $session, $identifiers: A text that no other run of the app has and the number of identifiers made with it.
 #   $now: The time of the page, in milliseconds.
-#   $graphs: At least one. `$tabs` has at least one too, and `$activeTab` is the root of one of them.
+#   $graphs: The graphs that the user draws, at least one. `$programs` has the ones that show programs.
+#   $tabs: The tabs of both kinds, with at least one of a graph that the user draws. `$activeTab` is the root of one.
 #   $connecting: The card that the next chosen one is connected to, in connect mode.
 #   $stepNode: The node whose edges the key E goes through.
 #   $views: Where the user left the view of each graph.
@@ -154,6 +200,7 @@ Struct [
   $now Float64,
   $withoutMotion Boolean,
   $graphs (List of GraphState),
+  $programs Programs,
   $tabs (List of TabView),
   $activeTab GraphId,
   $selection Selection,
@@ -233,6 +280,7 @@ core {editor of (Validated of (Workspace?)) $saved in the session U8String $sess
     $now 0.0,
     $withoutMotion (false),
     $graphs ((workspace $graphs) map {state of _}),
+    $programs (Programs [$open [], $opening [], $choice (nothing), $failure (nothing), $recent []]),
     $tabs ((workspace $tabs) map {tab of _}),
     $activeTab (workspace $activeTab),
     $selection (no selection),
@@ -277,8 +325,18 @@ core {editor of (Validated of (Workspace?)) $saved in the session U8String $sess
 
 # ---- the graph that shows -----------------------------------------------------------------------
 
+# The program with this graph of its files, and the one that shows.
+core {program GraphId $root of Editor $editor} OpenProgram? {first of ((editor $programs) $open) where {(_ $root) equals root}}.
+core {shown program of Editor $editor} OpenProgram? {program (editor $activeTab) of editor}.
+# Whether the graph that shows is one of a program, whose nodes and edges the user cannot change.
+core {Editor $editor shows a program} Boolean {(shown program of editor) exists}.
+
+# The graphs that the user draws and the ones of the programs.
+core {every graph of Editor $editor} (List of GraphState) {
+  (editor $graphs) followed by (flattened (((editor $programs) $open) map {_ $graphs}))
+}.
 core {documents of Editor $editor} GraphDocuments {
-  (editor $graphs) fold from ((Map [$key GraphId, $value GraphDocument]) of []) {
+  (every graph of editor) fold from ((Map [$key GraphId, $value GraphDocument]) of []) {
     (_ $accumulated) with ((_ $item) $id) as (((_ $item) $history) $present)
   }; GraphDocuments of _
 }.
@@ -288,7 +346,7 @@ core {levels of Editor $editor} (List of ViewLevel) {levels of (active tab of ed
 core {shown graph of Editor $editor} GraphId {(last of (levels of editor))! $graph}.
 
 core {graph GraphId $id of Editor $editor} GraphState {
-  first of (editor $graphs) where {(_ $id) equals id} → state.
+  first of (every graph of editor) where {(_ $id) equals id} → state.
   assert (state exists) because "The graph must be one of the editor.".
   state!
 }.
@@ -297,10 +355,24 @@ core {document of Editor $editor} GraphDocument {(history of editor) $present}.
 
 core {Editor $editor with the history (History of GraphDocument) $history} Editor {
   shown graph of editor → shown.
-  editor with [$graphs ((editor $graphs) map {
+  (shown program of editor) match [
+    $none {editor with [$graphs ((editor $graphs) with the history history of shown)]},
+    $some {editor with the program (_ with [$graphs ((_ $graphs) with the history history of shown)])}
+  ]
+}.
+core {(List of GraphState) $graphs with the history (History of GraphDocument) $history of GraphId $graph} (List of GraphState) {
+  graphs map {
     _ → state.
-    ((state $id) equals shown) match [$true {state with [$history history]}, $false {state}]
-  })]
+    ((state $id) equals graph) match [$true {state with [$history history]}, $false {state}]
+  }
+}.
+# Puts a program in the place of the one with the same root.
+core {Editor $editor with the program OpenProgram $program} Editor {
+  editor $programs → programs.
+  editor with [$programs (programs with [$open ((programs $open) map {
+    _ → other.
+    ((other $root) equals (program $root)) match [$true {program}, $false {other}]
+  })])]
 }.
 # Changes the graph that shows without a step to undo, which the end of the edit makes.
 core {Editor $editor showing GraphDocument $document} Editor {
@@ -553,8 +625,12 @@ core {saved document of Editor $editor} GraphDocument {
     }
   ]
 }.
+# The programs are not part of the file: their graphs come from the files of the programs.
 core {workspace of Editor $editor} Workspace {
   shown graph of editor → shown.
+  (editor $tabs) map {_ $root}; keep {not ((program _ of editor) exists)} → tabs.
+  [editor $activeTab, ((editor $saving) $latest) $activeTab] → actives.
+  (first of actives where {tabs contains _}) match [$none {(first of tabs)!}, $some {_}] → activeTab.
   saved document of editor → document.
   Workspace [
     $graphs ((editor $graphs) map {
@@ -562,8 +638,8 @@ core {workspace of Editor $editor} Workspace {
       ((state $id) equals shown) match [$true {document}, $false {(state $history) $present}] → present.
       WorkspaceGraph [$id (state $id), $name (state $name), $document present]
     }),
-    $tabs ((editor $tabs) map {_ $root}),
-    $activeTab (editor $activeTab)
+    $tabs tabs,
+    $activeTab activeTab
   ]
 }.
 core {Editor $editor noting its changes} Editor {

@@ -8,6 +8,7 @@ import * as cards from './cards.js';
 import * as dialogs from './dialogs.js';
 import * as edges from './edges.js';
 import * as editor from './editor.js';
+import { listen } from './espuki.js';
 import { report, request, send, start, view } from './session.js';
 import * as bars from './window.js';
 import './keyboard.js';
@@ -46,18 +47,21 @@ const DRAWINGS = [
   [['viewport'], canvas.drawViewport],
   [['connecting'], (isOn) => canvas.drawMode('connecting', isOn)],
   [['panning'], (isOn) => canvas.drawMode('panning', isOn)],
-  [['nodes'], (nodes) => bars.drawEmptyState(nodes.length === 0)],
+  [['nodes', 'toolbar'], bars.drawEmptyState],
   [['arrow'], edges.drawArrow],
   [['refusal'], canvas.drawRefusal],
   [['nodeTools'], bars.drawNodeTools],
   [['edgeTools', 'categories', 'naming'], bars.drawEdgeTools],
-  [['categories', 'naming'], bars.drawLegend],
+  [['categories', 'naming', 'toolbar'], bars.drawLegend],
   [['banner'], bars.drawBanner],
+  [['reading'], bars.drawReading],
   [['notices'], bars.drawNotices],
   [['list', 'naming'], dialogs.drawGraphList],
   [['deleting'], dialogs.drawDeletion],
   [['expanding'], dialogs.drawExpansion],
   [['help'], dialogs.drawHelp],
+  [['programChoice'], dialogs.drawProgramChoice],
+  [['programFailure'], dialogs.drawProgramFailure],
   [['unreadable'], dialogs.drawUnreadable],
   [['editor'], editor.drawEditor],
   [['announcement'], bars.announce],
@@ -84,9 +88,12 @@ window.addEventListener('focus', () => request('refresh'));
 document.getElementById('hide-failure').addEventListener('click', () => document.getElementById('failure').close());
 document.getElementById('add-first').addEventListener('click', () => send('addNode'));
 document.getElementById('load-example').addEventListener('click', () => send('loadExample'));
+document.getElementById('open-program').addEventListener('click', () => send('askForProgram'));
 
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 motion.addEventListener('change', () => send('withoutMotion', motion.matches));
 
+// The compiler and the dialog of the system end when they want, and then the view changed without an event of the page.
+listen('changed', () => send('frame'));
 start(draw);
 send('withoutMotion', motion.matches);

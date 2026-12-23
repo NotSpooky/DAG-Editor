@@ -11,16 +11,16 @@ import "commands.espuki" only [
 import "configuration.espuki".
 import "document.espuki".
 import "edge_routes.espuki" only [{curve from _ to _}, {point _ _}, {routes of _ between _ through _}, CardRects, Curve, EdgeWaypoints].
-import "graph_commands.espuki" only [{problem of opening into _ from _}].
+import "graph_commands.espuki" only [{problem of opening into _ from _}, {tab _ of _ can close}].
 import "history.espuki".
 import "looks.espuki" only [{looks}].
 import "navigation.espuki" only [{center of _}].
+import "program_graphs.espuki" only [{program name in _}].
 import "shortcuts.espuki" only [{combinations}, {shortcuts}].
 import "state.espuki".
 import "tags.espuki" only [{_ match _}, {hue of the tag _}, {tag uses in _}, TagFilter, TagUse].
 import "types.espuki".
 import "viewport.espuki" only [{place on the canvas of _ in _}].
-import "workspace.espuki" only [GraphLabel].
 
 # ---- JSON ---------------------------------------------------------------------------------------
 
@@ -136,7 +136,7 @@ core {problem of the edge NewEdge $edge with (NodeId?) $candidate in GraphDocume
 Struct [
   $visit NaturalNumber,
   $document GraphDocument,
-  $names (List of GraphLabel),
+  $names GraphNames,
   $selection Selection,
   $edited (NodeId?),
   $anchor (NodeId?),
@@ -144,13 +144,25 @@ Struct [
   $refused Boolean,
   $filter TagFilter
 ] → Content.
+(Map [$key GraphId, $value U8String]) → GraphNames.
+# The names of the graphs that the nodes of the graph that shows can open.
+core {graph names of Editor $editor} GraphNames {
+  (shown program of editor) match [
+    $some {GraphNames of ((_ $places) $names)},
+    $none {
+      (editor $graphs) fold from ((Map [$key GraphId, $value U8String]) of []) {
+        (_ $accumulated) with ((_ $item) $id) as ((_ $item) $name)
+      }; GraphNames of _
+    }
+  ]
+}.
 core {content of Editor $editor with (Connecting?) $connecting} Content {
   (editor $editing) match [$none {nothing}, $some {_ $id}] → (NodeId?) edited.
   connecting match [$none {nothing}, $some {(_ $edge) $anchor}] → (NodeId?) anchor.
   Content [
     $visit (editor $visits),
     $document (document of editor),
-    $names ((editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}),
+    $names (graph names of editor),
     $selection (selection of editor),
     $edited edited,
     $anchor anchor,
@@ -200,7 +212,7 @@ core {
   (node $pinnedPosition) exists → pinned.
   (node $subgraph) match [
     $none {nothing},
-    $some {_ → graph. (first of (content $names) where {(_ $id) equals graph}) match [$none {nothing}, $some {_ $name}]}
+    $some {(content $names) at _}
   ] → (U8String?) subgraph.
   ((content $anchor) holds id) match [
     $true {"anchor"},
@@ -422,6 +434,10 @@ core {hint of Editor $editor} U8String {
       },
       $false {""}
     ],
+    (editor shows a program) match [
+      $true {"Double-click a card or press O to open what it shows · U goes back up · drag a card to move it."},
+      $false {""}
+    ],
     (selection of editor) match [
       $empty {"Double-click empty space to add a node · drag a node to pin it · drag the dots of a node to connect it."},
       $node {
@@ -472,7 +488,7 @@ core {node tools of Editor $editor over CardRects $cards} JsonText {
       existing node id in document → node.
       (cards at id)! → card.
       place on the canvas of (point (card $x) (card $y)) in (editor $viewport) → corner.
-      (node $subgraph) match [$none {nothing}, $some {(graph _ of editor) $name}] → (U8String?) subgraph.
+      (node $subgraph) match [$none {nothing}, $some {(graph names of editor) at _}] → (U8String?) subgraph.
       busy match [
         $true {json null},
         $false {
@@ -492,10 +508,10 @@ core {node tools of Editor $editor over CardRects $cards} JsonText {
     }
   ]
 }.
-# The tools of the selected edge, under its middle.
+# The tools of the selected edge, under its middle. They only change it, so the edges of a program have none.
 core {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $middles} JsonText {
   document of editor → document.
-  (selected edge of editor) match [
+  ((editor shows a program) match [$true {nothing}, $false {selected edge of editor}]) match [
     $none {json null},
     $some {
       _ → edge.
@@ -647,7 +663,28 @@ core {dialogs of Editor $editor} (List of Part) {
         ]
       }
     ]),
-    part "unreadable" is ((editor $saving) $unreadable)
+    part "unreadable" is ((editor $saving) $unreadable),
+    part "programChoice" is (((editor $programs) $choice) match [
+      $none {json null},
+      $some {
+        object [
+          part "path" is (_ $path),
+          part "problem" is (_ $problem),
+          part "browses" is (_ $browses),
+          part "recent" is (texts ((editor $programs) $recent))
+        ]
+      }
+    ]),
+    part "programFailure" is (((editor $programs) $failure) match [
+      $none {json null},
+      $some {
+        object [
+          part "path" is (_ $path),
+          part "name" is (program name in (_ $path)),
+          part "message" is (_ $message)
+        ]
+      }
+    ])
   ]
 }.
 
@@ -672,6 +709,8 @@ core {
       part "scale" is (json of (view $scale))
     ]),
     part "toolbar" is (object [
+      # Whether the user can only look at the graph and move its cards.
+      part "readOnly" is (editor shows a program),
       part "canUndo" is ((length of (history $past)) greater than 0),
       part "canRedo" is ((length of (history $future)) greater than 0),
       part "hasNodes" is ((length of (document $nodes)) greater than 0),
@@ -681,7 +720,14 @@ core {
     ]),
     part "tabs" is (object [
       part "tabs" is (json of ((editor $tabs) map {
-        object [part "id" is (U8String of (_ $root)), part "name" is ((graph (_ $root) of editor) $name)]
+        _ $root → root.
+        (program root of editor) match [$none {nothing}, $some {_ $path}] → (U8String?) program.
+        object [
+          part "id" is (U8String of root),
+          part "name" is ((graph root of editor) $name),
+          part "program" is program,
+          part "canClose" is (tab root of editor can close)
+        ]
       })),
       part "active" is (U8String of (editor $activeTab)),
       part "canCreate" is ((length of (editor $graphs)) less than (most graphs))
@@ -701,6 +747,7 @@ core {
         part "via" is via
       ]
     })),
+    part "reading" is (((editor $programs) $opening) map {program name in _}; separated by ", "),
     part "connecting" is (connecting exists),
     part "panning" is ((editor $gesture) match [
       $none {false},

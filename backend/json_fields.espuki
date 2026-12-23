@@ -1,0 +1,35 @@
+# The fields of JSON objects with the type that the reader needs. Each one gives nothing when the object does not have
+# the field or when its value is of another kind.
+import "json".
+import "types.espuki" only [{_ exists}].
+
+core {text U8String $name in Json $value} U8String? {
+  (field name of value) match [$none {nothing}, $some {text of _}]
+}.
+core {number U8String $name in Json $value} Float64? {
+  (field name of value) match [$none {nothing}, $some {float of _}]
+}.
+core {count U8String $name in Json $value} NaturalNumber? {
+  (field name of value) match [$none {nothing}, $some {natural number of _}]
+}.
+core {truth U8String $name in Json $value} Boolean? {
+  (field name of value) match [$none {nothing}, $some {truth of _}]
+}.
+
+# The items of a list, which `read` must accept all.
+core {
+  list U8String $name in Json $value reading Type $itemType with (Block [$input Json, $result (itemType?)]) $read
+} (List of itemType)? {
+  (field name of value) match [$none {nothing}, $some {items of _}] → ((List of Json)?) items.
+  items match [
+    $none {nothing},
+    $some {
+      (_ map {read of _}) → values.
+      (values all {_ exists}) match [$true {values map {_!}}, $false {nothing}]
+    }
+  ]
+}.
+core {counts U8String $name in Json $value} (List of NaturalNumber)? {
+  list name in value reading NaturalNumber with {natural number of _}
+}.
+core {texts U8String $name in Json $value} (List of U8String)? {list name in value reading U8String with {text of _}}.

@@ -9,10 +9,13 @@ shift
 cd "$(dirname "$0")/.." || exit 1
 build=$(mktemp -d)
 trap 'rm -r "$build"' EXIT
+# The compiler that the app calls, and the graphs of the program of the folder `sample`.
+export ESPUKI=$espuki SAMPLE_GRAPHS=$build/sample.jsonl
+"$espuki" graph --json tests/sample/main.espuki > "$SAMPLE_GRAPHS" || exit 1
 if [ $# -eq 0 ]; then
   for file in tests/*.espuki; do
     name=$(basename "$file" .espuki)
-    [ "$name" = checks ] || set -- "$@" "$name"
+    case $name in checks | user) ;; *) set -- "$@" "$name" ;; esac
   done
   set -- "$@" program
 fi

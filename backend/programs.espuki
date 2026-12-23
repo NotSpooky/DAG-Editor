@@ -1,0 +1,318 @@
+# What the user does with Espuki programs: open one from a file, and close it with its tab. The compiler reads a program
+# while the user goes on (backend/main.espuki), and each reading arrives here. When the files of an open program change,
+# its graphs follow them: the way of its tab goes through the same files and functions as far as they still exist, and
+# the cards that the user moved stay where they are.
+import "algorithms" only [{_ starts with _}].
+import "configuration.espuki" only [{longest details}, {most recent programs}].
+import "commands.espuki" only [{_ finishing its edit}].
+import "document.espuki" only [{node _ in _}].
+import "graph_commands.espuki" only [{_ choosing the tab _}, {_ opening the graph _}, {_ showing after _}, {_ with its tabs settled}].
+import "history.espuki".
+import "program_graphs.espuki" only [
+  {_ cut to _}, {graph for _ in _ under _}, {places of _ under _ called _}, {program name in _}, ProgramPlace, ProgramPlaces
+].
+import "program_source.espuki" only [ProgramSource].
+import "state.espuki".
+import "storage.espuki" only [FileContent].
+import "types.espuki".
+import "unicode.espuki" only [{trimmed _}].
+import "workspace.espuki" only [{levels of _ in _}, GraphDocuments, TabView].
+
+# What came out of a reading: the program, the reason why the compiler could not read it, or nothing new.
+Sum [$read ProgramSource, $failed U8String, $unchanged Nothing] → ProgramOutcome.
+#   $texts: The files as they were before the reading.
+Struct [$path U8String, $texts FileTexts, $outcome ProgramOutcome] → ProgramReading.
+# What the user did in the dialog of the system to choose a file.
+Sum [$chosen U8String, $cancelled Nothing, $failed U8String] → ChosenFile.
+
+core {Editor $editor changing its programs with (Block [$input Programs, $result Programs]) $change} Editor {
+  editor with [$programs (change of (editor $programs))]
+}.
+core {Editor $editor with the work FileWork $work} Editor {editor with [$work ((editor $work) followed by [work])]}.
+
+# The paths in the file of the last programs. A file that cannot be read has none.
+core {recent programs in FileContent $content} (List of U8String) {
+  content match [
+    $missing {(List of U8String) of []},
+    $problem {(List of U8String) of []},
+    $text {_ split by "\n"; keep {not (_ equals "")}; first (most recent programs) of _}
+  ]
+}.
+core {Editor $editor that opened (List of U8String) $paths} Editor {editor changing its programs with {_ with [$recent paths]}}.
+
+# ---- choosing a program -------------------------------------------------------------------------
+
+core {Editor $given asking for a program} Editor {
+  given finishing its edit; _ changing its programs with {
+    _ with [$choice (ProgramChoice [$path "", $problem (nothing), $browses (false)])]
+  }
+}.
+core {Editor $editor without the choice of a program} Editor {
+  editor changing its programs with {_ with [$choice (nothing)]}
+}.
+core {Editor $editor without the failure of a program} Editor {
+  editor changing its programs with {_ with [$failure (nothing)]}
+}.
+# Opens the dialog of the system once, also when the user presses the button again.
+core {Editor $editor browsing for a program} Editor {
+  ((editor $programs) $choice) match [
+    $none {editor},
+    $some {
+      _ → choice.
+      (choice $browses) match [
+        $true {editor},
+        $false {
+          editor changing its programs with {_ with [$choice (choice with [$browses (true), $problem (nothing)])]};
+          _ with the work (FileWork [$chooseProgram (nothing)])
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor refusing the program U8String $path because U8String $problem} Editor {
+  editor changing its programs with {
+    _ with [$choice (ProgramChoice [$path path, $problem problem, $browses (false)])]
+  }
+}.
+# What the dialog of the system gave. When the user closed the dialog of the app meanwhile, nothing waits for it.
+core {Editor $editor after choosing ChosenFile $file} Editor {
+  ((editor $programs) $choice) match [
+    $none {editor},
+    $some {
+      _ → choice.
+      file match [
+        $chosen {editor opening the program _},
+        $cancelled {editor changing its programs with {_ with [$choice (choice with [$browses (false)])]}},
+        $failed {editor refusing the program (choice $path) because _}
+      ]
+    }
+  ]
+}.
+
+# ---- opening ------------------------------------------------------------------------------------
+
+core {open program at U8String $path in Editor $editor} OpenProgram? {
+  first of ((editor $programs) $open) where {(_ $path) equals path}
+}.
+# Opens a program, or shows its tab when it is open.
+core {Editor $given opening the program U8String $text} Editor {
+  given finishing its edit → editor.
+  trimmed text → path.
+  editor changing its programs with {_ with [$choice (nothing), $failure (nothing)]} → closed.
+  ((path starts with "/") or (path starts with "~/")) match [
+    $false {
+      editor refusing the program path because (
+        "Give the whole path of the file of the program, such as `/home/me/project/main.espuki` or `~/project/main.espuki`."
+      )
+    },
+    $true {
+      (open program at path in editor) match [
+        $some {(closed choosing the tab (_ $root)) reading again the program (_ $root)},
+        $none {
+          (((editor $programs) $opening) contains path) match [
+            $true {closed},
+            $false {
+              closed changing its programs with {_ with [$opening ((_ $opening) followed by [path])]};
+              _ with the work (FileWork [$readProgram [$path path, $files [], $known (no texts)]])
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+# Asks the compiler for an open program again, unless it already works on it.
+core {Editor $editor reading again the program GraphId $root} Editor {
+  (program root of editor) match [
+    $none {editor},
+    $some {
+      _ → program.
+      (program $isReading) match [
+        $true {editor},
+        $false {
+          (editor with the program (program with [$isReading (true)])) with the work (
+            FileWork [$readProgram [
+              $path (program $path),
+              $files (((program $source) $files) keep {not (_ $isLibrary)}; map {_ $path}),
+              $known (program $texts)
+            ]]
+          )
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor reading its programs again} Editor {
+  ((editor $programs) $open) fold from editor {(_ $accumulated) reading again the program ((_ $item) $root)}
+}.
+
+# ---- readings -----------------------------------------------------------------------------------
+
+core {Editor $editor after ProgramReading $reading} Editor {
+  reading $path → path.
+  (((editor $programs) $opening) contains path) match [
+    $true {
+      editor changing its programs with {_ with [$opening ((_ $opening) keep {not (_ equals path)})]} → arrived.
+      (reading $outcome) match [
+        $read {arrived with the new program _ of reading},
+        $failed {arrived failing to open path because _},
+        $unchanged {arrived}
+      ]
+    },
+    $false {
+      (open program at path in editor) match [
+        # The user closed it meanwhile.
+        $none {editor},
+        $some {
+          _ with [$isReading (false)] → program.
+          (reading $outcome) match [
+            $read {editor with program following _ of reading},
+            $failed {editor with program unreadable because _},
+            $unchanged {editor with the program program}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor failing to open U8String $path because U8String $message} Editor {
+  editor changing its programs with {
+    _ with [$failure (ProgramFailure [$path path, $message (message cut to (longest details))])]
+  }; _ announcing (["The program ", quoted (program name in path), " could not be opened."] separated by "")
+}.
+core {Editor $editor with the new program ProgramSource $source of ProgramReading $reading} Editor {
+  reading $path → path.
+  program name in path → name.
+  GraphId of (new identifier of editor) → root.
+  places of source under root called name → places.
+  (graph for (ProgramPlace [$files (nothing)]) in source under root) match [
+    $invalid {editor failing to open path because (_ $message)},
+    $valid {
+      OpenProgram [
+        $root root,
+        $path path,
+        $source source,
+        $texts (reading $texts),
+        $places places,
+        $graphs [GraphState [$id root, $name ((places $names) at root)!, $history (history of GraphDocument from _)]],
+        $isReading (false),
+        $problem (nothing)
+      ] → program.
+      first (most recent programs) of ([path] followed by (((editor $programs) $recent) keep {not (_ equals path)})) → recent.
+      (editor after a new identifier) with [$expanding (nothing)] → ready.
+      ready changing its programs with {_ with [$open ((_ $open) followed by [program]), $recent recent]};
+      _ opening the graph root; _ with the work (FileWork [$keepRecent recent]); _ announcing (
+        ["Opened the program ", quoted name, " with its files. Press O to open the selected one."] separated by ""
+      )
+    }
+  ]
+}.
+
+# Tells a problem once, and keeps the graphs from before it.
+core {Editor $editor with OpenProgram $program unreadable because U8String $message} Editor {
+  editor with the program (program with [$problem message]) → known.
+  ((program $problem) holds message) match [
+    $true {known},
+    $false {
+      (message split by "\n") at 0 → first.
+      known complaining ([
+        quoted (program name in (program $path)), " has problems now, so its graphs show it as it was before them. The first one: ", first
+      ] separated by "")
+    }
+  ]
+}.
+
+core {Editor $editor with OpenProgram $program following ProgramSource $source of ProgramReading $reading} Editor {
+  program $root → root.
+  places of source under root called (program name in (program $path)) → places.
+  flattened ((program $graphs) map {
+    _ → state.
+    ((places $places) at (state $id)) match [
+      $none {(List of GraphState) of []},
+      $some {
+        (graph for _ in source under root) match [
+          $invalid {(List of GraphState) of []},
+          $valid {
+            GraphState [
+              $id (state $id),
+              $name ((places $names) at (state $id))!,
+              $history (history of GraphDocument from (_ with the places of ((state $history) $present)))
+            ] → next.
+            [next]
+          }
+        ]
+      }
+    ]
+  }) → graphs.
+  program with [
+    $source source, $texts (reading $texts), $places places, $graphs graphs, $problem (nothing)
+  ] → next.
+  documents of editor → documents.
+  ((editor $activeTab) equals root) match [
+    $false {editor following next from documents},
+    $true {
+      document of editor → before.
+      editor showing after {_ following next from documents} → shown.
+      ((document of shown) equals before) match [
+        $true {shown},
+        $false {
+          (shown with [$selection (no selection)]) announcing (
+            ["The graphs follow the new version of ", quoted (program name in (program $path)), "."] separated by ""
+          )
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor following OpenProgram $program from GraphDocuments $before} Editor {
+  editor with the program program → changed.
+  documents of changed → after.
+  changed with [$tabs ((changed $tabs) map {
+    _ → tab.
+    ((tab $root) equals (program $root)) match [$true {tab from before to after}, $false {tab}]
+  })]; _ with its tabs settled
+}.
+# The way of a tab through the same graphs as before. The node that opens one can be another one now.
+core {TabView $tab from GraphDocuments $before to GraphDocuments $after} TabView {
+  (levels of tab in before) without first 1; fold from (FollowedWay [$graph (tab $root), $path [], $ended (false)]) {
+    _ → step.
+    step $accumulated → way.
+    step $item → level.
+    (after at (way $graph)) match [
+      $none {nothing},
+      $some {
+        _ → document.
+        (node (level $via)! in document) match [
+          $none {nothing},
+          $some {_ when ((_ $subgraph) holds (level $graph))}
+        ] → (GraphNode?) same.
+        same match [$some {_}, $none {first of (document $nodes) where {(_ $subgraph) holds (level $graph)}}]
+      }
+    ] → (GraphNode?) node.
+    ((way $ended) or (not ((node exists) and ((after at (level $graph)) exists)))) match [
+      $true {way with [$ended (true)]},
+      $false {way with [$graph (level $graph), $path ((way $path) followed by [node! $id])]}
+    ]
+  } → way.
+  tab with [$path (way $path)]
+}.
+Struct [$graph GraphId, $path (List of NodeId), $ended Boolean] → FollowedWay.
+# Keeps the places that the user gave to the cards which are still the same.
+core {GraphDocument $document with the places of GraphDocument $before} GraphDocument {
+  (Map [$key NodeId, $value GraphNode]) of (
+    (before $nodes) keep {(_ $pinnedPosition) exists}; map {(Struct [$key NodeId, $value GraphNode]) [$key (_ $id), $value _]}
+  ) → moved.
+  document with [$nodes ((document $nodes) map {
+    _ → node.
+    (moved at (node $id)) match [
+      $none {node},
+      $some {
+        _ → last.
+        ((last $description) equals (node $description)) match [
+          $true {node with [$pinnedPosition (last $pinnedPosition)]},
+          $false {node}
+        ]
+      }
+    ]
+  })]
+}.

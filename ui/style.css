@@ -1016,6 +1016,11 @@ marker .hollow {
   }
 }
 
+/* Nobody connects the cards of a program. */
+.read-only .node .handle {
+  display: none;
+}
+
 /* ---- the text of a node ---- */
 
 .editor-place {
@@ -1366,6 +1371,12 @@ marker .hollow {
     cursor: pointer;
     pointer-events: auto;
   }
+
+  &.reading {
+    top: 16px;
+    bottom: auto;
+    padding: 8px 16px;
+  }
 }
 
 .empty-state {
@@ -1558,13 +1569,32 @@ marker .hollow {
   }
 }
 
-.dialog.failure .message {
+.dialog.failure .message,
+.dialog.program-failure pre {
   padding: 10px 12px;
   border-radius: 8px;
   background: var(--danger-soft);
   font-family: ui-monospace, monospace;
   font-size: 13px;
   overflow-wrap: anywhere;
+}
+
+.dialog.program-failure pre {
+  max-height: 50vh;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.dialog.program-choice {
+  width: 560px;
+
+  & li .button {
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
 }
 
 .dialog.help {
@@ -1671,7 +1701,8 @@ marker .hollow {
   }
 }
 
-.dialog.expansion {
+.dialog.expansion,
+.dialog.program-choice {
   & label,
   & h3 {
     display: block;

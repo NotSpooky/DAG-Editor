@@ -73,3 +73,71 @@ passed "$name"
 name=should_run_for_any_number_of_requests
 seq 100100 | sed "s/$/${tab}nothing${tab}null/" | "$program" | grep -c '^refusal' | has "$name" '^100100$'
 passed "$name"
+
+# Runs the program and sends the requests in the arguments, with a wait after each `-` until the event "changed". The
+# compiler ends when it wants, and the program sends that event then.
+converse() {
+  mkfifo "$HOME/requests"
+  "$program" < "$HOME/requests" > "$HOME/answers" &
+  running=$!
+  exec 3> "$HOME/requests"
+  number=0
+  events=0
+  for request in "$@"; do
+    if [ "$request" = - ]; then
+      events=$((events + 1))
+      tries=0
+      while [ "$(grep -c "^event${tab}changed" "$HOME/answers")" -lt "$events" ]; do
+        tries=$((tries + 1))
+        [ "$tries" -lt 600 ] || break
+        sleep 0.05
+      done
+      continue
+    fi
+    number=$((number + 1))
+    value=${request#* }
+    [ "$value" != "$request" ] || value=null
+    printf '%s\t%s\t%s\n' "$number" "${request%% *}" "$value" >&3
+  done
+  exec 3>&-
+  wait "$running"
+  rm "$HOME/requests"
+  cat "$HOME/answers"
+}
+sample=$HOME/sample
+cp -r "$(dirname "$0")/sample" "$sample"
+
+name=should_show_a_program_and_follow_its_changes
+rm "$file"
+ask open "$(event loadExample)" save > /dev/null
+converse open "$(event openProgram '"~/sample/main.espuki"')" - "$(event frame)" > "$HOME/first"
+has "$name" 'sample/main.espuki.*4 functions' < "$HOME/first"
+has "$name" '^~/sample/main.espuki$' < "$folder/programs.txt"
+ask open "$(event askForProgram)" | has "$name" '"recent":\["~/sample/main.espuki"\]'
+has "$name" '"idea"' < "$file"
+if grep -q 'shapes' "$file"; then has "$name" x < /dev/null; fi
+passed "$name"
+
+name=should_read_the_program_again_when_the_window_gets_the_focus
+# The first focus reads it again in any case, because the files could change during the first reading.
+converse open "$(event openProgram '"~/sample/main.espuki"')" - refresh - refresh - "$(event frame)" > "$HOME/again"
+[ "$(grep -c "^event${tab}changed" "$HOME/again")" = 3 ] || has "$name" x < /dev/null
+passed "$name"
+
+name=should_tell_the_problems_of_a_program
+echo 'print 1 plus.' >> "$sample/main.espuki"
+converse open "$(event openProgram '"~/sample/main.espuki"')" - "$(event frame)" | has "$name" '"programFailure":{"message":"[^"]*error'
+passed "$name"
+
+name=should_tell_that_the_compiler_is_missing
+ESPUKI=$HOME/nothing converse open "$(event openProgram '"~/sample/main.espuki"')" - "$(event frame)" | has "$name" 'did not run. Install Espuki'
+passed "$name"
+
+name=should_end_at_once_when_the_window_closes_while_the_compiler_works
+printf '#!/bin/sh\nexec sleep 5\n' > "$HOME/slow"
+chmod +x "$HOME/slow"
+start=$(date +%s)
+ESPUKI=$HOME/slow converse open "$(event openProgram '"~/sample/main.espuki"')" "$(event newGraph)" | has "$name" '"reading":"sample/main.espuki"'
+[ $(($(date +%s) - start)) -lt 3 ] || has "$name" x < /dev/null
+has "$name" 'Untitled graph' < "$file"
+passed "$name"

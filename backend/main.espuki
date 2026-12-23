@@ -5,11 +5,20 @@
 #   "open": The page starts, also after the user loads it again, so its answer has every part of the view.
 #   "events": What happened in the page (backend/events.espuki).
 #   "save": The page sends it a moment after the last change.
-#   "refresh": The window has the focus again, so another window may have saved other graphs.
+#   "refresh": The window has the focus again, so another window may have saved other graphs, and the user may have
+#     changed the open programs.
+#
+# The compiler and the dialog of the system take a while, so they run in async blocks. Everything that arrives goes
+# through one queue: the requests, and what those blocks end with. The page hears the event "changed" after the latter,
+# and asks for the changes of the view.
 import "json".
+import "compiler.espuki" only [{end the app}, {file that the user chooses}, {reading of the program _ with _ known as _ for _}].
 import "tauri.espuki".
 import "events.espuki" only [{_ after the request _}].
 import "format.espuki" only [{text of _}].
+import "programs.espuki" only [
+  {_ after _}, {_ after choosing _}, {_ reading its programs again}, {_ that opened _}, {recent programs in _}, ChosenFile, ProgramReading
+].
 import "saving.espuki".
 import "state.espuki".
 import "storage.espuki".
@@ -20,9 +29,9 @@ import "view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty v
 #   $path: The file with the graphs, and `known` the text that this window read or wrote there last.
 Struct [$editor Editor, $view View, $user UserFolders, $path U8String, $known (U8String?)] → App.
 
-core {app of UserFolders $user with FileContent $content at Integer $time} App {
+core {app of UserFolders $user with FileContent $content and the programs FileContent $programs at Integer $time} App {
   App [
-    $editor (editor of (graphs in content) in the session (U8String of time)),
+    $editor ((editor of (graphs in content) in the session (U8String of time)) that opened (recent programs in programs)),
     $view (empty view),
     $user user,
     $path (workspace path in (folders of the app for user)),
@@ -62,8 +71,9 @@ core {App $app that could not save because U8String $reason} App {
   app with [$editor ((app $editor) after a failed save because reason)]
 }.
 
-# Does the first work with files that the events asked for, and then the rest of it.
-shell {App $app after its work} App {
+# Does the first work that the events asked for, and then the rest of it. The results of the work that takes a while go to
+# the queue `messages`.
+shell {App $app after its work with (Queue of AppMessage) $messages} App {
   (first of ((app $editor) $work)) match [
     $none {app},
     $some {
@@ -97,9 +107,28 @@ shell {App $app after its work} App {
             rename (free $path) as (backup of (free $path) at now).
             free
           } catch {free that cannot save because (_ $message)}
+        },
+        $chooseProgram {
+          async {put (chosen message (file that the user chooses)) in messages}.
+          free
+        },
+        $readProgram {
+          _ → wanted.
+          async {
+            reading of the program (wanted $path) with (wanted $files) known as (wanted $known) for (free $user) → reading.
+            put (read message reading) in messages
+          }.
+          free
+        },
+        $keepRecent {
+          _ → paths.
+          try {
+            save (lines of paths) to (recent programs path of (free $user)).
+            free
+          } catch {free that could not keep the programs because (_ $message)}
         }
       ] → done.
-      done after its work
+      done after its work with messages
     }
   ]
 }.
@@ -110,6 +139,9 @@ core {App $app without its first work} App {
 core {App $app that exported to U8String $path} App {app with [$editor ((app $editor) after exporting to path)]}.
 core {App $app that could not export because U8String $reason} App {
   app with [$editor ((app $editor) after a failed export because reason)]
+}.
+core {App $app that could not keep the programs because U8String $reason} App {
+  app with [$editor ((app $editor) complaining ("The list of the last programs could not be saved: " joined with reason))]
 }.
 core {App $app that cannot save because U8String $reason} App {app with [$editor ((app $editor) without saving because reason)]}.
 core {dated U8String $name at Integer $time} U8String {[name, date of time] separated by "-"}.
@@ -132,7 +164,9 @@ core {App $app with its view} App {app with [$view ((app $view) updated to (app 
 core {App $app without its view} App {app with [$view (empty view)]}.
 core {answer of App $app after App $before} JsonText {answer from (before $view) to (app $view) of (app $editor)}.
 
-shell {App $app after answering TauriRequest $request} App {
+core {App $app reading its programs again} App {app with [$editor ((app $editor) reading its programs again)]}.
+
+shell {App $app after answering TauriRequest $request with (Queue of AppMessage) $messages} App {
   (kind of request) match [
     $open {app answering request after (app without its view)},
     $events {
@@ -142,7 +176,7 @@ shell {App $app after answering TauriRequest $request} App {
           app
         },
         $valid {
-          _ after its work → done.
+          _ after its work with messages → done.
           done answering request after app
         }
       ]
@@ -152,7 +186,8 @@ shell {App $app after answering TauriRequest $request} App {
       done answering request after app
     },
     $refresh {
-      app after reading its file → done.
+      app after reading its file → current.
+      (current reading its programs again) after its work with messages → done.
       done answering request after app
     },
     $unknown {
@@ -180,22 +215,61 @@ shell {App $app answering TauriRequest $request after App $before} App {
   shown
 }.
 
-# Works on one request after another until the window closes, and then saves the last changes. Each turn is a tail call,
+# What arrives: a line of the window, a program that the compiler read, or the file that the user chose.
+Sum [$window (Validated of TauriMessage), $read ProgramReading, $chosen ChosenFile] → AppMessage.
+core {window message (Validated of TauriMessage) $message} AppMessage {AppMessage [$window message]}.
+core {read message ProgramReading $reading} AppMessage {AppMessage [$read reading]}.
+core {chosen message ChosenFile $file} AppMessage {AppMessage [$chosen file]}.
+core {(Validated of TauriMessage) $message goes on} Boolean {
+  message match [$invalid {false}, $valid {_ match [$request {true}, $closed {false}]}]
+}.
+# Puts every line of the window in the queue, up to the last one.
+shell {pass the window on to (Queue of AppMessage) $messages} Nothing {
+  next tauri message → message.
+  put (window message message) in messages.
+  (message goes on) match [$true {pass the window on to messages}, $false {}]
+}.
+
+core {App $app after AppMessage $message} App {
+  message match [
+    $window {app},
+    $read {app with [$editor (((app $editor) after _) settled)]},
+    $chosen {app with [$editor (((app $editor) after choosing _) settled)]}
+  ]
+}.
+core {changed event} TerminalText {tauri event "changed" with (json null)}.
+
+# Works on one message after another until the window closes, and then saves the last changes. Each turn is a tail call,
 # so the program can run for any time.
-shell {serve App $app} Nothing {
-  next tauri message; match [
-    $invalid {throw (_ $message)},
-    $valid {
+shell {serve App $app with (Queue of AppMessage) $messages} Nothing {
+  (take from messages)! → message.
+  message match [
+    $window {
       _ match [
-        $request {
-          app after answering _ → next.
-          serve next
-        },
-        $closed {
-          app after saving → last.
-          (failure of last) match [$none {}, $some {throw _}]
+        $invalid {throw (_ $message)},
+        $valid {
+          _ match [
+            $request {
+              app after answering _ with messages → next.
+              serve next with messages
+            },
+            $closed {
+              app after saving → last.
+              (failure of last) match [$none {end the app}, $some {throw _}]
+            }
+          ]
         }
       ]
+    },
+    $read {
+      (app after message) after its work with messages → next.
+      print (changed event).
+      serve next with messages
+    },
+    $chosen {
+      (app after message) after its work with messages → next.
+      print (changed event).
+      serve next with messages
     }
   ]
 }.
@@ -211,6 +285,9 @@ shell {main} Nothing {
   folders of the app for user → folders.
   make the folders folders.
   content of (workspace path in folders) → content.
+  content of (recent programs path of user) → programs.
   Integer from (time in nanoseconds) → now.
-  serve (app of user with content at now).
+  queue AppMessage → messages.
+  async {pass the window on to messages}.
+  serve (app of user with content and the programs programs at now) with messages.
 }.

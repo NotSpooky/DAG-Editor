@@ -1,0 +1,13 @@
+# A small program for the tests of the graphs of programs. It has what those graphs draw in a way of their own: effects
+# in an order, cases, blocks, constants, loops of calls and a file that it imports.
+import "shapes.espuki".
+
+core {line NaturalNumber $total} TerminalText {TerminalText of (U8String of total)}.
+input {given arguments} (Validated of (List of U8String)) {program arguments; accepted _}.
+core {accepted (List of U8String) $words} (Validated of (List of U8String)) {(Validated of (List of U8String)) [$valid words]}.
+
+shell {main} Nothing {
+  given arguments → words.
+  print (line (total of words)).
+  print (line (rounds before 9)).
+}.
