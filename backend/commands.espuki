@@ -83,12 +83,14 @@ core {Editor $editor typing NodeText $typed with the caret at NaturalNumber $car
       session with [
         $detailsShown ((session $detailsShown) or (not ((text $details) equals ""))),
         $truncated (not ((text $details) equals details)),
-        $input number
+        $input number,
+        $written text,
+        $caret moved
       ] → next.
       (editor showing ((document of editor) with (session $id) saying text)) → written.
       same match [
         $true {written with [$editing next]},
-        $false {(written after a new identifier) with [$editing (next with [$forced (written $identifiers), $written text, $caret moved])]}
+        $false {(written after a new identifier) with [$editing (next with [$forced (written $identifiers)])]}
       ]
     }
   ]

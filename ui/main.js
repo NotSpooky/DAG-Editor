@@ -67,7 +67,7 @@ const DRAWINGS = [
 
 // Draws the parts of the view with these names, which changed.
 function draw(changed) {
-  const isOtherGraph = changed.has('graph');
+  const isOtherGraph = changed.has('visit');
   edges.drawEdges(isOtherGraph || changed.has('edges'), changedWith('edge:', changed), changedWith('route:', changed));
   cards.drawCards(isOtherGraph, changed.has('nodes'), changedWith('card:', changed), changedWith('place:', changed));
   for (const [parts, drawPart] of DRAWINGS) {
@@ -81,9 +81,7 @@ window.addEventListener('unhandledrejection', ({ reason }) => report(reason));
 // Another window may have saved other graphs since this one lost the focus.
 window.addEventListener('focus', () => request('refresh'));
 
-document.getElementById('hide-failure').addEventListener('click', () => {
-  document.getElementById('failure').hidden = true;
-});
+document.getElementById('hide-failure').addEventListener('click', () => document.getElementById('failure').close());
 document.getElementById('add-first').addEventListener('click', () => send('addNode'));
 document.getElementById('load-example').addEventListener('click', () => send('loadExample'));
 

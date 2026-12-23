@@ -7,6 +7,8 @@ import { fill, element } from './dom.js';
 import { report, send, view } from './session.js';
 
 const canvas = document.getElementById('canvas');
+// The canvas and what floats over it.
+const panel = document.getElementById('panel');
 const world = document.getElementById('world');
 const fileField = document.getElementById('file');
 
@@ -123,21 +125,34 @@ async function importFile(file) {
   }
 }
 
-canvas.addEventListener('dragover', (event) => {
-  if (!event.dataTransfer.types.includes('Files')) return;
+const hasFiles = (event) => event.dataTransfer.types.includes('Files');
+
+panel.addEventListener('dragover', (event) => {
+  if (!hasFiles(event)) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = 'copy';
   canvas.classList.add('receiving-file');
 });
 
-canvas.addEventListener('dragleave', () => canvas.classList.remove('receiving-file'));
+panel.addEventListener('dragleave', () => canvas.classList.remove('receiving-file'));
 
-canvas.addEventListener('drop', (event) => {
+panel.addEventListener('drop', (event) => {
   canvas.classList.remove('receiving-file');
   const [file] = event.dataTransfer.files;
   if (file === undefined) return;
   event.preventDefault();
   importFile(file);
+});
+
+// A file on any other place does nothing. Without this, the window would open it in the place of the editor.
+window.addEventListener('dragover', (event) => {
+  if (event.defaultPrevented || !hasFiles(event)) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = 'none';
+});
+
+window.addEventListener('drop', (event) => {
+  if (hasFiles(event)) event.preventDefault();
 });
 
 fileField.addEventListener('change', () => {

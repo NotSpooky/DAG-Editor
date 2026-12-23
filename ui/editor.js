@@ -109,6 +109,8 @@ function tagChip({ tag: name, hue }) {
         type: 'button',
         class: 'remove-tag',
         'aria-label': `Remove tag ${name}`,
+        // On macOS a press on a button takes the focus from the field and gives it to nothing, which would end the edit.
+        onmousedown: (event) => event.preventDefault(),
         onclick: () => {
           // The button goes away with the tag, so the focus moves to a field that stays.
           tag().focus();

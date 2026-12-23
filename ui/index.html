@@ -32,8 +32,8 @@
             <div id="refusal"></div>
           </div>
         </section>
-        <div id="node-tools"></div>
-        <div id="edge-tools"></div>
+        <div id="tools-of-node"></div>
+        <div id="tools-of-edge"></div>
         <div id="legend"></div>
         <div id="banner"></div>
         <div id="empty" class="empty-state" hidden>
@@ -55,11 +55,15 @@
     <p id="announcement" class="visually-hidden" aria-live="polite"></p>
     <input id="file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1" aria-hidden="true">
     <div id="dialogs"></div>
-    <div id="failure" class="failure" role="alert" hidden>
-      <h2>Something in the editor failed</h2>
-      <p id="failure-message" class="message"></p>
-      <p>Your graphs are saved on this computer up to the last completed change. Close the window and open the app again.</p>
-      <button id="hide-failure" type="button" class="button">Hide this message</button>
-    </div>
+    <dialog id="failure" class="dialog failure" role="alertdialog" aria-labelledby="failure-title">
+      <div class="content">
+        <h2 id="failure-title">Something in the editor failed</h2>
+        <p id="failure-message" class="message"></p>
+        <p>
+          Your graphs are saved on this computer up to the last completed change. Close the window and open the app again.
+        </p>
+        <div class="actions"><button id="hide-failure" type="button" class="button">Hide this message</button></div>
+      </div>
+    </dialog>
   </body>
 </html>

@@ -56,7 +56,8 @@ async function askAll() {
       if (command === undefined) {
         const sent = events;
         events = [];
-        answer = await invoke('events', { now: performance.now(), events: sent });
+        // This time goes on when the page loads again, as the state of the backend does.
+        answer = await invoke('events', { now: performance.timeOrigin + performance.now(), events: sent });
       } else {
         commands.delete(command);
         answer = await invoke(command);
@@ -81,5 +82,7 @@ function show({ changes, gone, moves }) {
 export function report(failure) {
   console.error(failure);
   document.getElementById('failure-message').textContent = failure?.message ?? String(failure);
-  document.getElementById('failure').hidden = false;
+  const dialog = document.getElementById('failure');
+  // It opens over the other dialogs, which may wait for a backend that ended.
+  if (!dialog.open) dialog.showModal();
 }

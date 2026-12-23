@@ -262,7 +262,7 @@ export function drawStatus() {
 
 export function drawNodeTools(tools) {
   if (tools === null) {
-    fill(byId('node-tools'));
+    fill(byId('tools-of-node'));
     return;
   }
   const { x, y, width, height, label, hasDetails, connecting, pinned, subgraph } = tools;
@@ -274,7 +274,7 @@ export function drawNodeTools(tools) {
   const action = (does, name, text, title, attributes = {}) =>
     button(does, { title, ...attributes }, icon(name), element('span', {}, text));
   fill(
-    byId('node-tools'),
+    byId('tools-of-node'),
     element(
       'div',
       {
@@ -313,7 +313,7 @@ const NEW_CATEGORY = 'new category';
 export function drawEdgeTools() {
   const tools = view.get('edgeTools');
   if (tools === null) {
-    fill(byId('edge-tools'));
+    fill(byId('tools-of-edge'));
     return;
   }
   const { x, y, label, category } = tools;
@@ -334,7 +334,7 @@ export function drawEdgeTools() {
   }
   const create = () => send('name', byId('new-category').value);
   fill(
-    byId('edge-tools'),
+    byId('tools-of-edge'),
     element(
       'div',
       {

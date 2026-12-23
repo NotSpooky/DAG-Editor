@@ -356,6 +356,10 @@ core {text tests} (List of TestResult) {
       test "caret" expects "true" and finds ("caretInDetails" in "editor" of split),
       test "offset" expects (U8String of (length of rest)) and finds ("caret" in "editor" of split)
     ],
+    test "should_give_the_last_typed_text_when_the_page_loads_again" with [
+      test "short" expects "A new text" and finds ("description" in "editor" of (opened typing "A"; _ typing "A new text")),
+      test "after a split" expects "Shorter" and finds ("description" in "editor" of (split typing "Shorter"))
+    ],
     test "should_split_only_after_the_limit" with [
       test "exact" expects exact and finds ((node (selected in (opened typing exact)) of (opened typing exact)) $description),
       test "details" expects "" and finds ((node (selected in (opened typing exact)) of (opened typing exact)) $details),
@@ -431,6 +435,7 @@ core {workspace tests} (List of TestResult) {
     test "should_open_close_and_choose_tabs" with [
       test "tabs" expects "Untitled graph, Untitled graph (2)" and finds (tabs of second),
       test "empty" expects "0" and finds (U8String of (count of the nodes of second)),
+      test "visit" holds (not ((json of (part "visit" of back)) equals (json of (part "visit" of example)))),
       test "back" expects "8" and finds (U8String of (count of the nodes of back)),
       test "focus" expects ("graph-tab-" joined with (id of "Untitled graph" in second)) and finds ("id" in "focus" of back),
       test "closed" expects "Untitled graph (2)" and finds (tabs of closed),

@@ -34,7 +34,8 @@ core {selection of NodeId $id} Selection {Selection [$node id]}.
 #   $detailsShown: Whether the field of the details shows. It stays until the end, also when the user empties it.
 #   $truncated: Whether the last text was too long for the details.
 #   $forced: A number that changes each time that the editor writes the fields itself: when it opens, and after each
-#     split of a long text. `written` is what it wrote.
+#     split of a long text.
+#   $written: The text of the fields, which the page also needs when it loads again.
 #   $input: The number of the last text of the page that the editor read.
 #   $caret: Where the caret goes after the editor writes the fields.
 Struct [
@@ -145,6 +146,7 @@ Sum [
 #   $views: Where the user left the view of each graph.
 #   $heights: The heights of the cards of the graph that shows, as the page measured them.
 #   $fitsWhenMeasured: Whether the view must fit the graph once every card has its height.
+#   $visits: Counts the times that another graph showed. The page makes and measures all of its cards again after each.
 #   $hovered, $pointer: The card under the pointer and its place in the graph, in connect mode.
 Struct [
   $session U8String,
@@ -164,6 +166,7 @@ Struct [
   $views (Map [$key GraphId, $value Viewport]),
   $heights (Map [$key NodeId, $value Float64]),
   $fitsWhenMeasured Boolean,
+  $visits NaturalNumber,
   $showing (Showing?),
   $drawing Drawing,
   $pressed (List of PressedPointer),
@@ -242,6 +245,7 @@ core {editor of (Validated of (Workspace?)) $saved in the session U8String $sess
     $views (no views),
     $heights (no heights),
     $fitsWhenMeasured (true),
+    $visits 0,
     $showing (nothing),
     $drawing (empty drawing),
     $pressed [],

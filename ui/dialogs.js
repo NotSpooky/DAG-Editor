@@ -59,9 +59,9 @@ function drawDialog(name, shown) {
   );
 }
 
-// Whether a dialog is open, which takes all the keys.
+// Whether a dialog is open, also the one of a failure. It takes all the keys.
 export function hasDialog() {
-  return open.size > 0;
+  return document.querySelector('dialog[open]') !== null;
 }
 
 const GESTURES = [

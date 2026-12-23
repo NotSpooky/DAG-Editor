@@ -134,7 +134,7 @@ core {problem of the edge NewEdge $edge with (NodeId?) $candidate in GraphDocume
 
 # Everything that the cards and the edges show, without their places.
 Struct [
-  $graph GraphId,
+  $visit NaturalNumber,
   $document GraphDocument,
   $names (List of GraphLabel),
   $selection Selection,
@@ -148,7 +148,7 @@ core {content of Editor $editor with (Connecting?) $connecting} Content {
   (editor $editing) match [$none {nothing}, $some {_ $id}] → (NodeId?) edited.
   connecting match [$none {nothing}, $some {(_ $edge) $anchor}] → (NodeId?) anchor.
   Content [
-    $graph (shown graph of editor),
+    $visit (editor $visits),
     $document (document of editor),
     $names ((editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}),
     $selection (selection of editor),
@@ -282,7 +282,7 @@ core {parts of Content $content} Parts {
   length of (nodes keep {(dimmed at (_ $id))!}) → hidden.
   length of (nodes keep {(_ $pinnedPosition) exists}) → pinned.
   [
-    part "graph" is (U8String of (content $graph)),
+    part "visit" is (content $visit),
     part "nodes" is (texts (nodes map {U8String of (_ $id)})),
     part "edges" is (texts (edges map {key of _})),
     part "filter" is (((length of uses) equals 0) match [

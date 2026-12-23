@@ -38,6 +38,7 @@ core {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor
         $heights (no heights),
         $showing (nothing),
         $fitsWhenMeasured isFirstVisit,
+        $visits ((editor $visits) plus 1)!,
         $viewport ((views at shown) match [$none {view}, $some {_}])
       ]
     }

@@ -49,7 +49,7 @@ core {results for U8String $page} (List of TestResult) {
     test "should_draw_only_parts_that_the_view_has" expects "" and finds ((parts used by page) outside (parts of the view)),
     test "should_draw_every_part_of_the_view" expects "" and finds (
       (parts of the view) keep {_ → name. ["card:", "edge:", "place:", "route:"] all {(length of (name split by _)) equals 1}};
-      _ outside ((parts used by page) followed by ["graph", "edges"])
+      _ outside ((parts used by page) followed by ["visit", "edges"])
     )
   ]
 }.
