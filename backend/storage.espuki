@@ -1,0 +1,186 @@
+# The file with the graphs, in the folder of the user's data, and the files that the user exports to the downloads. A
+# save writes a new file and then puts it in the place of the old one, so a failure never leaves half of the graphs.
+import "c".
+import "streams" only [{all bytes of _}, {message of _}, {outcome of _}, {text from _}].
+import "configuration.espuki" only [{folder name}, {workspace file name}].
+
+core {file system} CLibrary {CLibrary [$name "c", $headers ["stdio.h", "sys/stat.h"]]}.
+
+# ---- paths --------------------------------------------------------------------------------------
+
+core {U8String $folder slash U8String $name} U8String {[folder, name] separated by "/"}.
+core {file path U8String $path} FilePath {FilePath of path}.
+
+# The folders of the user: the home, and the one for the data of programs when the system has another than the usual one.
+Struct [$home U8String, $data (U8String?)] → UserFolders.
+input {folders of the user} (Validated of UserFolders) {
+  environment variable "HOME" → home.
+  environment variable "XDG_DATA_HOME" → data.
+  user folders from home and data
+}.
+core {user folders from (U8String?) $home and (U8String?) $data} (Validated of UserFolders) {
+  home match [
+    $none {(Validated of UserFolders) [$invalid (ValidationError [$message "The variable HOME must have the folder of the user."])]},
+    $some {
+      _ → folder.
+      # The standard of these folders ignores a path that does not start at the root.
+      (data match [$none {nothing}, $some {_ when absolute}]) → (U8String?) dataFolder.
+      (Validated of UserFolders) [$valid (UserFolders [$home folder, $data dataFolder])]
+    }
+  ]
+}.
+core {U8String $path when absolute} U8String? {
+  ((first of ((List of Char) of path)) equals (Char? of (Char of "/"))) match [$true {path}, $false {nothing}]
+}.
+# The folder of the app, with every folder above it that the app may have to make, the outermost one first.
+core {folders of the app for UserFolders $user} (List of U8String) {
+  (user $data) match [
+    $some {[_, _ slash (folder name)]},
+    $none {
+      (user $home) slash ".local" → local.
+      local slash "share" → share.
+      [local, share, share slash (folder name)]
+    }
+  ]
+}.
+core {workspace path in (List of U8String) $folders} U8String {(last of folders)! slash (workspace file name)}.
+core {new version of U8String $path} U8String {path joined with ".new"}.
+
+# ---- system calls -------------------------------------------------------------------------------
+
+core {c value Type $value as (value) $given} (Validated of value) {(Validated of value) [$valid given]}.
+input {made folder U8String $path} (Validated of (integer32)) {
+  c value (integer32) as (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving (integer32))
+}.
+# The permissions 0700.
+core {private folder} (natural32) {448}.
+input {renamed U8String $path as U8String $newPath} (Validated of (integer32)) {
+  c value (integer32) as (
+    call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving (integer32)
+  )
+}.
+
+shell {Type $value from (Validated of value) $given} value {given match [$valid {_}, $invalid {throw (_ $message)}]}.
+core {(Bounded [$minimum -2147483648, $maximum 2147483647]) $result is success} Boolean {result equals 0}.
+
+# Makes the folders that do not exist. When the system refuses one, the save that needs it tells why.
+shell {make the folders (List of U8String) $folders} Nothing {
+  (first of folders) match [
+    $none {},
+    $some {
+      # The system also refuses a folder that exists already.
+      (made folder _) match [$valid {}, $invalid {throw (_ $message)}].
+      make the folders (rest of folders)
+    }
+  ].
+}.
+core {rest of (List of U8String) $folders} (List of U8String) {folders without first 1}.
+shell {rename U8String $path as U8String $newPath} Nothing {
+  (integer32) from (renamed path as newPath) → result.
+  (result is success) match [$true {}, $false {throw (refused renaming of path as newPath)}].
+}.
+core {refused renaming of U8String $path as U8String $newPath} U8String {
+  ["The system refused to rename ", path, " as ", newPath, "."] separated by ""
+}.
+
+# ---- files --------------------------------------------------------------------------------------
+
+# What a file has: nothing when it does not exist, a text, or why the app cannot read it.
+Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
+core {(U8String?) $text in U8String $path} FileContent {
+  text match [
+    $some {FileContent [$text _]},
+    $none {FileContent [$problem (["The file ", path, " does not have text in UTF-8."] separated by "")]}
+  ]
+}.
+core {refused reading SystemError $problem} FileContent {
+  # ENOENT.
+  ((problem $code) match [$none {false}, $some {_ equals 2}]) match [
+    $true {FileContent [$missing (nothing)]},
+    $false {FileContent [$problem (message of problem)]}
+  ]
+}.
+shell {content of U8String $path} FileContent {
+  open file (file path path) to read; match [
+    $failed {refused reading _},
+    $succeeded {
+      _ → stream.
+      all bytes of stream → bytes.
+      close stream; match [
+        $failed {refused reading _},
+        $succeeded {bytes match [$invalid {refused reading _}, $valid {(text from _) in path}]}
+      ]
+    }
+  ]
+}.
+
+# Puts a text in a file as one step.
+shell {save U8String $text to U8String $path} Nothing {
+  write text to file (file path (new version of path)).
+  rename (new version of path) as path.
+}.
+
+# ---- downloads ----------------------------------------------------------------------------------
+
+input {folder of the downloads} (Validated of ProgramResult) {
+  run (file path "xdg-user-dir") with arguments ["DOWNLOAD"] and input "" → result.
+  c value ProgramResult as result
+}.
+# The folder that the system has for downloads. A system without that program has them in the usual one.
+core {downloads in ProgramResult $result or U8String $usual} U8String {
+  (first of ((result $output) split by "\n")) match [$none {""}, $some {_}] → folder.
+  ((folder when absolute) exists) match [$true {folder}, $false {usual}]
+}.
+core {(U8String?) $text exists} Boolean {text match [$none {false}, $some {true}]}.
+shell {downloads of UserFolders $user} U8String {
+  try {
+    ProgramResult from (folder of the downloads) → result.
+    downloads in result or (usual downloads of user)
+  } catch {usual downloads of user}
+}.
+core {usual downloads of UserFolders $user} U8String {(user $home) slash "Downloads"}.
+
+# The path number `number` for a file, such as `graph (2).json` for the second one.
+core {path NaturalNumber $number for U8String $name in U8String $folder} U8String {
+  (number equals 1) match [$true {""}, $false {[" (", U8String of number, ")"] separated by ""}] → mark.
+  folder slash ([name, mark, ".json"] separated by "")
+}.
+# Writes a new file to the downloads and gives its path. It never writes over another file.
+shell {download U8String $text as U8String $name of UserFolders $user} U8String {
+  downloads of user → folder.
+  make the folders (only folder).
+  free path for name in folder from 1 → path.
+  save text to path.
+  path
+}.
+core {only U8String $folder} (List of U8String) {[folder]}.
+shell {free path for U8String $name in U8String $folder from NaturalNumber $number} U8String {
+  path number for name in folder → path.
+  (content of path) match [
+    $missing {path},
+    $text {free path for name in folder from (after number)},
+    $problem {free path for name in folder from (after number)}
+  ]
+}.
+core {after NaturalNumber $number} NaturalNumber {(number plus 1)!}.
+
+# ---- time ---------------------------------------------------------------------------------------
+
+input {time in nanoseconds} (Validated of Integer) {c value Integer as (current time in nanoseconds)}.
+# The date of a time in the calendar of Greenwich, such as `2026-01-31`. The years of the computation start in March, so
+# that the day that some years add is their last one, and 719468 is the days from March 1 of the year 0 to 1970.
+core {date of Integer $nanoseconds} U8String {
+  ((nanoseconds divided by 86400000000000)! plus 719468)! → days.
+  (days divided by 146097)! → era.
+  (days minus (era times 146097)!)! → day.
+  ((((day minus (day divided by 1460)!)! plus (day divided by 36524)!)! minus (day divided by 146096)!)! divided by 365)! → year.
+  (day minus (((year times 365)! plus (year divided by 4)!)! minus (year divided by 100)!)!)! → dayOfYear.
+  ((((dayOfYear times 5)! plus 2)! divided by 153)!) → month.
+  ((dayOfYear minus ((((month times 153)! plus 2)! divided by 5)!))! plus 1)! → dayOfMonth.
+  (month less than 10) match [$true {(month plus 3)!}, $false {(month minus 9)!}] → civilMonth.
+  ((year plus (era times 400)!)! plus ((civilMonth at most 2) match [$true {1}, $false {0}]))! → civilYear.
+  [U8String of civilYear, two digits of civilMonth, two digits of dayOfMonth] separated by "-"
+}.
+core {two digits of Integer $number} U8String {
+  (number less than 10) match [$true {"0" joined with (U8String of number)}, $false {U8String of number}]
+}.

@@ -1,6 +1,6 @@
 # The node that an arrow key goes to, and the nodes at a place or next to it.
 import "math".
-import "edge_routes.espuki" only [{half of _}, {point _ _}, CardRects].
+import "edge_routes.espuki" only [{_ is inside _}, {half of _}, {point _ _}, CardRects].
 import "types.espuki".
 
 Sum [$up Nothing, $down Nothing, $left Nothing, $right Nothing] → Direction.
@@ -57,3 +57,8 @@ core {node Direction $direction from NodeId $start among CardRects $cards} NodeI
   ]
 }.
 Struct [$id NodeId, $along Float64, $across Float64] → Seen.
+
+# The card at a place of the graph. When several ones overlap, it is the one that the page draws last, over the others.
+core {node at Point $place among (List of GraphNode) $nodes with CardRects $cards} NodeId? {
+  (last of (nodes keep {place is inside (cards at (_ $id))!})) match [$none {nothing}, $some {_ $id}]
+}.

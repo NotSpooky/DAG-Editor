@@ -23,7 +23,7 @@ core {format version} NaturalNumber {4}.
 # ---- writing ------------------------------------------------------------------------------------
 
 # A text as JSON has it. Only the characters that JSON does not allow have an escape, so people can read the files.
-core {quoted U8String $text} U8String {
+core {json string of U8String $text} U8String {
   (List of Char) of text; map {
     _ → character.
     NaturalNumber of character → code.
@@ -56,7 +56,7 @@ core {written list of (List of U8String) $items at depth NaturalNumber $depth} U
 # A member of an object with its value, which is already JSON.
 Struct [$name U8String, $value U8String] → Member.
 core {written (List of Member) $members at depth NaturalNumber $depth} U8String {
-  "{" around (members map {[quoted (_ $name), ": ", _ $value] separated by ""}) closed by "}" at depth depth
+  "{" around (members map {[json string of (_ $name), ": ", _ $value] separated by ""}) closed by "}" at depth depth
 }.
 
 core {written GraphNode $node} U8String {
@@ -64,36 +64,36 @@ core {written GraphNode $node} U8String {
     $none {"null"},
     $some {[Member [$name "x", $value (written (_ $x))], Member [$name "y", $value (written (_ $y))]]; written _ at depth 5}
   ] → position.
-  (node $subgraph) match [$none {"null"}, $some {quoted (U8String of _)}] → subgraph.
+  (node $subgraph) match [$none {"null"}, $some {json string of (U8String of _)}] → subgraph.
   written [
-    Member [$name "id", $value (quoted (U8String of (node $id)))],
-    Member [$name "description", $value (quoted (node $description))],
-    Member [$name "details", $value (quoted (node $details))],
+    Member [$name "id", $value (json string of (U8String of (node $id)))],
+    Member [$name "description", $value (json string of (node $description))],
+    Member [$name "details", $value (json string of (node $details))],
     Member [$name "pinnedPosition", $value position],
-    Member [$name "tags", $value (written list of ((node $tags) map {quoted _}) at depth 5)],
+    Member [$name "tags", $value (written list of ((node $tags) map {json string of _}) at depth 5)],
     Member [$name "subgraph", $value subgraph]
   ] at depth 4
 }.
 core {written GraphEdge $edge} U8String {
-  (edge $category) match [$none {"null"}, $some {quoted (U8String of _)}] → category.
+  (edge $category) match [$none {"null"}, $some {json string of (U8String of _)}] → category.
   written [
-    Member [$name "source", $value (quoted (U8String of (edge $source)))],
-    Member [$name "target", $value (quoted (U8String of (edge $target)))],
+    Member [$name "source", $value (json string of (U8String of (edge $source)))],
+    Member [$name "target", $value (json string of (U8String of (edge $target)))],
     Member [$name "category", $value category]
   ] at depth 4
 }.
 core {written EdgeCategory $category} U8String {
   written [
-    Member [$name "id", $value (quoted (U8String of (category $id)))],
-    Member [$name "name", $value (quoted (category $name))],
+    Member [$name "id", $value (json string of (U8String of (category $id)))],
+    Member [$name "name", $value (json string of (category $name))],
     Member [$name "style", $value (U8String of (category $style))]
   ] at depth 4
 }.
 core {written WorkspaceGraph $graph} U8String {
   graph $document → document.
   written [
-    Member [$name "id", $value (quoted (U8String of (graph $id)))],
-    Member [$name "name", $value (quoted (graph $name))],
+    Member [$name "id", $value (json string of (U8String of (graph $id)))],
+    Member [$name "name", $value (json string of (graph $name))],
     Member [$name "nodes", $value (written list of ((document $nodes) map {written _}) at depth 3)],
     Member [$name "edges", $value (written list of ((document $edges) map {written _}) at depth 3)],
     Member [$name "categories", $value (written list of ((document $categories) map {written _}) at depth 3)]
@@ -101,11 +101,11 @@ core {written WorkspaceGraph $graph} U8String {
 }.
 core {text of Workspace $workspace} U8String {
   written [
-    Member [$name "format", $value (quoted (format name))],
+    Member [$name "format", $value (json string of (format name))],
     Member [$name "version", $value (U8String of (format version))],
     Member [$name "graphs", $value (written list of ((workspace $graphs) map {written _}) at depth 1)],
-    Member [$name "tabs", $value (written list of ((workspace $tabs) map {quoted (U8String of _)}) at depth 1)],
-    Member [$name "activeTab", $value (quoted (U8String of (workspace $activeTab)))]
+    Member [$name "tabs", $value (written list of ((workspace $tabs) map {json string of (U8String of _)}) at depth 1)],
+    Member [$name "activeTab", $value (json string of (U8String of (workspace $activeTab)))]
   ] at depth 0
 }.
 
@@ -220,7 +220,7 @@ core {identifier in (Json?) $value at U8String $path} (Read of U8String) {
   (Read of U8String) [$value (read $value), $problem (first of the problems [
     read $problem,
     none if ((read $value) is an identifier) or (
-      problem at path because "an id made of letters, digits, \"_\" or \"-\"" should be there and not (quoted (read $value))
+      problem at path because "an id made of letters, digits, \"_\" or \"-\"" should be there and not (json string of (read $value))
     )
   ])]
 }.
@@ -249,7 +249,7 @@ core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
     (Read of U8String) [$value (read $value), $problem (first of the problems [
       read $problem,
       none if ((tag in (read $value)) holds (read $value)) or (
-        problem at place because "a tag without commas, surrounding spaces, leading \"#\" or repeated spaces" should be there and not (quoted (read $value))
+        problem at place because "a tag without commas, surrounding spaces, leading \"#\" or repeated spaces" should be there and not (json string of (read $value))
       )
     ])]
   } → tags.
@@ -257,7 +257,7 @@ core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
     $none {nothing},
     $some {
       problem at (path at (_ $index)) because "a tag not listed before (ignoring case)" should be there and not
-        (quoted ((tags at (_ $index)) $value))
+        (json string of ((tags at (_ $index)) $value))
     }
   ] → (U8String?) repeated.
   (Read of (List of U8String)) [
@@ -336,7 +336,7 @@ core {
       unknown id (source $value) at (path joined with ".source") when ((nodes at (source $value)) exists) where "the id of a node in the graph",
       unknown id (target $value) at (path joined with ".target") when ((nodes at (target $value)) exists) where "the id of a node in the graph",
       none if (not ((source $value) equals (target $value))) or (
-        problem at path because "an edge between two different nodes" should be there and not ("a self-loop on " joined with (quoted (source $value)))
+        problem at path because "an edge between two different nodes" should be there and not ("a self-loop on " joined with (json string of (source $value)))
       ),
       plain match [
         $true {nothing},
@@ -353,7 +353,7 @@ core {
 }.
 # A problem unless something with an identifier exists.
 core {unknown id U8String $id at U8String $path when Boolean $known where U8String $expected} U8String? {
-  none if known or (problem at path because expected should be there and not ("unknown id " joined with (quoted id)))
+  none if known or (problem at path because expected should be there and not ("unknown id " joined with (json string of id)))
 }.
 
 core {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCategory)) {
@@ -410,7 +410,7 @@ core {graph in Members $fields after U8String $prefix of version NaturalNumber $
     $none {nothing},
     $some {
       problem at ((nodesPath at (_ $index)) joined with ".id") because "an id not used by another node" should be there and not
-        ("duplicate " joined with (quoted (_ $item)))
+        ("duplicate " joined with (json string of (_ $item)))
     }
   ] → (U8String?) repeatedNode.
   ids fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → known.
@@ -425,7 +425,7 @@ core {graph in Members $fields after U8String $prefix of version NaturalNumber $
       _ $index → index.
       (edges at index) $value → edge.
       problem at (edgesPath at index) because "a connection not listed before" should be there and not (
-        ["a repeated ", quoted (U8String of (edge $source)), " -> ", quoted (U8String of (edge $target))] separated by ""
+        ["a repeated ", json string of (U8String of (edge $source)), " -> ", json string of (U8String of (edge $target))] separated by ""
       )
     }
   ] → (U8String?) repeatedEdge.
@@ -447,7 +447,7 @@ core {problem of the order of GraphDocument $document at U8String $path} U8Strin
     $some {
       [
         "Invalid graph at ", path, ": the connections form a cycle, so ", U8String of (length of cyclic), " nodes (including ",
-        quoted (U8String of (((document $nodes) at _) $id)), ") cannot be ordered."
+        json string of (U8String of (((document $nodes) at _) $id)), ") cannot be ordered."
       ] separated by ""
     }
   ]
@@ -470,7 +470,7 @@ core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
         name $problem,
         none if ((graph name in (name $value)) holds (name $value)) or (
           problem at (path joined with ".name") because "a name that is not empty, without surrounding or repeated spaces" should be there and not
-            (quoted (name $value))
+            (json string of (name $value))
         ),
         id $problem,
         document $problem
@@ -483,7 +483,7 @@ core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
     $none {nothing},
     $some {
       problem at (("graphs" at (_ $index)) joined with ".id") because "an id not used by another graph" should be there and not
-        ("duplicate " joined with (quoted (_ $item)))
+        ("duplicate " joined with (json string of (_ $item)))
     }
   ] → (U8String?) repeated.
   flattened (values numbered; map {
@@ -510,7 +510,7 @@ core {problem of the links of (List of WorkspaceGraph) $graphs} U8String? {
     $none {nothing},
     $some {
       [
-        "Invalid graph at graphs: the subgraph links form a loop, so ", U8String of (length of looping), " graphs (including ", quoted (_ $name),
+        "Invalid graph at graphs: the subgraph links form a loop, so ", U8String of (length of looping), " graphs (including ", json string of (_ $name),
         ") would contain themselves."
       ] separated by ""
     }
@@ -533,7 +533,7 @@ core {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields
   (repeated item of open) match [
     $none {nothing},
     $some {
-      problem at ("tabs" at (_ $index)) because "a graph not opened in another tab" should be there and not ("a repeated " joined with (quoted (_ $item)))
+      problem at ("tabs" at (_ $index)) because "a graph not opened in another tab" should be there and not ("a repeated " joined with (json string of (_ $item)))
     }
   ] → (U8String?) repeated.
   identifier in (fields at "activeTab") at "activeTab" → active.
@@ -544,7 +544,7 @@ core {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields
       repeated,
       active $problem,
       none if (open contains (active $value)) or (
-        problem at "activeTab" because "the id of a graph listed in tabs" should be there and not (quoted (active $value))
+        problem at "activeTab" because "the id of a graph listed in tabs" should be there and not (json string of (active $value))
       )
     ]))
   ]
@@ -567,7 +567,7 @@ core {workspace in Json $json of version NaturalNumber $version called U8String 
   root $value → fields.
   (fields at "format") match [$none {false}, $some {(text of _) holds (format name)}] → known.
   none if known or (
-    problem at "format" because (quoted (format name)) should be there and not (description of (fields at "format"))
+    problem at "format" because (json string of (format name)) should be there and not (description of (fields at "format"))
   ) → otherFormat.
   (version at least 4) match [
     $true {

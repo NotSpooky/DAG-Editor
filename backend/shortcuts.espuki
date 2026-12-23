@@ -1,0 +1,105 @@
+# The shortcuts of the keyboard. The page gets the key of each one, so that it can keep the browser from using the same
+# keys, and the list for the dialog of help.
+#   $name: The name of its command in backend/events.espuki.
+#   $shown: The keys as the dialog of help shows them, where `Ctrl` also means `⌘`. A shortcut without any is not in the
+#     dialog.
+#   $keys: The values of `KeyboardEvent.key` in lowercase that start the command.
+#   $control: Whether Ctrl or ⌘ must be down.
+#   $shift: Whether Shift must be down, or nothing when it does not matter.
+Struct [
+  $name U8String,
+  $shown (List of U8String),
+  $description U8String,
+  $keys (List of U8String),
+  $control Boolean,
+  $shift (Boolean?)
+] → Shortcut.
+
+core {
+  shortcut U8String $name shown as (List of U8String) $shown with the keys (List of U8String) $keys to
+    U8String $description
+} Shortcut {
+  Shortcut [
+    $name name,
+    $shown shown,
+    $description description,
+    $keys keys,
+    $control (false),
+    $shift (nothing)
+  ]
+}.
+
+core {shortcuts} (List of Shortcut) {
+  [
+    shortcut "addNode" shown as ["N"] with the keys ["n"] to "Add a node",
+    (
+      shortcut "addChild" shown as ["C"] with the keys ["c"] to
+        "Add a child to the selected node"
+    ) with [$shift (false)],
+    (
+      shortcut "addParent" shown as ["Shift+C"] with the keys ["c"] to
+        "Add a parent to the selected node"
+    ) with [$shift (true)],
+    shortcut "connect" shown as ["L"] with the keys ["l"] to
+      "Connect the selected node to the next node or empty space chosen: above it becomes a parent, below a child; a connected node is disconnected",
+    shortcut "togglePin" shown as ["P"] with the keys ["p"] to
+      "Pin or unpin the selected node",
+    shortcut "stepConnections" shown as ["E"] with the keys ["e"] to
+      "Select the connections of the selected node in turn, to change their category or delete them",
+    shortcut "openSubgraph" shown as ["O"] with the keys ["o"] to
+      "Open the subgraph of the selected node, or expand the node into one",
+    shortcut "leaveSubgraph" shown as ["U"] with the keys ["u"] to
+      "Go back up to the graph containing this subgraph",
+    shortcut "edit" shown as ["Enter", "F2"] with the keys ["enter", "f2"] to
+      "Edit the selected node",
+    shortcut "delete" shown as ["Delete", "Backspace"] with the keys ["delete", "backspace"] to
+      "Delete the selected node or connection",
+    shortcut "moveUp" shown as ["↑"] with the keys ["arrowup"] to "Select the node above",
+    shortcut "moveDown" shown as ["↓"] with the keys ["arrowdown"] to
+      "Select the node below",
+    shortcut "moveLeft" shown as ["←"] with the keys ["arrowleft"] to
+      "Select the node to the left",
+    shortcut "moveRight" shown as ["→"] with the keys ["arrowright"] to
+      "Select the node to the right",
+    shortcut "cancel" shown as ["Esc"] with the keys ["escape"] to
+      "Cancel connecting, or clear the selection",
+    (shortcut "undo" shown as ["Ctrl+Z"] with the keys ["z"] to "Undo") with [
+      $control (true),
+      $shift (false)
+    ],
+    (shortcut "redo" shown as ["Ctrl+Shift+Z", "Ctrl+Y"] with the keys ["y"] to "Redo") with [
+      $control (true)
+    ],
+    (shortcut "redo" shown as [] with the keys ["z"] to "Redo") with [
+      $control (true),
+      $shift (true)
+    ],
+    (
+      shortcut "save" shown as ["Ctrl+S"] with the keys ["s"] to
+        "Explain how the graph is saved"
+    ) with [$control (true)],
+    shortcut "zoomIn" shown as ["+"] with the keys ["+", "="] to "Zoom in",
+    shortcut "zoomOut" shown as ["−"] with the keys ["-", "_"] to "Zoom out",
+    shortcut "resetZoom" shown as ["0"] with the keys ["0"] to "Zoom to 100%",
+    shortcut "fit" shown as ["F"] with the keys ["f"] to "Fit the whole graph in view",
+    shortcut "help" shown as ["?"] with the keys ["?"] to "Show these shortcuts"
+  ]
+}.
+
+# A combination of keys as the page writes it: the modifiers and the key in lowercase, such as `ctrl+shift+z`.
+core {combination of U8String $key with control Boolean $control and shift Boolean $shift} U8String {
+  [control match [$true {"ctrl+"}, $false {""}], shift match [$true {"shift+"}, $false {""}], key] separated by ""
+}.
+
+# Every combination that starts a shortcut, with the name of its command.
+core {combinations} (Map [$key U8String, $value U8String]) {
+  (shortcuts) fold from ((Map [$key U8String, $value U8String]) of []) {
+    _ → step.
+    step $item → shortcut.
+    (shortcut $shift) match [$none {[false, true]}, $some {[_]}] → shifts.
+    (flattened ((shortcut $keys) map {
+      _ → key.
+      shifts map {combination of key with control (shortcut $control) and shift _}
+    })) fold from (step $accumulated) {(_ $accumulated) with (_ $item) as (shortcut $name)}
+  }
+}.

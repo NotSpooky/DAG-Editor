@@ -1,0 +1,594 @@
+# What the editor remembers, and the parts that every command uses: the graph that shows, the selection, what the user
+# hears and sees about each change, the layout and the view. The commands are in backend/commands.espuki (on the graph
+# that shows) and backend/graph_commands.espuki (on tabs and graphs), the pointer in backend/gestures.espuki, and what
+# the page draws in backend/view.espuki. Every function gives a new editor and touches nothing outside.
+import "math".
+import "configuration.espuki" only [{default node height}, {layout animation}, {node width}].
+import "document.espuki" only [{_ has a node _}, {_ has an edge _}, {existing node _ in _}, {node _ in _}].
+import "edge_routes.espuki" only [{half of _}, {point _ _}, CardRects].
+import "history.espuki".
+import "layout.espuki" only [
+  {_ moved by _}, {layout from _ to _ at _}, {layout of _ and _}, {layout with pitch _}, Layout, LayoutNode
+].
+import "node_text.espuki" only [NodeText].
+import "tags.espuki" only [{no filter}, TagFilter].
+import "types.espuki".
+import "unicode.espuki" only [{_ without spaces after}, {characters of _ within _ units}, {trimmed _}, {units of _}].
+import "viewport.espuki" only [
+  {_ showing _ in _}, {_ zoomed by _ at _}, {bounds of _}, {drift from _ to _ around _}, {plain view}, {view of _ in _}, Size, Viewport
+].
+import "workspace.espuki" only [{levels of _ in _}, {name of a new graph}, GraphDocuments, TabView, ViewLevel].
+
+# ---- types --------------------------------------------------------------------------------------
+
+# A graph with its own steps to undo.
+Struct [$id GraphId, $name U8String, $history (History of GraphDocument)] → GraphState.
+
+Sum [$empty Nothing, $node NodeId, $edge EdgeEnds] → Selection.
+core {no selection} Selection {Selection [$empty (nothing)]}.
+core {selection of NodeId $id} Selection {Selection [$node id]}.
+
+# A node whose text the user edits. All of the edit is one step to undo.
+#   $base: The graph before the edit, which does not have a new node yet.
+#   $isNew: Whether the node exists only for this edit, so it goes away when it stays empty.
+#   $detailsShown: Whether the field of the details shows. It stays until the end, also when the user empties it.
+#   $truncated: Whether the last text was too long for the details.
+#   $forced: A number that changes each time that the editor writes the fields itself: when it opens, and after each
+#     split of a long text. `written` is what it wrote.
+#   $input: The number of the last text of the page that the editor read.
+#   $caret: Where the caret goes after the editor writes the fields.
+Struct [
+  $id NodeId,
+  $base GraphDocument,
+  $isNew Boolean,
+  $detailsShown Boolean,
+  $truncated Boolean,
+  $forced NaturalNumber,
+  $written NodeText,
+  $input NaturalNumber,
+  $caret Caret
+] → EditSession.
+# A place in the description or in the details, in units of UTF-16.
+Struct [$inDetails Boolean, $offset NaturalNumber] → Caret.
+
+# The side of a card where an edge leaves to a child, or comes from a parent.
+Sum [$output Nothing, $input Nothing] → Side.
+# An edge that the user makes from a card, on one of its sides.
+Struct [$anchor NodeId, $side Side] → NewEdge.
+
+# A pointer that is down, at a place of the canvas.
+Struct [$pointer Integer, $place Point] → PressedPointer.
+# What the pointers do, from the press to the release.
+#   $pan: Moves the view, which was at `start`.
+#   $move: Drags a card. `grab` is the place of the pointer in the card, and `part` what the press was on.
+#   $connect: Makes an edge from a side of a card to the card `choice` or to the place `end` of the graph.
+#   $pinch: Two pointers zoom the view. They were at a `distance` with `middle` between them.
+Sum [
+  $pan (Struct [$pointer Integer, $origin Point, $start Viewport, $moved Boolean]),
+  $move (Struct [$pointer Integer, $id NodeId, $origin Point, $grab Point, $part CardPart, $moved Boolean]),
+  $connect (Struct [$pointer Integer, $edge NewEdge, $origin Point, $end Point, $choice (NodeId?), $moved Boolean]),
+  $pinch (Struct [$start Viewport, $distance Float64, $middle Point])
+] → Gesture.
+Sum [$card Nothing, $pin Nothing, $subgraph Nothing] → CardPart.
+# A card that the user drags, and the place of its corner.
+Struct [$id NodeId, $position Point] → HeldCard.
+
+# An error stays until the user closes it. Other notices go away after a while.
+Struct [$number NaturalNumber, $isError Boolean, $message U8String] → Notice.
+# A text for screen readers, with a number that makes a repeated text a new one.
+Struct [$number NaturalNumber, $text U8String] → Announcement.
+# An element of the page that gets the focus of the keyboard: a card or a tab. A new number asks for it again.
+Sum [$card NodeId, $tab GraphId] → FocusPlace.
+Struct [$number NaturalNumber, $place (FocusPlace?)] → FocusRequest.
+
+# What the view must show once the layout of the last change is ready: the whole graph, or a card with some more height
+# under it.
+Sum [$all Nothing, $card (Struct [$id NodeId, $extraHeight Float64])] → Showing.
+
+# A name that the user types in a field of the page: for a graph in the list of graphs, for a category in the legend, or
+# for a new category of the selected edge. `problem` tells why the last one was refused.
+Sum [$graph GraphId, $category CategoryId, $newCategory Nothing] → NamedThing.
+Struct [$thing NamedThing, $problem (U8String?)] → Naming.
+# A node that the user expands into another graph, with the proposed name for a new one.
+Struct [$node NodeId, $name U8String, $problem (U8String?)] → Expansion.
+
+# The layout of the graph that shows, and its way there from the layout before.
+#   $nodes, $edges: What `target` was made from.
+#   $isNew: Whether nothing moves toward `target` yet.
+#   $graph: The graph of `shown`.
+#   $shown: The layout on the screen, which goes from `start` to `target` since the time `since`.
+#   $anchored: Whether the graph of `target` had fixed nodes.
+Struct [
+  $nodes (List of LayoutNode),
+  $edges (List of EdgeEnds),
+  $target Layout,
+  $isNew Boolean,
+  $graph (GraphId?),
+  $shown Layout,
+  $start Layout,
+  $since Float64,
+  $moves Boolean,
+  $anchored Boolean
+] → Drawing.
+
+# How the work of the user gets to the file.
+#   $failed: Whether the last save failed. `disabled` stops all of them.
+#   $unreadable: Why the file could not be read. Nothing is saved until the user decides about it.
+#   $latest: The graphs at the last change, and `waits` tells whether they must be saved.
+#   $change: Counts the changes, so that the page waits for the last one of several.
+#   $stored: The graphs in the file as far as the editor knows.
+Struct [
+  $failed Boolean,
+  $disabled Boolean,
+  $unreadable (U8String?),
+  $latest Workspace,
+  $waits Boolean,
+  $change NaturalNumber,
+  $stored Workspace
+] → Saving.
+
+# Work with files that the shell does after a command (backend/main.espuki).
+#   $export: Writes some graphs to a new file of the downloads, with a name without its date.
+#   $keepUnreadable: Copies the file that cannot be read to the downloads.
+#   $setUnreadableAside: Renames it, so that the editor can start with a new one.
+Sum [
+  $export (Struct [$name U8String, $workspace Workspace]),
+  $keepUnreadable Nothing,
+  $setUnreadableAside Nothing
+] → FileWork.
+
+#   $session, $identifiers: A text that no other run of the app has and the number of identifiers made with it.
+#   $now: The time of the page, in milliseconds.
+#   $graphs: At least one. `$tabs` has at least one too, and `$activeTab` is the root of one of them.
+#   $connecting: The card that the next chosen one is connected to, in connect mode.
+#   $stepNode: The node whose edges the key E goes through.
+#   $views: Where the user left the view of each graph.
+#   $heights: The heights of the cards of the graph that shows, as the page measured them.
+#   $fitsWhenMeasured: Whether the view must fit the graph once every card has its height.
+#   $hovered, $pointer: The card under the pointer and its place in the graph, in connect mode.
+Struct [
+  $session U8String,
+  $identifiers NaturalNumber,
+  $now Float64,
+  $withoutMotion Boolean,
+  $graphs (List of GraphState),
+  $tabs (List of TabView),
+  $activeTab GraphId,
+  $selection Selection,
+  $editing (EditSession?),
+  $connecting (NodeId?),
+  $stepNode (NodeId?),
+  $tagFilter TagFilter,
+  $viewport Viewport,
+  $canvas Size,
+  $views (Map [$key GraphId, $value Viewport]),
+  $heights (Map [$key NodeId, $value Float64]),
+  $fitsWhenMeasured Boolean,
+  $showing (Showing?),
+  $drawing Drawing,
+  $pressed (List of PressedPointer),
+  $gesture (Gesture?),
+  $held (HeldCard?),
+  $hovered (NodeId?),
+  $pointer (Point?),
+  $notices (List of Notice),
+  $noticeCount NaturalNumber,
+  $announcement Announcement,
+  $focus FocusRequest,
+  $naming (Naming?),
+  $helps Boolean,
+  $listsGraphs Boolean,
+  $deleting (GraphId?),
+  $expanding (Expansion?),
+  $saving Saving,
+  $work (List of FileWork)
+] → Editor.
+
+# ---- start --------------------------------------------------------------------------------------
+
+core {no views} (Map [$key GraphId, $value Viewport]) {(Map [$key GraphId, $value Viewport]) of []}.
+core {no heights} (Map [$key NodeId, $value Float64]) {(Map [$key NodeId, $value Float64]) of []}.
+core {empty drawing} Drawing {
+  layout with pitch 1.0 → layout.
+  Drawing [
+    $nodes [],
+    $edges [],
+    $target layout,
+    $isNew (false),
+    $graph (nothing),
+    $shown layout,
+    $start layout,
+    $since 0.0,
+    $moves (false),
+    $anchored (false)
+  ]
+}.
+
+core {state of WorkspaceGraph $graph} GraphState {
+  GraphState [$id (graph $id), $name (graph $name), $history (history of GraphDocument from (graph $document))]
+}.
+core {tab of GraphId $graph} TabView {TabView [$root graph, $path []]}.
+
+# The graphs of a user who has none yet.
+core {empty workspace of the session U8String $session} Workspace {
+  GraphId of (session joined with "-0") → id.
+  Workspace [
+    $graphs [WorkspaceGraph [$id id, $name (name of a new graph), $document (empty document)]],
+    $tabs [id],
+    $activeTab id
+  ]
+}.
+
+# An editor that opens some graphs, or none and tells the user why they could not be read.
+core {editor of (Validated of (Workspace?)) $saved in the session U8String $session} Editor {
+  empty workspace of the session session → empty.
+  (saved match [$invalid {empty}, $valid {_ match [$none {empty}, $some {_}]}]) → workspace.
+  saved match [$invalid {_ $message}, $valid {nothing}] → (U8String?) unreadable.
+  Editor [
+    $session session,
+    $identifiers 1,
+    $now 0.0,
+    $withoutMotion (false),
+    $graphs ((workspace $graphs) map {state of _}),
+    $tabs ((workspace $tabs) map {tab of _}),
+    $activeTab (workspace $activeTab),
+    $selection (no selection),
+    $editing (nothing),
+    $connecting (nothing),
+    $stepNode (nothing),
+    $tagFilter (no filter),
+    $viewport (plain view),
+    $canvas (Size [$width 0.0, $height 0.0]),
+    $views (no views),
+    $heights (no heights),
+    $fitsWhenMeasured (true),
+    $showing (nothing),
+    $drawing (empty drawing),
+    $pressed [],
+    $gesture (nothing),
+    $held (nothing),
+    $hovered (nothing),
+    $pointer (nothing),
+    $notices [],
+    $noticeCount 0,
+    $announcement (Announcement [$number 0, $text ""]),
+    $focus (FocusRequest [$number 0, $place (nothing)]),
+    $naming (nothing),
+    $helps (false),
+    $listsGraphs (false),
+    $deleting (nothing),
+    $expanding (nothing),
+    $saving (Saving [
+      $failed (false),
+      $disabled (false),
+      $unreadable unreadable,
+      $latest workspace,
+      $waits (false),
+      $change 0,
+      $stored workspace
+    ]),
+    $work []
+  ]
+}.
+
+# ---- the graph that shows -----------------------------------------------------------------------
+
+core {documents of Editor $editor} GraphDocuments {
+  (editor $graphs) fold from ((Map [$key GraphId, $value GraphDocument]) of []) {
+    (_ $accumulated) with ((_ $item) $id) as (((_ $item) $history) $present)
+  }; GraphDocuments of _
+}.
+core {active tab of Editor $editor} TabView {(first of (editor $tabs) where {(_ $root) equals (editor $activeTab)})!}.
+core {levels of Editor $editor} (List of ViewLevel) {levels of (active tab of editor) in (documents of editor)}.
+# The graph that shows, which is the last one of the way of the active tab.
+core {shown graph of Editor $editor} GraphId {(last of (levels of editor))! $graph}.
+
+core {graph GraphId $id of Editor $editor} GraphState {
+  first of (editor $graphs) where {(_ $id) equals id} → state.
+  assert (state exists) because "The graph must be one of the editor.".
+  state!
+}.
+core {history of Editor $editor} (History of GraphDocument) {(graph (shown graph of editor) of editor) $history}.
+core {document of Editor $editor} GraphDocument {(history of editor) $present}.
+
+core {Editor $editor with the history (History of GraphDocument) $history} Editor {
+  shown graph of editor → shown.
+  editor with [$graphs ((editor $graphs) map {
+    _ → state.
+    ((state $id) equals shown) match [$true {state with [$history history]}, $false {state}]
+  })]
+}.
+# Changes the graph that shows without a step to undo, which the end of the edit makes.
+core {Editor $editor showing GraphDocument $document} Editor {
+  editor with the history ((history of editor) with [$present document])
+}.
+# Changes the graph that shows as one step to undo, and tells it.
+core {Editor $editor changed to GraphDocument $document because U8String $message} Editor {
+  editor with the history ((history of editor) to document); _ announcing message
+}.
+
+# The selection and the anchor of connect mode, unless an undo or another window removed them.
+core {selection of Editor $editor} Selection {
+  document of editor → document.
+  (editor $selection) match [
+    $empty {true},
+    $node {document has a node _},
+    $edge {document has an edge _}
+  ] → exists.
+  exists match [$true {editor $selection}, $false {no selection}]
+}.
+core {selected node of Editor $editor} NodeId? {(selection of editor) match [$empty {nothing}, $node {_}, $edge {nothing}]}.
+core {selected edge of Editor $editor} EdgeEnds? {(selection of editor) match [$empty {nothing}, $node {nothing}, $edge {_}]}.
+core {anchor of Editor $editor} NodeId? {
+  (editor $connecting) match [$none {nothing}, $some {_ when ((document of editor) has a node _)}]
+}.
+
+# A new identifier. `_ after a new identifier` counts it, so the next one is another.
+core {new identifier of Editor $editor} U8String {
+  [editor $session, U8String of (editor $identifiers)] separated by "-"
+}.
+core {Editor $editor after a new identifier} Editor {editor with [$identifiers ((editor $identifiers) plus 1)!]}.
+
+# ---- what the user hears ------------------------------------------------------------------------
+
+core {Editor $editor announcing U8String $text} Editor {
+  editor with [$announcement (Announcement [$number (((editor $announcement) $number) plus 1)!, $text text])]
+}.
+core {Editor $editor with a notice U8String $message as an error Boolean $isError} Editor {
+  ((editor $noticeCount) plus 1)! → number.
+  editor with [
+    $noticeCount number,
+    $notices ((last 3 of (editor $notices)) followed by [Notice [$number number, $isError isError, $message message]])
+  ]
+}.
+core {Editor $editor informing U8String $message} Editor {editor with a notice message as an error (false)}.
+core {Editor $editor complaining U8String $message} Editor {editor with a notice message as an error (true)}.
+core {Editor $editor without the notice NaturalNumber $number} Editor {
+  editor with [$notices ((editor $notices) keep {not ((_ $number) equals number)})]
+}.
+core {Editor $editor focusing FocusPlace $place} Editor {
+  editor with [$focus (FocusRequest [$number (((editor $focus) $number) plus 1)!, $place place])]
+}.
+
+# The text in quotes, for messages.
+core {quoted U8String $text} U8String {["“", text, "”"] separated by ""}.
+# The name of a node in messages: its text, cut when it is long.
+core {label of GraphNode $node} U8String {
+  (List of Char) of (node $description) → characters.
+  (length of characters) equals 0 → empty.
+  empty match [
+    $true {"Untitled node"},
+    $false {
+      ((units of characters) greater than 40) match [
+        $false {node $description},
+        $true {
+          first (characters of characters within 39 units) of characters → start.
+          (U8String of (start without spaces after)) joined with "…"
+        }
+      ]
+    }
+  ]
+}.
+core {quoted label of NodeId $id in GraphDocument $document} U8String {quoted (label of (existing node id in document))}.
+
+# ---- selection ----------------------------------------------------------------------------------
+
+core {Editor $editor selecting Selection $selection} Editor {
+  editor with [$selection selection, $naming (nothing)] → selecting.
+  selection match [$empty {selecting}, $node {selecting focusing (FocusPlace [$card _])}, $edge {selecting}]
+}.
+
+# ---- layout -------------------------------------------------------------------------------------
+
+core {height of NodeId $id in (Map [$key NodeId, $value Float64]) $heights} Float64 {
+  (heights at id) match [$none {default node height}, $some {_}]
+}.
+
+# The editor with the layout of the graph that shows. It computes nothing when the last layout is still right, which is
+# so while the user types a text that needs no more lines.
+core {Editor $editor arranged} Editor {
+  document of editor → document.
+  editor $heights → heights.
+  (document $nodes) map {
+    LayoutNode [$id (_ $id), $height (height of (_ $id) in heights), $pinnedPosition (_ $pinnedPosition)]
+  } → nodes.
+  (document $edges) map {ends of _} → edges.
+  editor $drawing → drawing.
+  (((drawing $nodes) equals nodes) and ((drawing $edges) equals edges)) match [
+    $true {editor},
+    $false {
+      editor with [$drawing (drawing with [$nodes nodes, $edges edges, $target (layout of nodes and edges), $isNew (true)])]
+    }
+  ]
+}.
+
+core {rects of (List of GraphNode) $nodes at Layout $layout with heights (Map [$key NodeId, $value Float64]) $heights} CardRects {
+  nodes fold from ((Map [$key NodeId, $value Rect]) of []) {
+    _ → step.
+    (step $item) $id → id.
+    ((layout $positions) at id)! → position.
+    (step $accumulated) with id as (
+      Rect [$x (position $x), $y (position $y), $width (node width), $height (height of id in heights)]
+    )
+  }; CardRects of _
+}.
+# Where the cards end up, which commands use.
+core {cards of Editor $editor} CardRects {
+  editor arranged → arranged.
+  rects of ((document of editor) $nodes) at ((arranged $drawing) $target) with heights (editor $heights)
+}.
+# Where the cards are on the screen, with the one that the user drags under the pointer. The editor must be settled.
+core {drawn cards of Editor $editor} CardRects {
+  rects of ((document of editor) $nodes) at ((editor $drawing) $shown) with heights (editor $heights) → cards.
+  (editor $held) match [
+    $none {cards},
+    $some {
+      _ → held.
+      (cards at (held $id)) match [
+        $none {cards},
+        $some {CardRects of (cards with (held $id) as (_ with [$x ((held $position) $x), $y ((held $position) $y)]))}
+      ]
+    }
+  ]
+}.
+
+# Starts to move the drawing toward a new layout, or shows it at once when another graph shows now, when nothing was on
+# the screen, or when the user wants no motion.
+#
+# Without fixed nodes nothing gives the drawing a place, so the view moves with it and the node that the user works on
+# stays still on the screen. A fixed node gives it one, also in the layout before, where a node that the user freed must
+# go back to its place in sight of the user.
+core {Editor $editor moving to its layout} Editor {
+  editor $drawing → drawing.
+  shown graph of editor → graph.
+  (drawing $nodes) any {(_ $pinnedPosition) exists} → anchored.
+  drawing with [$isNew (false), $graph graph, $anchored anchored] → next.
+  ((drawing $graph) holds graph) match [$true {false}, $false {true}] → switched.
+  [switched, (length of ((drawing $shown) $positions)) equals 0, editor $withoutMotion] contains (true) → jumps.
+  jumps match [
+    $true {editor with [$drawing (next with [$shown (next $target), $moves (false)])]},
+    $false {
+      (editor $editing) match [$none {selected node of editor}, $some {_ $id}] → worked.
+      (anchored or (drawing $anchored)) match [
+        $true {point 0.0 0.0},
+        $false {drift from ((drawing $shown) $positions) to ((drawing $target) $positions) around worked}
+      ] → drift.
+      editor $viewport → view.
+      editor with [
+        $drawing (next with [$start ((drawing $shown) moved by drift), $since (editor $now), $moves (true)]),
+        $viewport (view with [
+          $x ((view $x) sub ((drift $x) mul (view $scale))),
+          $y ((view $y) sub ((drift $y) mul (view $scale)))
+        ])
+      ]
+    }
+  ]
+}.
+# The drawing at a time. It starts fast and ends slowly.
+core {Drawing $drawing at Float64 $now} Drawing {
+  (drawing $moves) match [
+    $false {drawing},
+    $true {
+      (now sub (drawing $since)) div (layout animation) → part.
+      (part at least 1.0) match [
+        $true {drawing with [$shown (drawing $target), $moves (false)]},
+        $false {
+          1.0 sub (larger of part and 0.0) → left.
+          drawing with [$shown (layout from (drawing $start) to (drawing $target) at (1.0 sub ((left mul left) mul left)))]
+        }
+      ]
+    }
+  ]
+}.
+
+# ---- view ---------------------------------------------------------------------------------------
+
+core {middle of the canvas of Editor $editor} Point {point (half of ((editor $canvas) $width)) (half of ((editor $canvas) $height))}.
+core {Editor $editor zoomed by Float64 $factor} Editor {
+  editor with [$viewport ((editor $viewport) zoomed by factor at (middle of the canvas of editor))]
+}.
+core {Editor $editor fitting its graph} Editor {
+  (bounds of ((entries of (cards of editor)) map {_ $value})) match [
+    $none {editor},
+    $some {
+      _ → bounds.
+      (((editor $canvas) $width) greater than 0.0) match [
+        $true {editor with [$viewport (view of bounds in (editor $canvas))]},
+        $false {editor}
+      ]
+    }
+  ]
+}.
+core {Editor $editor to show NodeId $id with Float64 $extraHeight more below} Editor {
+  editor with [$showing (Showing [$card [$id id, $extraHeight extraHeight]])]
+}.
+core {Editor $editor with its showing done} Editor {
+  editor with [$showing (nothing)] → done.
+  (editor $showing) match [
+    $none {editor},
+    $some {
+      _ match [
+        $all {done fitting its graph},
+        $card {
+          _ → card.
+          ((cards of editor) at (card $id)) match [
+            $none {done},
+            $some {
+              _ → rect.
+              (((editor $canvas) $width) greater than 0.0) match [
+                $false {done},
+                $true {
+                  rect with [$height ((rect $height) add (card $extraHeight))] → shown.
+                  done with [$viewport ((editor $viewport) showing shown in (editor $canvas))]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# ---- the end of each event ----------------------------------------------------------------------
+
+# What the file gets from the graph that shows: a new node counts only once it has some text.
+core {saved document of Editor $editor} GraphDocument {
+  document of editor → document.
+  (editor $editing) match [
+    $none {document},
+    $some {
+      _ → session.
+      (node (session $id) in document) match [
+        $none {document},
+        $some {
+          ((trimmed (_ $description)) joined with (trimmed (_ $details))) equals "" → empty.
+          ((session $isNew) and empty) match [$true {session $base}, $false {document}]
+        }
+      ]
+    }
+  ]
+}.
+core {workspace of Editor $editor} Workspace {
+  shown graph of editor → shown.
+  saved document of editor → document.
+  Workspace [
+    $graphs ((editor $graphs) map {
+      _ → state.
+      ((state $id) equals shown) match [$true {document}, $false {(state $history) $present}] → present.
+      WorkspaceGraph [$id (state $id), $name (state $name), $document present]
+    }),
+    $tabs ((editor $tabs) map {_ $root}),
+    $activeTab (editor $activeTab)
+  ]
+}.
+core {Editor $editor noting its changes} Editor {
+  editor $saving → saving.
+  ((saving $disabled) or ((saving $unreadable) exists)) match [
+    $true {editor},
+    $false {
+      workspace of editor → workspace.
+      (workspace equals (saving $latest)) match [
+        $true {editor},
+        $false {
+          editor with [$saving (saving with [$latest workspace, $waits (true), $change ((saving $change) plus 1)!])]
+        }
+      ]
+    }
+  ]
+}.
+
+# Does what a change of the state leads to: the layout and its motion, the parts of the view that wait for them, and the
+# note that there is something to save. backend/events.espuki does it after the events of each request.
+core {Editor $editor settled} Editor {
+  editor arranged → arranged.
+  ((arranged $drawing) $isNew) match [$true {arranged moving to its layout}, $false {arranged}] → moving.
+  (moving with [$drawing ((moving $drawing) at (moving $now))]) with its showing done → shown.
+  (document of shown) $nodes → nodes.
+  shown $heights → heights.
+  [shown $fitsWhenMeasured, ((shown $canvas) $width) greater than 0.0, nodes all {(heights at (_ $id)) exists}] → conditions.
+  (conditions contains (false)) match [
+    $true {shown},
+    $false {shown with [$fitsWhenMeasured (false)]; _ fitting its graph}
+  ]; _ noting its changes
+}.

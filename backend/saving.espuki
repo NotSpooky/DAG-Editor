@@ -1,0 +1,82 @@
+# What the editor does with what the shell reads and writes (backend/main.espuki): the graphs of the file, the changes
+# that another window of the app saved there, and the outcome of saves and exports.
+import "format.espuki".
+import "graph_commands.espuki" only [{_ merging _}].
+import "state.espuki".
+import "storage.espuki" only [FileContent].
+import "types.espuki".
+
+# The graphs of the user at the start, or why the file cannot be read.
+core {graphs in FileContent $content} (Validated of (Workspace?)) {
+  content match [
+    $missing {(Validated of (Workspace?)) [$valid (nothing)]},
+    $problem {unreadable graphs because _},
+    $text {
+      (workspace from _) match [
+        $valid {_ → workspace. (Validated of (Workspace?)) [$valid workspace]},
+        $invalid {unreadable graphs because (_ $message)}
+      ]
+    }
+  ]
+}.
+core {unreadable graphs because U8String $reason} (Validated of (Workspace?)) {
+  (Validated of (Workspace?)) [$invalid (ValidationError [$message ("The graphs saved on this computer cannot be read. " joined with reason)])]
+}.
+core {text in FileContent $content} U8String? {content match [$missing {nothing}, $text {_}, $problem {nothing}]}.
+
+# Takes what the file has now. Another window saved it when it is not the text that this one knows.
+core {Editor $editor after reading FileContent $content that was (U8String?) $known} Editor {
+  text in content → text.
+  (editor $saving) $unreadable → unreadable.
+  ((text equals known) or (unreadable match [$none {false}, $some {true}])) match [
+    $true {editor},
+    $false {
+      text match [
+        $none {editor},
+        $some {
+          (workspace from _) match [
+            $valid {(editor merging _) settled},
+            $invalid {editor complaining ("Another window saved graphs that cannot be read. " joined with (_ $message))}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The text to save, when there are changes that the file does not have.
+core {text to save of Editor $editor} U8String? {
+  editor $saving → saving.
+  ((saving $waits) and (not (saving $disabled))) match [$true {text of (saving $latest)}, $false {nothing}]
+}.
+core {Editor $editor after a save} Editor {
+  editor $saving → saving.
+  editor with [$saving (saving with [$waits (false), $failed (false), $stored (saving $latest)])]
+}.
+# Tells only the first one of several failures in a row. The next change tries again.
+core {Editor $editor after a failed save because U8String $reason} Editor {
+  editor $saving → saving.
+  editor with [$saving (saving with [$waits (false), $failed (true)])] → failed.
+  (saving $failed) match [
+    $true {failed},
+    $false {
+      failed complaining (
+        ["The graphs could not be saved on this computer: ", reason, " Use Export to keep a copy of your work."] separated by ""
+      )
+    }
+  ]
+}.
+
+core {Editor $editor after exporting to U8String $path} Editor {
+  editor informing (["Saved a copy in ", path, "."] separated by "")
+}.
+core {Editor $editor after a failed export because U8String $reason} Editor {
+  editor complaining ("The file could not be written: " joined with reason)
+}.
+# Without a copy of the file that cannot be read, a save would destroy it.
+core {Editor $editor without saving because U8String $reason} Editor {
+  (editor with [$saving ((editor $saving) with [$disabled (true)])]) complaining ([
+    "The unreadable graphs could not be kept as a backup: ", reason,
+    " Changes will not be saved on this computer; use Export to keep them."
+  ] separated by "")
+}.

@@ -1,0 +1,605 @@
+# What the user can do with the graph that shows. Each command first ends the edit of a text, so that it works on the
+# final text. A gesture or a request can come after its nodes are gone, such as after an undo, so commands do nothing
+# with a node that does not exist any more.
+import "math".
+import "configuration.espuki" only [
+  {coordinate limit}, {default node height}, {least zoom to edit}, {longest description}, {longest details},
+  {most edges}, {most nodes}, {most tags of a node}, {node width}, {row snap distance}
+].
+import "document.espuki".
+import "edge_routes.espuki" only [{half of _}, {point _ _}].
+import "history.espuki".
+import "layout.espuki" only [{closest integer to _}].
+import "looks.espuki" only [{looks}].
+import "names.espuki" only [{category name in _}].
+import "navigation.espuki" only [{center of _}, {node _ from _ among _}, {node nearest to _ among _}, Direction].
+import "node_text.espuki".
+import "state.espuki".
+import "tags.espuki" only [{_ with the tag _}, {tags in _}].
+import "types.espuki".
+import "unicode.espuki" only [{units of _}].
+import "viewport.espuki" only [{_ zoomed by _ at _}, {place in the graph of _ in _}, {place on the canvas of _ in _}].
+import "workspace.espuki" only [{graphs in a loop of _}].
+
+# ---- texts and tags -----------------------------------------------------------------------------
+
+# Opens a node in the editor of texts. The view zooms in when the text is too small to read.
+core {Editor $editor editing NodeId $id since GraphDocument $base as a new node Boolean $isNew} Editor {
+  editor arranged → arranged.
+  arranged $viewport → view.
+  ((view $scale) less than (least zoom to edit)) match [
+    $false {view},
+    $true {
+      ((cards of arranged) at id)! → rect.
+      place on the canvas of (point ((center of rect) $x) (rect $y)) in view → still.
+      view zoomed by (1.0 div (view $scale)) at still
+    }
+  ] → closer.
+  existing node id in (document of arranged) → node.
+  EditSession [
+    $id id,
+    $base base,
+    $isNew isNew,
+    $detailsShown (not ((node $details) equals "")),
+    $truncated (false),
+    $forced (arranged $identifiers),
+    $written (text of node),
+    $input 0,
+    $caret (Caret [$inDetails (false), $offset (units of (node $description))])
+  ] → session.
+  (arranged after a new identifier) with [
+    $connecting (nothing),
+    $naming (nothing),
+    $selection (selection of id),
+    $editing session,
+    $viewport closer
+  ]; _ to show id with 140.0 more below
+}.
+core {Editor $given editing NodeId $id} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (document has a node id) match [$true {editor editing id since document as a new node (false)}, $false {editor}]
+}.
+
+# The text that the user typed. A description that is too long keeps its first sentence, and the rest goes to the
+# details with the caret when the caret was in it.
+#   $caret: Its place in the description, in units of UTF-16.
+#   $number: The number that the page gave to this text. The page only takes the fields that the editor writes when it
+#     sent no later text.
+core {Editor $editor typing NodeText $typed with the caret at NaturalNumber $caret as the input NaturalNumber $number} Editor {
+  (editor $editing) match [
+    $none {editor},
+    $some {
+      _ → session.
+      split of (typed $description) up to (longest description) → split.
+      (split $text) $description → description.
+      ((split $text) $details) goes on with (typed $details) → details.
+      NodeText [$description description, $details (start of details up to (longest details))] → text.
+      text equals typed → same.
+      (caret greater than (units of description)) match [
+        $true {Caret [$inDetails (true), $offset (caret past (split $detailsStart))]},
+        $false {Caret [$inDetails (false), $offset caret]}
+      ] → moved.
+      session with [
+        $detailsShown ((session $detailsShown) or (not ((text $details) equals ""))),
+        $truncated (not ((text $details) equals details)),
+        $input number
+      ] → next.
+      (editor showing ((document of editor) with (session $id) saying text)) → written.
+      same match [
+        $true {written with [$editing next]},
+        $false {(written after a new identifier) with [$editing (next with [$forced (written $identifiers), $written text, $caret moved])]}
+      ]
+    }
+  ]
+}.
+
+core {NaturalNumber $place past NaturalNumber $start} NaturalNumber {
+  (place at least start) match [$true {(place minus start)!}, $false {0}]
+}.
+
+core {Editor $editor with the edited tags (List of U8String) $tags} Editor {
+  (editor $editing) match [
+    $none {editor},
+    $some {editor showing ((document of editor) with (_ $id) tagged (first (most tags of a node) of tags))}
+  ]
+}.
+core {edited tags of Editor $editor} (List of U8String) {
+  (editor $editing) match [$none {[]}, $some {(existing node (_ $id) in (document of editor)) $tags}]
+}.
+# Adds the tags of a text, which commas separate.
+core {Editor $editor tagging U8String $text} Editor {
+  editor with the edited tags ((tags in text) fold from (edited tags of editor) {(_ $accumulated) with the tag (_ $item)})
+}.
+core {Editor $editor without the tag U8String $tag} Editor {
+  editor with the edited tags ((edited tags of editor) keep {not (_ equals tag)})
+}.
+core {Editor $editor without its last tag} Editor {
+  edited tags of editor → tags.
+  ((length of tags) equals 0) match [$true {editor}, $false {editor with the edited tags (tags without last 1)}]
+}.
+
+# Ends the edit as one step to undo, with the text in its final form. A new node that stayed empty goes away as if it
+# had never existed.
+core {Editor $editor finishing its edit} Editor {
+  (editor $editing) match [
+    $none {editor},
+    $some {
+      _ → session.
+      editor with [$editing (nothing)] → closed.
+      document of editor → document.
+      (node (session $id) in document) match [
+        $none {closed},
+        $some {
+          _ → node.
+          final form of (text of node) up to (longest description) → text.
+          ((session $isNew) and ((text $description) equals "")) match [
+            $true {(closed showing (session $base)) announcing "Empty node discarded."},
+            $false {
+              document with (session $id) saying text → final.
+              (final equals (session $base)) match [
+                $true {closed showing final},
+                $false {
+                  (closed showing final) → shown.
+                  shown with the history ((history of shown) recording (session $base))
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+# Ends the edit with the keyboard, which goes back to the card.
+core {Editor $editor done with its edit} Editor {
+  (editor $editing) match [
+    $none {editor},
+    $some {
+      _ $id → id.
+      editor finishing its edit → finished.
+      ((document of finished) has a node id) match [
+        $true {finished focusing (FocusPlace [$card id])},
+        $false {finished}
+      ]
+    }
+  ]
+}.
+
+# ---- new nodes ----------------------------------------------------------------------------------
+
+core {edge of NewEdge $new to NodeId $chosen} EdgeEnds {
+  (new $side) match [
+    $output {EdgeEnds [$source (new $anchor), $target chosen]},
+    $input {EdgeEnds [$source chosen, $target (new $anchor)]}
+  ]
+}.
+# The side of a card for a new edge in connect mode, which follows the drawing: what is above the middle of the card
+# becomes a parent, and the rest children.
+core {side of Rect $card toward Point $place} Side {
+  ((place $y) less than ((center of card) $y)) match [$true {Side [$input (nothing)]}, $false {Side [$output (nothing)]}]
+}.
+
+# The place where a card that the user puts somewhere is fixed: in whole pixels, within the limits, and on the row of a
+# layer when it is close to one.
+core {fixed place for Point $place in Editor $editor} Point {
+  (((editor arranged) $drawing) $target) $pitch → pitch.
+  point (whole within limits (place $x)) (whole within limits (place $y)) → corner.
+  (exact Float64 of (closest integer to ((corner $y) div pitch))) mul pitch → row.
+  ((absolute value of ((corner $y) sub row)) at most (row snap distance)) match [
+    $true {corner with [$y (whole within limits row)]},
+    $false {corner}
+  ]
+}.
+core {whole within limits Float64 $number} Float64 {
+  exact Float64 of (closest integer to (number clamped from (negative of (coordinate limit)) to (coordinate limit)))
+}.
+
+# Adds an empty node and opens its text. It can come with an edge, or with a place for the middle of its card, where it
+# stays fixed because the layout would take it away.
+core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (Point?) $place or nothing)} Editor {
+  (given finishing its edit) with [$connecting (nothing)] → editor.
+  document of editor → base.
+  link match [$none {true}, $some {base has a node (_ $anchor)}] → possible.
+  (length of (base $nodes)) at least (most nodes) → full.
+  (link exists) and ((length of (base $edges)) at least (most edges)) → tooManyEdges.
+  [possible, not full, not tooManyEdges] → conditions.
+  (conditions contains (false)) match [
+    $true {
+      possible match [
+        $false {editor},
+        $true {
+          full match [
+            $true {editor complaining (["The graph has reached its limit of ", U8String of (most nodes), " nodes."] separated by "")},
+            $false {editor complaining (limit of edges reached)}
+          ]
+        }
+      ]
+    },
+    $false {
+      NodeId of (new identifier of editor) → id.
+      base with a node id saying (NodeText [$description "", $details ""]) → added.
+      place match [
+        $none {added},
+        $some {
+          fixed place for (point ((_ $x) sub (half of (node width))) ((_ $y) sub (half of (default node height)))) in editor → corner.
+          added with id fixed at corner
+        }
+      ] → placed.
+      link match [$none {placed}, $some {placed with an edge (edge of _ to id)}] → linked.
+      ((editor after a new identifier) showing linked) editing id since base as a new node (true) → opened.
+      # The first node of a graph starts in the middle of the view and not in its corner.
+      (((length of (base $nodes)) equals 0) and (not (place exists))) match [
+        $true {opened with [$showing (Showing [$all (nothing)])]},
+        $false {opened}
+      ] → shown.
+      place match [
+        $some {"Node added and pinned where you double-clicked. Type its text."},
+        $none {
+          link match [
+            $none {"Node added. Type its text."},
+            $some {
+              _ → new.
+              (new $side) match [$output {"after"}, $input {"before"}] → order.
+              ["Node added ", order, " ", quoted label of (new $anchor) in base, ". Type its text."] separated by ""
+            }
+          ]
+        }
+      ] → message.
+      shown announcing message
+    }
+  ]
+}.
+
+# ---- edges --------------------------------------------------------------------------------------
+
+core {limit of edges reached} U8String {"The graph has reached its maximum number of connections."}.
+# Why a new edge is refused, as a sentence for the user.
+core {refusal of EdgeEnds $edge in GraphDocument $document because ConnectionProblem $problem} U8String {
+  quoted label of (edge $source) in document → source.
+  quoted label of (edge $target) in document → target.
+  problem match [
+    $selfLoop {"A node cannot be connected to itself."},
+    $duplicate {[source, " is already connected to ", target, "."] separated by ""},
+    $cycle {[target, " already leads to ", source, ", so this connection would create a cycle."] separated by ""},
+    $edgeLimit {limit of edges reached}
+  ]
+}.
+core {names of EdgeEnds $edge in GraphDocument $document} U8String {
+  [quoted label of (edge $source) in document, " to ", quoted label of (edge $target) in document] separated by ""
+}.
+
+core {Editor $given connecting EdgeEnds $edge} Editor {
+  (given finishing its edit) with [$connecting (nothing)] → editor.
+  document of editor → document.
+  ((document has a node (edge $source)) and (document has a node (edge $target))) match [
+    $false {editor},
+    $true {
+      (problem of connecting edge in document) match [
+        $some {editor informing (refusal of edge in document because _)},
+        $none {
+          editor changed to (document with an edge edge) because
+            (["Connected ", names of edge in document, "."] separated by "");
+          _ selecting (selection of (edge $target))
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor disconnecting EdgeEnds $edge then selecting NodeId $next} Editor {
+  document of editor → document.
+  editor changed to (document without the edge edge) because
+    (["Removed the connection from ", names of edge in document, "."] separated by "");
+  _ selecting (selection of next)
+}.
+core {edge between NodeId $first and NodeId $second in GraphDocument $document} EdgeEnds? {
+  EdgeEnds [$source first, $target second] → down.
+  EdgeEnds [$source second, $target first] → up.
+  first of [down, up] where {document has an edge _}
+}.
+
+# Ends connect mode with the chosen card: it loses its edge with the anchor when they have one, and gets one otherwise.
+core {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
+  (edge between anchor and chosen in (document of editor)) match [
+    $some {((editor finishing its edit) with [$connecting (nothing)]) disconnecting _ then selecting chosen},
+    $none {
+      cards of editor → cards.
+      ((cards at anchor) exists) and ((cards at chosen) exists) → exist.
+      exist match [
+        $false {editor},
+        $true {
+          side of (cards at anchor)! toward (center of (cards at chosen)!) → side.
+          editor connecting (edge of (NewEdge [$anchor anchor, $side side]) to chosen)
+        }
+      ]
+    }
+  ]
+}.
+
+core {request to connect NodeId $anchor in GraphDocument $document} U8String {
+  [
+    "Connect ",
+    quoted label of anchor in document,
+    ": choose a node or empty space. What is above it becomes a parent, and what is below it a child."
+  ] separated by ""
+}.
+# Starts connect mode, or ends it when the node is its anchor already.
+core {Editor $given connecting from NodeId $anchor} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  ((anchor of editor) holds anchor) match [
+    $true {editor with [$connecting (nothing)]},
+    $false {
+      (document has a node anchor) match [
+        $false {editor},
+        $true {
+          (editor with [$connecting anchor, $hovered (nothing), $pointer (nothing)]) announcing ([
+            request to connect anchor in document,
+            " Use the arrow keys and Enter, or click. Choosing a connected node disconnects it. Escape cancels."
+          ] separated by "")
+        }
+      ]
+    }
+  ]
+}.
+
+# Selects the next edge of a node, so that the keyboard can reach the edges. The first time, it is the selected node.
+core {Editor $given stepping through connections} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (selected node of editor) match [$some {_}, $none {editor $stepNode}] → (NodeId?) wanted.
+  (wanted match [$none {nothing}, $some {_ when (document has a node _)}]) match [
+    $none {editor},
+    $some {
+      _ → node.
+      (document $edges) keep {((_ $source) equals node) or ((_ $target) equals node)} → edges.
+      length of edges → count.
+      (count equals 0) match [
+        $true {editor announcing ([quoted label of node in document, " has no connections."] separated by "")},
+        $false {
+          selected edge of editor → selected.
+          (first of (edges numbered) where {selected holds (ends of (_ $item))}) match [
+            $none {0},
+            $some {remainder of ((_ $index) plus 1)! divided by count}
+          ] → index.
+          edges at index → next.
+          (next $category) match [
+            $none {"no category"},
+            $some {["category ", quoted ((category _ in document)! $name)] separated by ""}
+          ] → category.
+          (editor selecting (Selection [$edge (ends of next)])) with [$stepNode node, $connecting (nothing)];
+          _ announcing ([
+            "Connection ", U8String of (index plus 1)!, " of ", U8String of count, ": from ", names of (ends of next) in document, ", ",
+            category, ". Press Tab to change it, E for the next one."
+          ] separated by "")
+        }
+      ]
+    }
+  ]
+}.
+
+# ---- categories ---------------------------------------------------------------------------------
+
+# Puts the selected edge in a category, or in none.
+core {Editor $given with the selected edge in (CategoryId?) $category} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  category match [$none {"no category"}, $some {["the category ", quoted ((category _ in document)! $name)] separated by ""}] → name.
+  (selected edge of editor) match [
+    $none {editor},
+    $some {
+      editor changed to (document with the edge _ in category) because (["The connection is now in ", name, "."] separated by "")
+    }
+  ]; _ with [$naming (nothing)]
+}.
+# Refuses a name that the user typed. The field stays open with the reason.
+core {Editor $editor refusing the name because U8String $problem} Editor {
+  (editor $naming) match [$none {editor}, $some {editor with [$naming (_ with [$problem problem])]}]
+}.
+# Makes a category and puts the selected edge in it, as one step.
+core {Editor $given with a new category U8String $text} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (selected edge of editor) match [
+    $none {editor refusing the name because "Select a connection first."},
+    $some {
+      _ → edge.
+      (problem of naming a category text in document) match [
+        $some {editor refusing the name because _},
+        $none {
+          CategoryId of (new identifier of editor) → id.
+          document with a category id called text → extended.
+          (category id in extended)! → category.
+          (editor after a new identifier) changed to (extended with the edge edge in id) because ([
+            "Created the category ", quoted (category $name), ", drawn as a ", ((looks) at (category $style)) $description,
+            ", and put the connection in it."
+          ] separated by "");
+          _ with [$naming (nothing)]
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $given with the category CategoryId $id renamed to U8String $text} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (document has a category id) match [
+    $false {editor with [$naming (nothing)]},
+    $true {
+      (problem of naming a category text in document instead of id) match [
+        $some {editor refusing the name because _},
+        $none {
+          editor changed to (document with the category id renamed to text) because
+            (["Renamed the category to ", quoted (category name in text)!, "."] separated by "");
+          _ with [$naming (nothing)]
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $given without the category CategoryId $id} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (category id in document) match [
+    $none {editor},
+    $some {
+      editor changed to (document without the category id) because
+        (["Deleted the category ", quoted (_ $name), "; its connections have no category now."] separated by "")
+    }
+  ]
+}.
+
+# ---- places -------------------------------------------------------------------------------------
+
+# Fixes a node where the layout has it, or gives it back to the layout.
+core {Editor $given pinning or freeing NodeId $id} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (node id in document) match [
+    $none {editor},
+    $some {
+      _ → node.
+      quoted (label of node) → name.
+      ((node $pinnedPosition) exists) match [
+        $true {
+          editor changed to (document with id fixed at (nothing)) because
+            (["Unpinned ", name, "; the layout arranges it again."] separated by "")
+        },
+        $false {
+          ((cards of editor) at id)! → card.
+          editor changed to (document with id fixed at (point (card $x) (card $y))) because
+            (["Pinned ", name, " in place."] separated by "")
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $given freeing every node} Editor {
+  given finishing its edit → editor.
+  editor changed to ((document of editor) with no fixed node) because
+    "Unpinned every node; the layout arranges them all again."
+}.
+# Fixes a card where the user left it after a drag. The motion to the new layout starts there.
+core {Editor $given dropping NodeId $id at Point $place} Editor {
+  (given finishing its edit) with [$held (nothing)] → editor.
+  document of editor → document.
+  fixed place for place in editor → corner.
+  (node id in document) match [
+    $none {editor},
+    $some {
+      _ → node.
+      ((node $pinnedPosition) holds corner) match [
+        $true {editor},
+        $false {
+          editor $drawing → drawing.
+          drawing $shown → shown.
+          editor with [$drawing (drawing with [$shown (shown with [$positions ((shown $positions) with id as place)])])];
+          _ changed to (document with id fixed at corner) because
+            (["Pinned ", quoted (label of node), " where it was dropped."] separated by "")
+        }
+      ]; _ selecting (selection of id)
+    }
+  ]
+}.
+
+# ---- selection ----------------------------------------------------------------------------------
+
+# Removes the selected node with its edges, or the selected edge, and selects a node next to it.
+core {Editor $given deleting its selection} Editor {
+  given finishing its edit → editor.
+  document of editor → document.
+  (selection of editor) match [
+    $empty {editor},
+    $edge {_ → edge. editor disconnecting edge then selecting (edge $source)},
+    $node {
+      _ → id.
+      cards of editor → cards.
+      center of (cards at id)! → place.
+      node nearest to place among (cards without id) → neighbor.
+      editor changed to (document without the node id) because
+        (["Deleted ", quoted label of id in document, " and its connections."] separated by "") → changed.
+      neighbor match [$none {changed selecting (no selection)}, $some {changed selecting (selection of _)}]
+    }
+  ]
+}.
+# Goes to the next node in a direction, or to the one nearest the middle of the view when none is selected.
+core {Editor $given going Direction $direction} Editor {
+  given finishing its edit → editor.
+  cards of editor → cards.
+  (selected node of editor) match [
+    $none {node nearest to (place in the graph of (middle of the canvas of editor) in (editor $viewport)) among cards},
+    $some {node direction from _ among cards}
+  ] → (NodeId?) next.
+  next match [$none {editor}, $some {_ → id. (editor selecting (selection of id)) to show id with 0.0 more below}]
+}.
+# A click on a card: it is the choice of connect mode, whose anchor ends it, or the new selection.
+core {Editor $given pressing NodeId $id} Editor {
+  given finishing its edit → editor.
+  ((document of editor) has a node id) match [
+    $false {editor},
+    $true {
+      (anchor of editor) match [
+        $none {editor selecting (selection of id)},
+        $some {
+          _ → anchor.
+          (anchor equals id) match [
+            $true {(editor with [$connecting (nothing)]) selecting (selection of id)},
+            $false {editor connecting anchor and id}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $editor pressing the edge EdgeEnds $edge} Editor {
+  (editor finishing its edit) with [$connecting (nothing), $stepNode (nothing)];
+  _ selecting (Selection [$edge edge])
+}.
+core {Editor $editor pressing the background} Editor {
+  (editor finishing its edit) with [$connecting (nothing)]; _ selecting (no selection)
+}.
+# Esc: it ends connect mode, or clears the selection.
+core {Editor $editor cancelling} Editor {
+  ((anchor of editor) exists) match [
+    $true {(editor with [$connecting (nothing)]) announcing "Connecting cancelled."},
+    $false {editor selecting (no selection)}
+  ]
+}.
+
+# ---- history ------------------------------------------------------------------------------------
+
+# Moves in the steps to undo of the graph that shows. Each graph has its own ones, so a step can bring back a link that
+# would now close a loop through other graphs. That step is refused.
+core {Editor $editor moving to the history (History of GraphDocument) $next because U8String $message} Editor {
+  (next equals (history of editor)) match [
+    $true {editor},
+    $false {
+      editor with the history next → moved.
+      graphs in a loop of ((workspace of moved) $graphs) → loop.
+      ((length of loop) equals 0) match [
+        $true {moved announcing message},
+        $false {
+          editor informing ([
+            "This step would make ",
+            loop map {quoted (_ $name)}; separated by ", ",
+            " contain themselves through their subgraphs, so it was not applied. Unlink one of those subgraphs first."
+          ] separated by "")
+        }
+      ]
+    }
+  ]
+}.
+core {Editor $given undoing} Editor {
+  given finishing its edit → editor.
+  editor moving to the history (undo in (history of editor)) because "Undone."
+}.
+core {Editor $given redoing} Editor {
+  given finishing its edit → editor.
+  editor moving to the history (redo in (history of editor)) because "Redone."
+}.
+# Puts another graph in the place of the one that shows, as one step, and fits it in the view.
+core {Editor $given replaced by GraphDocument $document because U8String $message} Editor {
+  (given finishing its edit) with [$connecting (nothing)] → editor.
+  (editor changed to document because message) selecting (no selection);
+  _ with [$fitsWhenMeasured (true)]
+}.

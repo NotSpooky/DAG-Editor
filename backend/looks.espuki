@@ -1,0 +1,22 @@
+# The looks of the categories of edges. A category keeps the position of its look in this list, also in the graph files,
+# so new looks go at the end and none of them changes its place. Each one differs from the others, and from an edge
+# without a category, in the pattern of its line and in the shape of its arrowhead, so nobody needs the color to tell
+# them apart. ui/style.css has the colors (`--edge-category-<n>`) and ui/edges.js draws the shapes.
+
+#   $dash: The `stroke-dasharray` of SVG, for a line of 2 pixels.
+#   $marker: The name of the shape of the arrowhead.
+#   $description: The look in words, for the legend and for screen readers.
+Struct [$dash U8String, $marker U8String, $description U8String] → Look.
+
+core {looks} (List of Look) {
+  [
+    Look [$dash "10 5", $marker "diamond", $description "dashed line ending in a diamond"],
+    Look [$dash "0.1 5", $marker "circle", $description "dotted line ending in a dot"],
+    Look [$dash "12 4 2 4", $marker "square", $description "dash-dot line ending in a square"],
+    Look [$dash "18 6", $marker "chevron", $description "long-dashed line ending in an open arrow"],
+    Look [$dash "5 4", $marker "bar", $description "short-dashed line ending in an arrow with a bar"],
+    Look [$dash "12 4 0.1 4 0.1 4", $marker "ring", $description "dash-dot-dot line ending in a ring"],
+    Look [$dash "22 4 5 4", $marker "hollowDiamond", $description "long-short dashed line ending in a hollow diamond"],
+    Look [$dash "0.1 4 6 4", $marker "doubleChevron", $description "dot-dash line ending in a double arrow"]
+  ]
+}.

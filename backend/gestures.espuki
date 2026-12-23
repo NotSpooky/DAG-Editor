@@ -1,0 +1,277 @@
+# What the pointers do on the canvas. A press on the background moves the view, a press on a card drags it, and a press on
+# the dot of a card makes an edge. The page tells what is under each press (ui/canvas.js), and a press that does not move
+# is a click. Two pointers zoom.
+import "math".
+import "commands.espuki".
+import "configuration.espuki" only [{drag threshold}].
+import "document.espuki" only [{_ has a node _}].
+import "edge_routes.espuki" only [{half of _}, {point _ _}].
+import "graph_commands.espuki" only [{_ opening the subgraph of _}].
+import "navigation.espuki" only [{distance across _ and _}, {node at _ among _ with _}].
+import "state.espuki".
+import "types.espuki".
+import "viewport.espuki" only [{_ zoomed by _ at _}, {place in the graph of _ in _}].
+
+Sum [
+  $background Nothing,
+  $handle NewEdge,
+  $card (Struct [$id NodeId, $part CardPart]),
+  $edge EdgeEnds
+] → PressedThing.
+
+core {distance between Point $first and Point $second} Float64 {
+  distance across ((second $x) sub (first $x)) and ((second $y) sub (first $y))
+}.
+core {middle between Point $first and Point $second} Point {
+  point (half of ((first $x) add (second $x))) (half of ((first $y) add (second $y)))
+}.
+core {Point $end minus the place Point $start} Point {point ((end $x) sub (start $x)) ((end $y) sub (start $y))}.
+
+core {(List of PressedPointer) $pressed without the pointer Integer $pointer} (List of PressedPointer) {
+  pressed keep {not ((_ $pointer) equals pointer)}
+}.
+core {drawn node at Point $place of Editor $editor} NodeId? {
+  node at place among ((document of editor) $nodes) with (drawn cards of editor)
+}.
+
+core {
+  Editor $given pressed by Integer $pointer at Point $place on PressedThing $thing
+} Editor {
+  ((given $pressed) without the pointer pointer) followed by [PressedPointer [$pointer pointer, $place place]] → pressed.
+  given with [$pressed pressed] → editor.
+  (length of pressed) equals 1 → isFirst.
+  isFirst match [
+    $false {((length of pressed) equals 2) match [$true {editor starting to pinch}, $false {editor}]},
+    $true {
+      thing match [
+        $background {
+          editor with [$gesture (Gesture [$pan [$pointer pointer, $origin place, $start (editor $viewport), $moved (false)]])]
+        },
+        $handle {
+          _ → edge.
+          editor with [$gesture (Gesture [$connect [
+            $pointer pointer,
+            $edge edge,
+            $origin place,
+            $end (place in the graph of place in (editor $viewport)),
+            $choice (nothing),
+            $moved (false)
+          ]])]
+        },
+        $card {
+          _ → pressedCard.
+          ((drawn cards of editor) at (pressedCard $id)) match [
+            $none {editor},
+            $some {
+              (place in the graph of place in (editor $viewport)) minus the place (point (_ $x) (_ $y)) → grab.
+              editor with [$gesture (Gesture [$move [
+                $pointer pointer,
+                $id (pressedCard $id),
+                $origin place,
+                $grab grab,
+                $part (pressedCard $part),
+                $moved (false)
+              ]])]
+            }
+          ]
+        },
+        $edge {editor pressing the edge _}
+      ]
+    }
+  ]
+}.
+# Two pointers zoom the view. A card that one of them dragged goes back to its place.
+core {Editor $editor starting to pinch} Editor {
+  ((editor $pressed) at 0) $place → first.
+  ((editor $pressed) at 1) $place → second.
+  editor with [
+    $held (nothing),
+    $gesture (Gesture [$pinch [
+      $start (editor $viewport),
+      $distance (larger of (distance between first and second) and 1.0),
+      $middle (middle between first and second)
+    ]])
+  ]
+}.
+
+core {Editor $given with Integer $pointer moved to Point $place} Editor {
+  given with [$pressed ((given $pressed) map {
+    _ → other.
+    ((other $pointer) equals pointer) match [$true {other with [$place place]}, $false {other}]
+  })] → editor.
+  place in the graph of place in (editor $viewport) → placeInGraph.
+  (editor $gesture) match [
+    $none {
+      ((anchor of editor) exists) match [
+        $true {editor with [$pointer placeInGraph, $hovered (drawn node at placeInGraph of editor)]},
+        $false {editor}
+      ]
+    },
+    $some {
+      _ match [
+        $pinch {_ → pinch. ((length of (editor $pressed)) equals 2) match [
+          $false {editor},
+          $true {
+            ((editor $pressed) at 0) $place → first.
+            ((editor $pressed) at 1) $place → second.
+            (middle between first and second) minus the place (pinch $middle) → move.
+            (pinch $start) zoomed by ((distance between first and second) div (pinch $distance)) at (pinch $middle) → zoomed.
+            editor with [$viewport (zoomed with [$x ((zoomed $x) add (move $x)), $y ((zoomed $y) add (move $y))])]
+          }
+        ]},
+        $connect {
+          _ → connect.
+          ((connect $pointer) equals pointer) match [
+            $false {editor},
+            $true {
+              drawn node at placeInGraph of editor → under.
+              (under holds ((connect $edge) $anchor)) match [$true {nothing}, $false {under}] → (NodeId?) choice.
+              editor with [$gesture (Gesture [$connect (connect with [
+                $end placeInGraph,
+                $choice choice,
+                $moved ((connect $moved) or (place is a drag from (connect $origin)))
+              ])])]
+            }
+          ]
+        },
+        $pan {
+          _ → pan.
+          (((pan $pointer) equals pointer) and ((pan $moved) or (place is a drag from (pan $origin)))) match [
+            $false {editor},
+            $true {
+              place minus the place (pan $origin) → move.
+              pan $start → start.
+              editor with [
+                $gesture (Gesture [$pan (pan with [$moved (true)])]),
+                $viewport (start with [$x ((start $x) add (move $x)), $y ((start $y) add (move $y))])
+              ]
+            }
+          ]
+        },
+        $move {
+          _ → move.
+          (((move $pointer) equals pointer) and ((move $moved) or (place is a drag from (move $origin)))) match [
+            $false {editor},
+            $true {
+              editor with [
+                $gesture (Gesture [$move (move with [$moved (true)])]),
+                $held (HeldCard [$id (move $id), $position (placeInGraph minus the place (move $grab))])
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {Point $place is a drag from Point $origin} Boolean {(distance between origin and place) greater than (drag threshold)}.
+
+# The end of a press. `under` is the card that the page has at the place, with the details that hang from it, which the
+# rectangles of the cards do not have.
+core {Editor $given released by Integer $pointer at Point $place over (NodeId?) $under} Editor {
+  given with [$pressed ((given $pressed) without the pointer pointer)] → editor.
+  editor with [$gesture (nothing), $held (nothing)] → free.
+  (editor $gesture) match [
+    $none {editor},
+    $some {
+      _ match [
+        $pinch {((length of (editor $pressed)) less than 2) match [$true {free}, $false {editor}]},
+        $pan {
+          _ → pan.
+          ((pan $pointer) equals pointer) match [
+            $false {editor},
+            $true {(pan $moved) match [$true {free}, $false {free clicked on the background at (pan $origin)}]}
+          ]
+        },
+        $move {
+          _ → move.
+          ((move $pointer) equals pointer) match [
+            $false {editor},
+            $true {
+              (move $moved) match [
+                $true {
+                  free dropping (move $id) at ((place in the graph of place in (editor $viewport)) minus the place (move $grab))
+                },
+                $false {
+                  (move $part) match [
+                    $card {free pressing (move $id)},
+                    $pin {free pinning or freeing (move $id)},
+                    $subgraph {free opening the subgraph of (move $id)}
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        $connect {
+          _ → connect.
+          connect $edge → new.
+          ((connect $pointer) equals pointer) match [
+            $false {editor},
+            $true {
+              (connect $choice) match [
+                $some {free connecting (edge of new to _)},
+                $none {
+                  # A click on a dot does nothing, so that a second one can make it a double click.
+                  ((connect $moved) and (not (under holds (new $anchor)))) match [
+                    $true {free adding a node linked by new},
+                    $false {free}
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+# In connect mode, a click on empty space adds the node to connect there.
+core {Editor $editor clicked on the background at Point $place} Editor {
+  (anchor of editor) match [
+    $none {editor pressing the background},
+    $some {
+      _ → anchor.
+      ((drawn cards of editor) at anchor)! → card.
+      editor adding a node linked by (
+        NewEdge [$anchor anchor, $side (side of card toward (place in the graph of place in (editor $viewport)))]
+      )
+    }
+  ]
+}.
+# The system took the pointer. A card goes back to its place.
+core {Editor $editor losing Integer $pointer} Editor {
+  editor with [$pressed ((editor $pressed) without the pointer pointer)] → left.
+  (editor $gesture) match [
+    $none {left},
+    $some {
+      _ match [
+        $pinch {true},
+        $pan {(_ $pointer) equals pointer},
+        $move {(_ $pointer) equals pointer},
+        $connect {(_ $pointer) equals pointer}
+      ] → ends.
+      ends match [$true {left with [$gesture (nothing), $held (nothing)]}, $false {left}]
+    }
+  ]
+}.
+
+core {Editor $editor double clicked at Point $place on PressedThing $thing} Editor {
+  thing match [
+    $background {editor adding a node at (place in the graph of place in (editor $viewport))},
+    $handle {editor adding a node linked by _},
+    $card {editor editing (_ $id)},
+    $edge {editor}
+  ]
+}.
+
+# The wheel moves the view, and zooms it with Ctrl or ⌘, which is also what touchpads send for two fingers.
+#   $across, $down: How far the wheel went, in pixels of the canvas.
+core {Editor $editor zoomed by the wheel at Point $place by Float64 $down} Editor {
+  exponential of (negative of ((down clamped from -25.0 to 25.0) div 100.0)) → factor.
+  editor with [$viewport ((editor $viewport) zoomed by factor at place)]
+}.
+core {Editor $editor scrolled by Float64 $across and Float64 $down} Editor {
+  editor $viewport → view.
+  editor with [$viewport (view with [$x ((view $x) sub across), $y ((view $y) sub down)])]
+}.

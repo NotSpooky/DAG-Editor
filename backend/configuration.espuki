@@ -6,7 +6,7 @@ core {longest details} NaturalNumber {20000}.
 # The largest graph of the editor, which keeps the layout and the drawing fast.
 core {most nodes} NaturalNumber {2000}.
 core {most edges} NaturalNumber {8000}.
-# One category for each distinct look (ui/looks.js).
+# One category for each distinct look (backend/looks.espuki).
 core {most categories} NaturalNumber {8}.
 core {longest category name} NaturalNumber {40}.
 core {longest tag} NaturalNumber {40}.

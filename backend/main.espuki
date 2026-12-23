@@ -1,103 +1,211 @@
-# The backend of the app visualizador-dags. The page asks for its work with `invoke` (ui/espuki.js), and each
-# request names a command and brings a JSON value. The window starts this program and stops it.
-
+# The backend of the app: all of the editor. The page sends what the user does (ui/main.js), and each answer brings the
+# parts of the view that changed. The window starts this program and stops it.
+#
+# The commands of a request:
+#   "events": What happened in the page (backend/events.espuki).
+#   "save": The page sends it a moment after the last change.
+#   "refresh": The window has the focus again, so another window may have saved other graphs.
 import "json".
 import "tauri.espuki".
+import "events.espuki" only [{_ after the request _}].
+import "format.espuki" only [{text of _}].
+import "saving.espuki".
+import "state.espuki".
+import "storage.espuki".
+import "types.espuki".
+import "view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}, View].
 
-# What the page can ask for: the greeting of a person, by name, or a countdown from a number of
-# seconds.
-Sum [$greeting U8String, $countdown NaturalNumber] → Question.
+#   $view: What the page shows.
+#   $path: The file with the graphs, and `known` the text that this window read or wrote there last.
+Struct [$editor Editor, $view View, $user UserFolders, $path U8String, $known (U8String?)] → App.
 
-# A command and the function that reads its JSON value, which gives no question for a value of
-# another kind.
-Struct [$name U8String, $read (Block [$input Json, $result (Question?)])] → Command.
-
-# Every command of the page.
-core {commands} (List of Command) {
-  [
-    Command [$name "greet", $read {text of _; match [$none {nothing}, $some {Question [$greeting _]}]}],
-    Command [$name "count down", $read {natural number of _; match [$none {nothing}, $some {Question [$countdown _]}]}]
+core {app of UserFolders $user with FileContent $content at Integer $time} App {
+  App [
+    $editor (editor of (graphs in content) in the session (U8String of time)),
+    $view (empty view),
+    $user user,
+    $path (workspace path in (folders of the app for user)),
+    $known (text in content)
   ]
 }.
 
-# A request that asks for nothing that this program does, with the reason for the page.
-core {invalid question because U8String $reason} (Validated of Question) {
-  (Validated of Question) [$invalid (ValidationError [$message reason])]
+# ---- work with files ----------------------------------------------------------------------------
+
+# Takes the graphs that another window saved since the last time.
+shell {App $app after reading its file} App {
+  content of (app $path) → content.
+  app that read content
+}.
+core {App $app that read FileContent $content} App {
+  app with [
+    $editor ((app $editor) after reading content that was (app $known)),
+    $known ((text in content) match [$none {app $known}, $some {_}])
+  ]
 }.
 
-# What a request asks for.
-core {question in TauriRequest $request} (Validated of Question) {
-  (first of (commands) where {(_ $name) equals (request $command)}) match [
-    $none {invalid question because (["There is no command `", request $command, "`."] separated by "")},
+shell {App $app after saving} App {
+  app after reading its file → current.
+  (text to save of (current $editor)) match [
+    $none {current},
     $some {
-      _ → command.
-      (request $payload) match [
-        $invalid {invalid question because (_ $message)},
-        $valid {
-          ((command $read) of _) match [
-            $none {invalid question because (["The command `", request $command, "` cannot use the value that it got."] separated by "")},
-            $some {(Validated of Question) [$valid _]}
+      _ → text.
+      try {
+        save text to (current $path).
+        current that saved text
+      } catch {current that could not save because (_ $message)}
+    }
+  ]
+}.
+core {App $app that saved U8String $text} App {app with [$editor ((app $editor) after a save), $known text]}.
+core {App $app that could not save because U8String $reason} App {
+  app with [$editor ((app $editor) after a failed save because reason)]
+}.
+
+# Does the first work with files that the events asked for, and then the rest of it.
+shell {App $app after its work} App {
+  (first of ((app $editor) $work)) match [
+    $none {app},
+    $some {
+      _ → work.
+      app without its first work → free.
+      work match [
+        $export {
+          _ → export.
+          try {
+            Integer from (time in nanoseconds) → now.
+            download (text of (export $workspace)) as (dated (export $name) at now) of (free $user) → path.
+            free that exported to path
+          } catch {free that could not export because (_ $message)}
+        },
+        $keepUnreadable {
+          (content of (free $path)) match [
+            $text {
+              _ → text.
+              try {
+                download text as "unreadable-graph" of (free $user) → path.
+                free that exported to path
+              } catch {free that could not export because (_ $message)}
+            },
+            $missing {free},
+            $problem {free that could not export because _}
           ]
+        },
+        $setUnreadableAside {
+          try {
+            Integer from (time in nanoseconds) → now.
+            rename (free $path) as (backup of (free $path) at now).
+            free
+          } catch {free that cannot save because (_ $message)}
         }
+      ] → done.
+      done after its work
+    }
+  ]
+}.
+core {App $app without its first work} App {
+  app $editor → editor.
+  app with [$editor (editor with [$work ((editor $work) without first 1)])]
+}.
+core {App $app that exported to U8String $path} App {app with [$editor ((app $editor) after exporting to path)]}.
+core {App $app that could not export because U8String $reason} App {
+  app with [$editor ((app $editor) after a failed export because reason)]
+}.
+core {App $app that cannot save because U8String $reason} App {app with [$editor ((app $editor) without saving because reason)]}.
+core {dated U8String $name at Integer $time} U8String {[name, date of time] separated by "-"}.
+core {backup of U8String $path at Integer $time} U8String {[path, ".unreadable-", U8String of time] separated by ""}.
+
+# ---- requests -----------------------------------------------------------------------------------
+
+core {App $app after the events (Validated of Json) $payload} (Validated of App) {
+  payload match [
+    $invalid {(Validated of App) [$invalid _]},
+    $valid {
+      ((app $editor) after the request _) match [
+        $invalid {(Validated of App) [$invalid _]},
+        $valid {(Validated of App) [$valid (app with [$editor _])]}
       ]
     }
   ]
 }.
+core {App $app with its view} App {app with [$view ((app $view) updated to (app $editor))]}.
+core {answer of App $app after App $before} JsonText {answer from (before $view) to (app $view) of (app $editor)}.
 
-# The greeting for a person.
-core {greeting for U8String $name} JsonText {json of (["Hello, ", name, "! This text comes from Espuki."] separated by "")}.
-
-# Whether a countdown ends at a number of seconds.
-core {countdown ends at NaturalNumber $seconds} Boolean {seconds equals 0}.
-
-# The seconds left after one more second of a countdown.
-core {seconds left after NaturalNumber $seconds} NaturalNumber {(seconds minus 1)!}.
-
-# Sends the page the event `tick` with the seconds left, once in each second, until none is left.
-# Other requests get their answers meanwhile.
-shell {count down from NaturalNumber $seconds} JsonText {
-  (countdown ends at seconds) match [
-    $true {json of "Done."},
-    $false {
-      print (tauri event "tick" with (json of seconds)).
-      wait 1000 milliseconds.
-      count down from (seconds left after seconds)
+shell {App $app after answering TauriRequest $request} App {
+  (kind of request) match [
+    $events {
+      (app after the events (request $payload)) match [
+        $invalid {
+          print (refusal of request because (_ $message)).
+          app
+        },
+        $valid {
+          _ after its work → done.
+          done answering request after app
+        }
+      ]
+    },
+    $save {
+      app after saving → done.
+      done answering request after app
+    },
+    $refresh {
+      app after reading its file → done.
+      done answering request after app
+    },
+    $unknown {
+      print (refusal of request because (unknown command (request $command))).
+      app
     }
   ]
 }.
-
-# Does what a question asks and gives the result for the page.
-shell {answer to Question $question} JsonText {
-  question match [
-    $greeting {greeting for _},
-    $countdown {count down from _}
-  ]
+Sum [$events Nothing, $save Nothing, $refresh Nothing, $unknown Nothing] → RequestKind.
+core {kind of TauriRequest $request} RequestKind {
+  request $command → command.
+  [
+    KnownCommand [$name "events", $kind (RequestKind [$events (nothing)])],
+    KnownCommand [$name "save", $kind (RequestKind [$save (nothing)])],
+    KnownCommand [$name "refresh", $kind (RequestKind [$refresh (nothing)])]
+  ] → known.
+  (first of known where {(_ $name) equals command}) match [$none {RequestKind [$unknown (nothing)]}, $some {_ $kind}]
+}.
+Struct [$name U8String, $kind RequestKind] → KnownCommand.
+core {unknown command U8String $name} U8String {["There is no command `", name, "`."] separated by ""}.
+shell {App $app answering TauriRequest $request after App $before} App {
+  app with its view → shown.
+  print (answer to request with (answer of shown after before)).
+  shown
 }.
 
-# Answers a request, or tells the page why it cannot.
-shell {respond to TauriRequest $request} Nothing {
-  try {
-    (question in request) match [
-      $invalid {refusal of request because (_ $message)},
-      $valid {answer to _; answer to request with _}
-    ]
-  } catch {refusal of request because (_ $message)} → line.
-  print line.
-}.
-
-# Starts the work on each request as soon as it comes, until the window closes.
-shell {main} Nothing {
+# Works on one request after another until the window closes, and then saves the last changes.
+shell {serve App $app} Nothing {
   next tauri message; match [
     $invalid {throw (_ $message)},
     $valid {
       _ match [
-        $closed {},
         $request {
-          _ → request.
-          async {respond to request}.
-          main
+          app after answering _ → next.
+          serve next
+        },
+        $closed {
+          app after saving → last.
+          (failure of last) match [$none {}, $some {throw _}]
         }
       ]
     }
+  ].
+}.
+core {failure of App $app} U8String? {
+  (((app $editor) $saving) $failed) match [
+    $true {"The last changes could not be saved."},
+    $false {nothing}
   ]
+}.
+
+shell {main} Nothing {
+  UserFolders from (folders of the user) → user.
+  folders of the app for user → folders.
+  make the folders folders.
+  content of (workspace path in folders) → content.
+  Integer from (time in nanoseconds) → now.
+  serve (app of user with content at now).
 }.

@@ -1,0 +1,790 @@
+# What the page shows, as parts with a name and a JSON value. The page keeps the parts (ui/main.js), and each answer
+# brings only the ones that changed. Most parts are small and come from the whole editor. The parts of the cards and of
+# the edges have the identifier of their card or edge after a `:`, and the view makes them again only when something
+# that they show changed, so moving the view or the pointer over a large graph stays fast.
+# @contract page-view
+import "json".
+import "math".
+import "commands.espuki" only [
+  {edge between _ and _ in _}, {edge of _ to _}, {refusal of _ in _ because _}, {request to connect _ in _}, {side of _ toward _}
+].
+import "configuration.espuki".
+import "document.espuki".
+import "edge_routes.espuki" only [{curve from _ to _}, {point _ _}, {routes of _ between _ through _}, CardRects, Curve, EdgeWaypoints].
+import "graph_commands.espuki" only [{problem of opening into _ from _}].
+import "history.espuki".
+import "looks.espuki" only [{looks}].
+import "navigation.espuki" only [{center of _}].
+import "shortcuts.espuki" only [{combinations}, {shortcuts}].
+import "state.espuki".
+import "tags.espuki" only [{_ match _}, {hue of the tag _}, {tag uses in _}, TagFilter, TagUse].
+import "types.espuki".
+import "viewport.espuki" only [{place on the canvas of _ in _}].
+import "workspace.espuki" only [GraphLabel].
+
+# ---- JSON ---------------------------------------------------------------------------------------
+
+(Map [$key U8String, $value JsonText]) → Parts.
+Struct [$key U8String, $value JsonText] → Part.
+core {part U8String $key is JsonText $value} Part {Part [$key key, $value value]}.
+core {part U8String $key is U8String $value} Part {Part [$key key, $value (json of value)]}.
+core {part U8String $key is Boolean $value} Part {Part [$key key, $value (json of value)]}.
+core {part U8String $key is NaturalNumber $value} Part {Part [$key key, $value (json of value)]}.
+core {part U8String $key is (U8String?) $value} Part {
+  Part [$key key, $value (value match [$none {json null}, $some {json of _}])]
+}.
+# A distance with two decimals, which is all that a screen can show.
+core {part U8String $key is Float64 $value} Part {Part [$key key, $value (json of (in cents value))]}.
+core {in cents Float64 $value} Float64 {(whole number closest to (value mul 100.0)) div 100.0}.
+
+core {parts (List of Part) $parts} Parts {
+  parts fold from ((Map [$key U8String, $value JsonText]) of []) {
+    (_ $accumulated) with ((_ $item) $key) as ((_ $item) $value)
+  }; Parts of _
+}.
+core {object (List of Part) $parts} JsonText {json of ((Map [$key U8String, $value JsonText]) of (parts parts))}.
+core {texts (List of U8String) $texts} JsonText {json of (texts map {json of _})}.
+
+# ---- cards and edges ----------------------------------------------------------------------------
+
+# The edge that the user makes now, in connect mode or from the dot of a card.
+#   $candidate: The card that the edge would join.
+#   $end: Where the arrow ends when there is no card.
+#   $existing: Whether connect mode would remove an edge instead of adding one.
+#   $problem: Why the edge is refused.
+Struct [
+  $edge NewEdge,
+  $candidate (NodeId?),
+  $end (Point?),
+  $existing Boolean,
+  $problem (ConnectionProblem?)
+] → Connecting.
+
+core {connecting in Editor $editor over CardRects $cards} Connecting? {
+  document of editor → document.
+  (editor $gesture) match [
+    $none {nothing},
+    $some {
+      _ match [
+        $pan {nothing},
+        $move {nothing},
+        $pinch {nothing},
+        $connect {
+          _ → connect.
+          Connecting [
+            $edge (connect $edge),
+            $candidate (connect $choice),
+            $end (connect $end),
+            $existing (false),
+            $problem (problem of the edge (connect $edge) with (connect $choice) in document)
+          ]
+        }
+      ]
+    }
+  ] → (Connecting?) dragged.
+  dragged match [
+    $some {_},
+    $none {
+      (anchor of editor) match [
+        $none {nothing},
+        $some {
+          _ → anchor.
+          (cards at anchor) match [
+            $none {nothing},
+            $some {
+              _ → card.
+              (editor $hovered) match [$none {nothing}, $some {_ when (document has a node _)}] → (NodeId?) candidate.
+              candidate match [
+                $some {center of (cards at _)!},
+                $none {(editor $pointer) match [$some {_}, $none {point (card $x) ((card $y) add (card $height))}]}
+              ] → place.
+              NewEdge [$anchor anchor, $side (side of card toward place)] → edge.
+              (candidate match [
+                $none {false},
+                $some {(edge between anchor and _ in document) exists}
+              ]) → existing.
+              Connecting [
+                $edge edge,
+                $candidate candidate,
+                $end (editor $pointer),
+                $existing existing,
+                $problem (existing match [$true {nothing}, $false {problem of the edge edge with candidate in document}])
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+# Connect mode ends when the user chooses its anchor, so that is no problem.
+core {problem of the edge NewEdge $edge with (NodeId?) $candidate in GraphDocument $document} ConnectionProblem? {
+  document has a node (edge $anchor) → exists.
+  candidate match [
+    $none {nothing},
+    $some {
+      _ → chosen.
+      (exists and (not (chosen equals (edge $anchor)))) match [
+        $true {problem of connecting (edge of edge to chosen) in document},
+        $false {nothing}
+      ]
+    }
+  ]
+}.
+
+# Everything that the cards and the edges show, without their places.
+Struct [
+  $graph GraphId,
+  $document GraphDocument,
+  $names (List of GraphLabel),
+  $selection Selection,
+  $edited (NodeId?),
+  $anchor (NodeId?),
+  $candidate (NodeId?),
+  $refused Boolean,
+  $filter TagFilter
+] → Content.
+core {content of Editor $editor with (Connecting?) $connecting} Content {
+  (editor $editing) match [$none {nothing}, $some {_ $id}] → (NodeId?) edited.
+  connecting match [$none {nothing}, $some {(_ $edge) $anchor}] → (NodeId?) anchor.
+  Content [
+    $graph (shown graph of editor),
+    $document (document of editor),
+    $names ((editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}),
+    $selection (selection of editor),
+    $edited edited,
+    $anchor anchor,
+    $candidate (connecting match [$none {nothing}, $some {_ $candidate}]),
+    $refused (connecting match [$none {false}, $some {(_ $problem) exists}]),
+    $filter (editor $tagFilter)
+  ]
+}.
+# The filter without the tags that no node has any more.
+core {TagFilter $filter among (List of TagUse) $uses} TagFilter {
+  filter with [$keys ((filter $keys) keep {_ → key. uses any {(_ $key) equals key}})]
+}.
+
+(Map [$key NodeId, $value (List of U8String)]) → Relations.
+# The labels of the parents of each node, or of its children.
+core {labels of the nodes that lead (Boolean) $up in GraphDocument $document} Relations {
+  (Map [$key NodeId, $value U8String]) of (
+    (document $nodes) map {(Struct [$key NodeId, $value U8String]) [$key (_ $id), $value (label of _)]}
+  ) → labels.
+  (document $edges) fold from ((Map [$key NodeId, $value (List of U8String)]) of []) {
+    _ → step.
+    step $item → edge.
+    up match [$true {edge $target}, $false {edge $source}] → node.
+    (labels at (up match [$true {edge $source}, $false {edge $target}]))! → label.
+    ((step $accumulated) at node) match [
+      $none {(step $accumulated) with node as [label]},
+      $some {(step $accumulated) with node as (_ followed by [label])}
+    ]
+  }; Relations of _
+}.
+core {relations (Relations) $relations of NodeId $id or U8String $alone after U8String $start} U8String {
+  (relations at id) match [$none {alone}, $some {[start, _ separated by ", ", "."] separated by ""}]
+}.
+
+core {tag json U8String $tag} JsonText {object [part "tag" is tag, part "hue" is (hue of the tag tag)]}.
+
+# The data of a card: what it shows, and `information` for screen readers.
+core {
+  card of GraphNode $node in Content $content after (Relations) $parents before (Relations) $children focused Boolean $focused
+  dimmed Boolean $dimmed
+} JsonText {
+  node $id → id.
+  node $details → details.
+  not (details equals "") → hasDetails.
+  (content $selection) match [$empty {false}, $node {_ equals id}, $edge {false}] → selected.
+  (content $edited) holds id → edited.
+  (node $pinnedPosition) exists → pinned.
+  (node $subgraph) match [
+    $none {nothing},
+    $some {_ → graph. (first of (content $names) where {(_ $id) equals graph}) match [$none {nothing}, $some {_ $name}]}
+  ] → (U8String?) subgraph.
+  ((content $anchor) holds id) match [
+    $true {"anchor"},
+    $false {
+      ((content $candidate) holds id) match [
+        $true {(content $refused) match [$true {"invalid"}, $false {"valid"}]},
+        $false {""}
+      ]
+    }
+  ] → role.
+  [
+    pinned match [$true {"Pinned."}, $false {""}],
+    dimmed match [$true {"Outside the tag filter."}, $false {""}],
+    ((length of (node $tags)) equals 0) match [
+      $true {""},
+      $false {["Tags: ", (node $tags) separated by ", ", "."] separated by ""}
+    ],
+    subgraph match [
+      $none {""},
+      $some {["Expands into the graph ", quoted _, "; press O to open it."] separated by ""}
+    ],
+    relations parents of id or "Starts a path." after "Follows ",
+    relations children of id or "Ends a path." after "Leads to ",
+    hasDetails match [$true {"Details: " joined with details}, $false {""}]
+  ] → information.
+  object [
+    part "text" is (node $description),
+    part "details" is ((selected and (not edited)) match [$true {details}, $false {""}]),
+    part "hasDetails" is hasDetails,
+    part "tags" is (json of ((node $tags) map {tag json _})),
+    part "pinned" is pinned,
+    part "subgraph" is subgraph,
+    part "selected" is selected,
+    part "edited" is edited,
+    part "focused" is focused,
+    part "dimmed" is dimmed,
+    part "role" is role,
+    part "information" is (information keep {not (_ equals "")}; separated by " ")
+  ]
+}.
+
+# The parts that show the content of the graph: its cards, its edges, its tags and its categories.
+core {parts of Content $content} Parts {
+  content $document → document.
+  document $nodes → nodes.
+  document $edges → edges.
+  content $selection → selection.
+  labels of the nodes that lead (true) in document → parents.
+  labels of the nodes that lead (false) in document → children.
+  tag uses in document → uses.
+  (content $filter) among uses → filter.
+  (Map [$key NodeId, $value Boolean]) of (
+    nodes map {(Struct [$key NodeId, $value Boolean]) [$key (_ $id), $value (not ((_ $tags) match filter))]}
+  ) → dimmed.
+  selection match [$empty {nothing}, $node {_}, $edge {nothing}] → (NodeId?) selected.
+  selected match [$some {_}, $none {(first of nodes) match [$none {nothing}, $some {_ $id}]}] → (NodeId?) focused.
+  nodes map {
+    _ → node.
+    part ("card:" joined with (U8String of (node $id))) is (
+      card of node in content after parents before children focused (focused holds (node $id)) dimmed (dimmed at (node $id))!
+    )
+  } → cards.
+  (Map [$key CategoryId, $value NaturalNumber]) of (
+    (document $categories) map {(Struct [$key CategoryId, $value NaturalNumber]) [$key (_ $id), $value (_ $style)]}
+  ) → styles.
+  edges map {
+    _ → edge.
+    edge $source → source.
+    edge $target → target.
+    part ("edge:" joined with (key of edge)) is (object [
+      part "source" is (U8String of source),
+      part "target" is (U8String of target),
+      part "look" is ((edge $category) match [$none {json null}, $some {json of (styles at _)!}]),
+      part "selected" is (selection match [$empty {false}, $node {false}, $edge {_ equals (ends of edge)}]),
+      part "highlighted" is ((selected holds source) or (selected holds target)),
+      part "dimmed" is ((dimmed at source)! or (dimmed at target)!)
+    ])
+  } → drawnEdges.
+  length of (nodes keep {(dimmed at (_ $id))!}) → hidden.
+  length of (nodes keep {(_ $pinnedPosition) exists}) → pinned.
+  [
+    part "graph" is (U8String of (content $graph)),
+    part "nodes" is (texts (nodes map {U8String of (_ $id)})),
+    part "edges" is (texts (edges map {key of _})),
+    part "filter" is (((length of uses) equals 0) match [
+      $true {json null},
+      $false {
+        object [
+          part "tags" is (json of (uses map {
+            object [
+              part "key" is (_ $key),
+              part "tag" is (_ $tag),
+              part "count" is (_ $count),
+              part "hue" is (hue of the tag (_ $tag)),
+              part "on" is ((filter $keys) contains (_ $key))
+            ]
+          })),
+          part "all" is (filter $all),
+          part "active" is ((length of (filter $keys)) greater than 0),
+          part "matching" is ((length of nodes) minus hidden)!,
+          part "total" is (length of nodes)
+        ]
+      }
+    ]),
+    part "categories" is (json of ((document $categories) map {
+      _ → category.
+      object [
+        part "id" is (U8String of (category $id)),
+        part "name" is (category $name),
+        part "look" is (category $style),
+        part "count" is (length of (edges keep {(_ $category) holds (category $id)}))
+      ]
+    })),
+    part "counts" is ([
+      counted (length of nodes) "node", " · ", counted (length of edges) "connection",
+      (pinned equals 0) match [$true {""}, $false {[" · ", U8String of pinned, " pinned"] separated by ""}]
+    ] separated by "")
+  ] → others.
+  parts ((others followed by cards) followed by drawnEdges)
+}.
+core {counted NaturalNumber $count U8String $thing} U8String {
+  [U8String of count, " ", thing, (count equals 1) match [$true {""}, $false {"s"}]] separated by ""
+}.
+
+# ---- places -------------------------------------------------------------------------------------
+
+# Where the cards and the edges are.
+Struct [$edges (List of EdgeEnds), $cards CardRects, $waypoints EdgeWaypoints] → Places.
+core {places in Editor $editor of CardRects $cards} Places {
+  (document of editor) $edges; map {ends of _} → edges.
+  ((editor $drawing) $shown) $waypoints → waypoints.
+  # The edges of a card that the user drags follow it and leave their old ways.
+  (editor $held) match [
+    $none {waypoints},
+    $some {
+      _ $id → held.
+      edges fold from waypoints {
+        _ → step.
+        step $item → edge.
+        (((edge $source) equals held) or ((edge $target) equals held)) match [
+          $true {EdgeWaypoints of ((step $accumulated) without (key of edge))},
+          $false {step $accumulated}
+        ]
+      }
+    }
+  ] → free.
+  Places [$edges edges, $cards cards, $waypoints free]
+}.
+
+core {number text Float64 $number} U8String {U8String of (in cents number)}.
+core {place text Point $place} U8String {[number text (place $x), number text (place $y)] separated by " "}.
+# The way of an edge as SVG writes it.
+core {path of (List of Curve) $curves} U8String {
+  (["M", place text ((curves at 0) $from)] separated by " ") → start.
+  curves map {["C", place text (_ $first), place text (_ $second), place text (_ $to)] separated by " "} → steps.
+  ([start] followed by steps) separated by " "
+}.
+
+#   $middles: The middle of each edge, where its toolbar goes.
+Struct [$parts Parts, $middles (Map [$key U8String, $value Point])] → DrawnPlaces.
+core {drawn Places $places} DrawnPlaces {
+  routes of (places $edges) between (places $cards) through (places $waypoints) → routes.
+  (entries of (places $cards)) map {
+    part ("place:" joined with (U8String of (_ $key))) is (
+      json of [json of (in cents ((_ $value) $x)), json of (in cents ((_ $value) $y))]
+    )
+  } → corners.
+  routes map {part ("route:" joined with (key of (_ $edge))) is (path of (_ $curves))} → ways.
+  DrawnPlaces [
+    $parts (parts (corners followed by ways)),
+    $middles ((Map [$key U8String, $value Point]) of (
+      routes map {(Struct [$key U8String, $value Point]) [$key (key of (_ $edge)), $value (_ $midpoint)]}
+    ))
+  ]
+}.
+
+# ---- the rest of the window ---------------------------------------------------------------------
+
+# What never changes.
+core {app part} JsonText {
+  object [
+    part "limits" is (object [
+      part "description" is (longest description),
+      part "details" is (longest details),
+      part "tag" is (longest tag),
+      part "tags" is (most tags of a node),
+      part "categoryName" is (longest category name),
+      part "categories" is (most categories),
+      part "graphName" is (longest graph name),
+      part "graphs" is (most graphs),
+      part "importBytes" is (largest import in bytes)
+    ]),
+    part "nodeWidth" is (node width),
+    part "autosaveDelay" is (autosave delay),
+    part "noticeDuration" is (notice duration),
+    part "looks" is (json of ((looks) map {
+      object [part "dash" is (_ $dash), part "marker" is (_ $marker), part "description" is (_ $description)]
+    })),
+    part "keys" is (json of ((Map [$key U8String, $value JsonText]) of (parts ((entries of (combinations)) map {
+      part (_ $key) is (_ $value)
+    })))),
+    part "shortcuts" is (json of ((shortcuts) keep {(length of (_ $shown)) greater than 0}; map {
+      object [part "keys" is (texts (_ $shown)), part "description" is (_ $description)]
+    }))
+  ]
+}.
+
+core {hint of Editor $editor} U8String {
+  document of editor → document.
+  [
+    (anchor of editor) match [$none {""}, $some {(request to connect _ in document) joined with " Esc cancels."}],
+    ((editor $editing) exists) match [
+      $true {
+        [
+          "Enter finishes editing. Past ", U8String of (longest description),
+          " characters, the first sentence stays as the description and the rest continues as details."
+        ] separated by ""
+      },
+      $false {""}
+    ],
+    (selection of editor) match [
+      $empty {"Double-click empty space to add a node · drag a node to pin it · drag the dots of a node to connect it."},
+      $node {
+        "Drag to pin it in place · drag its dots to connect a parent (above) or a child (below), or double-click them to add one · Enter to edit."
+      },
+      $edge {
+        "Choose its category in the toolbar below it · Delete removes the connection · E steps to the next one."
+      }
+    ]
+  ] → hints.
+  (first of hints where {not (_ equals "")})!
+}.
+
+core {save state of Saving $saving} Part {
+  [
+    ((saving $unreadable) exists) match [$true {["paused", "Saving paused until the saved graph is resolved"]}, $false {[]}],
+    (saving $disabled) match [$true {["disabled", "Saving disabled"]}, $false {[]}],
+    (saving $failed) match [$true {["failed", "Not saved"]}, $false {[]}],
+    (saving $waits) match [$true {["pending", "Saving…"]}, $false {["saved", "Saved on this computer"]}]
+  ] → (List of (List of U8String)) states.
+  (first of states where {(length of _) greater than 0})! → state.
+  part "save" is (object [part "state" is (state at 0), part "text" is (state at 1)])
+}.
+
+core {naming part of Editor $editor} Part {
+  part "naming" is ((editor $naming) match [
+    $none {json null},
+    $some {
+      _ → naming.
+      (naming $thing) match [
+        $graph {["graph", U8String of _]},
+        $category {["category", U8String of _]},
+        $newCategory {["newCategory", ""]}
+      ] → thing.
+      object [part "kind" is (thing at 0), part "id" is (thing at 1), part "problem" is (naming $problem)]
+    }
+  ])
+}.
+
+# The tools of the selected card, over it.
+core {node tools of Editor $editor over CardRects $cards} JsonText {
+  document of editor → document.
+  ((editor $editing) exists) or ((editor $held) exists) → busy.
+  (selected node of editor) match [
+    $none {json null},
+    $some {
+      _ → id.
+      existing node id in document → node.
+      (cards at id)! → card.
+      place on the canvas of (point (card $x) (card $y)) in (editor $viewport) → corner.
+      (node $subgraph) match [$none {nothing}, $some {(graph _ of editor) $name}] → (U8String?) subgraph.
+      busy match [
+        $true {json null},
+        $false {
+          object [
+            part "x" is (corner $x),
+            part "y" is (corner $y),
+            part "width" is ((card $width) mul ((editor $viewport) $scale)),
+            part "height" is ((card $height) mul ((editor $viewport) $scale)),
+            part "label" is (quoted (label of node)),
+            part "hasDetails" is (not ((node $details) equals "")),
+            part "connecting" is ((anchor of editor) holds id),
+            part "pinned" is ((node $pinnedPosition) exists),
+            part "subgraph" is subgraph
+          ]
+        }
+      ]
+    }
+  ]
+}.
+# The tools of the selected edge, under its middle.
+core {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $middles} JsonText {
+  document of editor → document.
+  (selected edge of editor) match [
+    $none {json null},
+    $some {
+      _ → edge.
+      place on the canvas of (middles at (key of edge))! in (editor $viewport) → place.
+      ((edge edge in document)! $category) match [$none {nothing}, $some {U8String of _}] → (U8String?) category.
+      object [
+        part "x" is (place $x),
+        part "y" is (place $y),
+        part "label" is ([
+          quoted label of (edge $source) in document, " to ", quoted label of (edge $target) in document
+        ] separated by ""),
+        part "category" is category
+      ]
+    }
+  ]
+}.
+
+# The arrow that the user draws, and why its edge is refused.
+core {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
+  optional match [
+    $none {json null},
+    $some {
+      _ → connecting.
+      connecting $edge → edge.
+      (connecting $candidate) match [
+        $some {_ → id. port of (cards at id)! on ((edge $side) match [$output {Side [$input (nothing)]}, $input {Side [$output (nothing)]}])},
+        $none {connecting $end}
+      ] → (Point?) free.
+      free match [$none {nothing}, $some {_ when (not (connecting $existing))}] → (Point?) end.
+      (cards at (edge $anchor)) match [
+        $none {json null},
+        $some {
+          port of _ on (edge $side) → fixed.
+          end match [
+            $none {json null},
+            $some {
+              _ → tip.
+              (edge $side) match [$output {curve from fixed to tip}, $input {curve from tip to fixed}] → curve.
+              object [part "path" is (path of [curve]), part "refused" is ((connecting $problem) exists)]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {port of Rect $card on Side $side} Point {
+  point ((center of card) $x) (side match [$output {(card $y) add (card $height)}, $input {card $y}])
+}.
+core {refusal part of (Connecting?) $optional in Editor $editor over CardRects $cards} JsonText {
+  optional match [
+    $none {json null},
+    $some {
+      _ → connecting.
+      (connecting $problem) match [
+        $none {json null},
+        $some {
+          _ → problem.
+          (connecting $candidate)! → candidate.
+          (cards at candidate)! → card.
+          object [
+            part "message" is (refusal of (edge of (connecting $edge) to candidate) in (document of editor) because problem),
+            part "x" is (card $x),
+            part "y" is (((card $y) add (card $height)) add 10.0)
+          ]
+        }
+      ]
+    }
+  ]
+}.
+
+# The field of the text of a node. The page has the text, and takes this one only when `forced` changes.
+core {text editor of Editor $editor} JsonText {
+  (editor $editing) match [
+    $none {json null},
+    $some {
+      _ → session.
+      document of editor → document.
+      existing node (session $id) in document → node.
+      session $caret → caret.
+      object [
+        part "id" is (U8String of (session $id)),
+        part "forced" is (session $forced),
+        part "input" is (session $input),
+        part "description" is ((session $written) $description),
+        part "details" is ((session $written) $details),
+        part "caretInDetails" is (caret $inDetails),
+        part "caret" is (caret $offset),
+        part "detailsShown" is (session $detailsShown),
+        part "truncated" is (session $truncated),
+        part "tags" is (json of ((node $tags) map {tag json _})),
+        part "known" is (texts ((tag uses in document) map {_ $tag}; keep {not ((node $tags) contains _)}))
+      ]
+    }
+  ]
+}.
+
+# How many nodes of any graph open into a graph.
+core {links to GraphId $graph in Editor $editor} NaturalNumber {
+  length of (flattened ((editor $graphs) map {
+    (((_ $history) $present) $nodes) keep {(_ $subgraph) holds graph}
+  }))
+}.
+core {summary of GraphState $graph in Editor $editor} JsonText {
+  (((graph $history) $present) $nodes) → nodes.
+  object [
+    part "id" is (U8String of (graph $id)),
+    part "name" is (graph $name),
+    part "nodes" is (length of nodes),
+    part "open" is ((editor $tabs) any {(_ $root) equals (graph $id)}),
+    part "links" is (links to (graph $id) in editor)
+  ]
+}.
+core {dialogs of Editor $editor} (List of Part) {
+  [
+    part "help" is (editor $helps),
+    part "list" is ((editor $listsGraphs) match [
+      $true {json of ((editor $graphs) map {summary of _ in editor})},
+      $false {json null}
+    ]),
+    part "deleting" is ((editor $deleting) match [
+      $none {json null},
+      $some {
+        _ → id.
+        (first of (editor $graphs) where {(_ $id) equals id}) match [$none {json null}, $some {summary of _ in editor}]
+      }
+    ]),
+    part "expanding" is ((editor $expanding) match [
+      $none {json null},
+      $some {
+        _ → expansion.
+        shown graph of editor → shown.
+        (node (expansion $node) in (document of editor)) match [
+          $none {json null},
+          $some {
+            object [
+              part "label" is (quoted (label of _)),
+              part "name" is (expansion $name),
+              part "problem" is (expansion $problem),
+              part "choices" is (json of ((editor $graphs) keep {not ((_ $id) equals shown)}; map {
+                object [
+                  part "id" is (U8String of (_ $id)),
+                  part "name" is (_ $name),
+                  part "problem" is (problem of opening into _ from editor)
+                ]
+              }))
+            ]
+          }
+        ]
+      }
+    ]),
+    part "unreadable" is ((editor $saving) $unreadable)
+  ]
+}.
+
+# The small parts, which come from the whole editor.
+core {
+  window of Editor $editor with (Connecting?) $connecting over CardRects $cards with (Map [$key U8String, $value Point]) $middles
+} Parts {
+  document of editor → document.
+  history of editor → history.
+  editor $viewport → view.
+  levels of editor → levels.
+  (anchor of editor) match [$none {nothing}, $some {request to connect _ in document}] → (U8String?) banner.
+  ((editor $focus) $place) match [
+    $none {nothing},
+    $some {_ match [$card {"node-" joined with (U8String of _)}, $tab {"graph-tab-" joined with (U8String of _)}]}
+  ] → (U8String?) focused.
+  [
+    part "app" is (app part),
+    part "viewport" is (object [
+      part "x" is (view $x),
+      part "y" is (view $y),
+      part "scale" is (json of (view $scale))
+    ]),
+    part "toolbar" is (object [
+      part "canUndo" is ((length of (history $past)) greater than 0),
+      part "canRedo" is ((length of (history $future)) greater than 0),
+      part "hasNodes" is ((length of (document $nodes)) greater than 0),
+      part "anyNodes" is ((editor $graphs) any {(length of (((_ $history) $present) $nodes)) greater than 0}),
+      part "hasPinned" is ((document $nodes) any {(_ $pinnedPosition) exists}),
+      part "zoom" is (U8String of (rounded ((view $scale) mul 100.0))!)
+    ]),
+    part "tabs" is (object [
+      part "tabs" is (json of ((editor $tabs) map {
+        object [part "id" is (U8String of (_ $root)), part "name" is ((graph (_ $root) of editor) $name)]
+      })),
+      part "active" is (U8String of (editor $activeTab)),
+      part "canCreate" is ((length of (editor $graphs)) less than (most graphs))
+    ]),
+    part "path" is (json of (levels numbered; map {
+      _ → level.
+      ((level $item) $via) match [
+          $none {nothing},
+          $some {
+            _ → id.
+            levels at ((level $index) minus 1)! → parent.
+            quoted label of id in (((graph (parent $graph) of editor) $history) $present)
+          }
+      ] → (U8String?) via.
+      object [
+        part "name" is ((graph ((level $item) $graph) of editor) $name),
+        part "via" is via
+      ]
+    })),
+    part "connecting" is (connecting exists),
+    part "panning" is ((editor $gesture) match [
+      $none {false},
+      $some {_ match [$pan {_ $moved}, $move {false}, $connect {false}, $pinch {false}]}
+    ]),
+    part "banner" is banner,
+    part "nodeTools" is (node tools of editor over cards),
+    part "edgeTools" is (edge tools of editor with middles),
+    part "arrow" is (arrow of connecting over cards),
+    part "refusal" is (refusal part of connecting in editor over cards),
+    part "editor" is (text editor of editor),
+    naming part of editor,
+    part "notices" is (json of ((editor $notices) map {
+      object [part "number" is (_ $number), part "isError" is (_ $isError), part "message" is (_ $message)]
+    })),
+    part "hint" is (hint of editor),
+    save state of (editor $saving),
+    part "saving" is (((editor $saving) $waits) match [$true {json of ((editor $saving) $change)}, $false {json null}]),
+    part "announcement" is (object [
+      part "number" is ((editor $announcement) $number),
+      part "text" is ((editor $announcement) $text)
+    ]),
+    part "focus" is (object [
+      part "number" is ((editor $focus) $number),
+      part "id" is focused
+    ])
+  ] → window.
+  parts (window followed by (dialogs of editor))
+}.
+
+# ---- answers ------------------------------------------------------------------------------------
+
+# The parts of the last answer, with what they were made from.
+Struct [
+  $content (Content?),
+  $contentParts Parts,
+  $places (Places?),
+  $drawn DrawnPlaces,
+  $window Parts
+] → View.
+core {empty view} View {
+  View [
+    $content (nothing),
+    $contentParts (parts []),
+    $places (nothing),
+    $drawn (DrawnPlaces [$parts (parts []), $middles ((Map [$key U8String, $value Point]) of [])]),
+    $window (parts [])
+  ]
+}.
+core {View $last updated to Editor $editor} View {
+  drawn cards of editor → cards.
+  connecting in editor over cards → connecting.
+  content of editor with connecting → content.
+  ((last $content) holds content) match [$true {last $contentParts}, $false {parts of content}] → contentParts.
+  places in editor of cards → places.
+  ((last $places) holds places) match [$true {last $drawn}, $false {drawn places}] → drawnPlaces.
+  View [
+    $content content,
+    $contentParts contentParts,
+    $places places,
+    $drawn drawnPlaces,
+    $window (window of editor with connecting over cards with (drawnPlaces $middles))
+  ]
+}.
+
+core {changes from Parts $before to Parts $after} (List of Part) {
+  ((entries of after) keep {_ → entry. not ((before at (entry $key)) holds (entry $value))}) map {
+    part (_ $key) is (_ $value)
+  }
+}.
+core {names gone from Parts $before to Parts $after} (List of U8String) {
+  (entries of before) map {_ $key}; keep {not ((after at _) exists)}
+}.
+# The answer to a request: the parts that changed since the last one, the names of the ones that are gone, and whether
+# the page must ask for the next step of a motion.
+core {answer from View $before to View $after of Editor $editor} JsonText {
+  [
+    ViewChange [$before (before $contentParts), $after (after $contentParts)],
+    ViewChange [$before ((before $drawn) $parts), $after ((after $drawn) $parts)],
+    ViewChange [$before (before $window), $after (after $window)]
+  ] → groups.
+  object [
+    part "changes" is (object (flattened (groups map {changes from (_ $before) to (_ $after)}))),
+    part "gone" is (texts (flattened (groups map {names gone from (_ $before) to (_ $after)}))),
+    part "moves" is ((editor $drawing) $moves)
+  ]
+}.
+Struct [$before Parts, $after Parts] → ViewChange.

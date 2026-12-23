@@ -1,0 +1,418 @@
+# What happens in the page, one event after another. An event has the name of a command and a value, and the commands
+# below tell what value each one takes. A request brings the events since the last one, with the time of the page.
+# @contract page-events
+import "json".
+import "commands.espuki".
+import "configuration.espuki" only [{zoom step}].
+import "document.espuki" only [{_ has a category _}, {_ has a node _}].
+import "example.espuki" only [{example document}].
+import "gestures.espuki".
+import "graph_commands.espuki".
+import "navigation.espuki" only [Direction].
+import "node_text.espuki" only [NodeText].
+import "state.espuki".
+import "tags.espuki" only [{no filter}].
+import "types.espuki".
+import "viewport.espuki" only [Size].
+
+# ---- values -------------------------------------------------------------------------------------
+
+core {text U8String $name in Json $value} U8String? {
+  (field name of value) match [$none {nothing}, $some {text of _}]
+}.
+core {number U8String $name in Json $value} Float64? {
+  (field name of value) match [$none {nothing}, $some {float of _}]
+}.
+core {count U8String $name in Json $value} NaturalNumber? {
+  (field name of value) match [$none {nothing}, $some {natural number of _}]
+}.
+core {truth U8String $name in Json $value} Boolean? {
+  (field name of value) match [$none {nothing}, $some {truth of _}]
+}.
+core {node in Json $value} NodeId? {(text "id" in value) match [$none {nothing}, $some {NodeId of _}]}.
+core {pair of (Float64?) $first and (Float64?) $second} Point? {
+  first match [
+    $none {nothing},
+    $some {_ → x. second match [$none {nothing}, $some {Point [$x x, $y _]}]}
+  ]
+}.
+core {place in Json $value} Point? {pair of (number "x" in value) and (number "y" in value)}.
+
+# What a press was on: its `kind`, with the identifier `id` of a card, or the `source` and the `target` of an edge.
+core {pressed thing in Json $value} PressedThing? {
+  node in value → id.
+  id match [$none {NodeId of ""}, $some {_}] → card.
+  text "source" in value → source.
+  text "target" in value → target.
+  EdgeEnds [
+    $source (NodeId of (source match [$none {""}, $some {_}])),
+    $target (NodeId of (target match [$none {""}, $some {_}]))
+  ] → edge.
+  (text "kind" in value) match [$none {""}, $some {_}] → kind.
+  [
+    thing "background" when (true) is (PressedThing [$background (nothing)]),
+    thing "edge" when ((source exists) and (target exists)) is (PressedThing [$edge edge]),
+    thing "input" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$input (nothing)])])]),
+    thing "output" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$output (nothing)])])]),
+    thing "card" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$card (nothing)])]]),
+    thing "pin" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$pin (nothing)])]]),
+    thing "subgraph" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$subgraph (nothing)])]])
+  ] → kinds.
+  (first of kinds where {((_ $kind) equals kind) and (_ $complete)}) match [$none {nothing}, $some {_ $thing}]
+}.
+Struct [$kind U8String, $complete Boolean, $thing PressedThing] → PressedKind.
+core {thing U8String $kind when Boolean $complete is PressedThing $thing} PressedKind {
+  PressedKind [$kind kind, $complete complete, $thing thing]
+}.
+
+# A card with the height that it has on the screen.
+Struct [$id NodeId, $height Float64] → MeasuredCard.
+core {measured cards in Json $value} (List of MeasuredCard)? {
+  (members of value) match [
+    $none {nothing},
+    $some {
+      flattened ((entries of _) map {
+        _ → entry.
+        (float of (entry $value)) match [
+          $none {(List of MeasuredCard) of []},
+          $some {[MeasuredCard [$id (NodeId of (entry $key)), $height _]]}
+        ]
+      })
+    }
+  ]
+}.
+
+# A pointer at a place, on a thing, which is the background for the events that do not need one. `under` is the card at
+# the place of a release.
+Struct [$pointer Integer, $place Point, $thing PressedThing, $under (NodeId?)] → Press.
+core {press in Json $value} Press? {
+  (field "pointer" of value) match [$none {nothing}, $some {integer of _}] → (Integer?) pointer.
+  place in value → place.
+  ((field "thing" of value) match [
+    $some {pressed thing in _},
+    $none {PressedThing [$background (nothing)]}
+  ]) → (PressedThing?) thing.
+  [pointer exists, place exists, thing exists] → parts.
+  (parts contains (false)) match [
+    $true {nothing},
+    $false {Press [$pointer pointer!, $place place!, $thing thing!, $under (node in value)]}
+  ]
+}.
+
+# The texts of the fields, with the caret in the description.
+Struct [$text NodeText, $caret NaturalNumber, $number NaturalNumber] → Typing.
+core {typing in Json $value} Typing? {
+  text "description" in value → description.
+  text "details" in value → details.
+  count "caret" in value → caret.
+  count "number" in value → number.
+  [description exists, details exists, caret exists, number exists] → parts.
+  (parts contains (false)) match [
+    $true {nothing},
+    $false {Typing [$text (NodeText [$description description!, $details details!]), $caret caret!, $number number!]}
+  ]
+}.
+
+#   $distance: How far the wheel went, in pixels of the canvas.
+Struct [$place Point, $distance Point, $zooms Boolean] → Wheel.
+core {wheel in Json $value} Wheel? {
+  place in value → place.
+  pair of (number "across" in value) and (number "down" in value) → distance.
+  truth "zooms" in value → zooms.
+  [place exists, distance exists, zooms exists] → parts.
+  (parts contains (false)) match [
+    $true {nothing},
+    $false {Wheel [$place place!, $distance distance!, $zooms zooms!]}
+  ]
+}.
+
+# A file that the user chose, without its text when the page did not read it because it is too large.
+Struct [$name U8String, $bytes NaturalNumber, $text (U8String?)] → ImportedFile.
+core {imported file in Json $value} ImportedFile? {
+  text "name" in value → name.
+  count "bytes" in value → bytes.
+  ((name exists) and (bytes exists)) match [
+    $true {ImportedFile [$name name!, $bytes bytes!, $text (text "text" in value)]},
+    $false {nothing}
+  ]
+}.
+
+# ---- commands -----------------------------------------------------------------------------------
+
+# An editor with what a command got from the page.
+core {with the value of Type $valueType} Type {Struct [$editor Editor, $value valueType]}.
+#   $work: What the command does. It gives nothing when it cannot use the value of the event.
+Struct [$name U8String, $work (Block [$input (with the value of (Json?)), $result (Editor?)])] → Command.
+
+core {command U8String $name does (Block [$input Editor, $result Editor]) $work} Command {
+  Command [$name name, $work {work of (_ $editor)}]
+}.
+# A command that takes a value of a type, which `read` finds in the value of the event.
+core {
+  command U8String $name reading Type $valueType with (Block [$input Json, $result (valueType?)]) $read does
+    (Block [$input (with the value of valueType), $result Editor]) $work
+} Command {
+  Command [
+    $name name,
+    $work {
+      _ → given.
+      (given $value) match [
+        $none {nothing},
+        $some {
+          (read of _) match [
+            $none {nothing},
+            $some {work of ((with the value of valueType) [$editor (given $editor), $value _])}
+          ]
+        }
+      ]
+    }
+  ]
+}.
+core {command U8String $name with a text does (Block [$input (with the value of U8String), $result Editor]) $work} Command {
+  command name reading U8String with {text of _} does work
+}.
+
+# Does something with the selected node, if there is one.
+core {Editor $editor with its selected node (Block [$input NodeId, $result Editor]) $change} Editor {
+  (selected node of editor) match [$none {editor}, $some {change of _}]
+}.
+core {Editor $editor adding a node on Side $side of the selected one} Editor {
+  editor with its selected node {editor adding a node linked by (NewEdge [$anchor _, $side side])}
+}.
+# Enter: in connect mode it chooses the selected node, and otherwise it opens the text of the node.
+core {Editor $editor entering its selected node} Editor {
+  editor with its selected node {
+    _ → id.
+    (anchor of editor) match [
+      $none {editor editing id},
+      $some {_ → anchor. (anchor equals id) match [$true {editor editing id}, $false {editor connecting anchor and id}]}
+    ]
+  }
+}.
+
+# The commands of the shortcuts (backend/shortcuts.espuki) and of the buttons, menus and dialogs.
+core {commands without a value} (List of Command) {
+  [
+    command "addNode" does {_ adding a node},
+    command "addChild" does {_ adding a node on (Side [$output (nothing)]) of the selected one},
+    command "addParent" does {_ adding a node on (Side [$input (nothing)]) of the selected one},
+    command "connect" does {_ → editor. editor with its selected node {editor connecting from _}},
+    command "togglePin" does {_ → editor. editor with its selected node {editor pinning or freeing _}},
+    command "stepConnections" does {_ stepping through connections},
+    command "openSubgraph" does {_ → editor. editor with its selected node {editor opening the subgraph of _}},
+    command "leaveSubgraph" does {_ leaving the subgraph},
+    command "edit" does {_ entering its selected node},
+    command "delete" does {_ deleting its selection},
+    command "moveUp" does {_ going (Direction [$up (nothing)])},
+    command "moveDown" does {_ going (Direction [$down (nothing)])},
+    command "moveLeft" does {_ going (Direction [$left (nothing)])},
+    command "moveRight" does {_ going (Direction [$right (nothing)])},
+    command "cancel" does {_ cancelling},
+    command "undo" does {_ undoing},
+    command "redo" does {_ redoing},
+    command "save" does {
+      _ informing "Your graph is saved automatically on this computer. Use Export to keep a copy in another file."
+    },
+    command "zoomIn" does {_ zoomed by (zoom step)},
+    command "zoomOut" does {_ zoomed by (1.0 divided by (zoom step))!},
+    command "resetZoom" does {_ zoomed by (1.0 divided by ((_ $viewport) $scale))!},
+    command "fit" does {_ fitting its graph},
+    command "help" does {(_ finishing its edit) with [$helps (true)]},
+    command "closeHelp" does {_ with [$helps (false)]},
+    command "editText" does {_ → editor. editor with its selected node {editor editing _}},
+    command "unlinkSubgraph" does {_ → editor. editor with its selected node {editor unlinking the subgraph of _}},
+    command "unpinAll" does {_ freeing every node},
+    command "stopConnecting" does {_ with [$connecting (nothing)]},
+    command "loadExample" does {_ replaced by (example document) because "Loaded the example graph."},
+    command "newGraph" does {_ starting a graph},
+    command "listGraphs" does {(_ finishing its edit) with [$listsGraphs (true)]},
+    command "closeList" does {_ with [$listsGraphs (false), $naming (nothing)]},
+    command "keepGraph" does {_ with [$deleting (nothing)]},
+    command "deleteGraph" does {_ → editor. (editor $deleting) match [$none {editor}, $some {editor deleting the graph _}]},
+    command "closeExpansion" does {_ with [$expanding (nothing)]},
+    command "nameNewCategory" does {_ with [$naming (Naming [$thing (NamedThing [$newCategory (nothing)]), $problem (nothing)])]},
+    command "stopNaming" does {_ with [$naming (nothing)]},
+    command "plainEdge" does {_ with the selected edge in (nothing)},
+    command "clearTags" does {_ with [$tagFilter (no filter)]},
+    command "removeLastTag" does {_ without its last tag},
+    command "doneEditing" does {_ done with its edit},
+    command "leaveEditing" does {_ finishing its edit},
+    command "export" does {_ exporting its graph},
+    command "exportAll" does {_ exporting every graph},
+    command "keepUnreadable" does {
+      _ → editor.
+      editor with [$work ((editor $work) followed by [FileWork [$keepUnreadable (nothing)]])]
+    },
+    command "startAnew" does {_ starting anew},
+    # The next step of a motion. The time that comes with every request is all that it needs.
+    command "frame" does {_}
+  ]
+}.
+# The commands that take the identifier of something, or a text of the user.
+core {commands with a text} (List of Command) {
+  [
+    command "focusNode" with a text does {
+      _ → given.
+      given $editor → editor.
+      NodeId of (given $value) → id.
+      (((editor $editing) exists) or ((selected node of editor) holds id)) match [
+        $true {editor},
+        $false {editor with [$selection (selection of id), $naming (nothing)]}
+      ]
+    },
+    command "chooseTab" with a text does {(_ $editor) choosing the tab (GraphId of (_ $value))},
+    command "closeTab" with a text does {(_ $editor) closing the tab (GraphId of (_ $value))},
+    command "focusTab" with a text does {
+      _ → given.
+      GraphId of (given $value) → graph.
+      ((given $editor) choosing the tab graph) focusing (FocusPlace [$tab graph])
+    },
+    command "closeFocusedTab" with a text does {
+      (_ $editor) closing the tab (GraphId of (_ $value)) → closed.
+      closed focusing (FocusPlace [$tab (closed $activeTab)])
+    },
+    command "openGraph" with a text does {
+      ((_ $editor) with [$listsGraphs (false), $naming (nothing)]) opening the graph (GraphId of (_ $value))
+    },
+    command "renameGraph" with a text does {
+      (_ $editor) with [$naming (Naming [$thing (NamedThing [$graph (GraphId of (_ $value))]), $problem (nothing)])]
+    },
+    command "askToDelete" with a text does {(_ $editor) with [$deleting (GraphId of (_ $value)), $naming (nothing)]},
+    command "renameCategory" with a text does {
+      (_ $editor) with [$naming (Naming [$thing (NamedThing [$category (CategoryId of (_ $value))]), $problem (nothing)])]
+    },
+    command "deleteCategory" with a text does {(_ $editor) without the category (CategoryId of (_ $value))},
+    command "categorizeEdge" with a text does {
+      _ → given.
+      given $editor → editor.
+      CategoryId of (given $value) → id.
+      ((document of editor) has a category id) match [$true {editor with the selected edge in id}, $false {editor}]
+    },
+    command "name" with a text does {(_ $editor) naming it (_ $value)},
+    command "expandIntoNewGraph" with a text does {(_ $editor) expanding into a new graph (_ $value)},
+    command "expandIntoGraph" with a text does {(_ $editor) expanding into the graph (GraphId of (_ $value))},
+    command "addTags" with a text does {(_ $editor) tagging (_ $value)},
+    command "removeTag" with a text does {(_ $editor) without the tag (_ $value)},
+    command "toggleTag" with a text does {(_ $editor) with the tag (_ $value) in or out of the filter}
+  ]
+}.
+# Gives the typed name to what waits for one.
+core {Editor $editor naming it U8String $text} Editor {
+  (editor $naming) match [
+    $none {editor},
+    $some {
+      (_ $thing) match [
+        $graph {editor with the graph _ renamed to text},
+        $category {editor with the category _ renamed to text},
+        $newCategory {editor with a new category text}
+      ]
+    }
+  ]
+}.
+core {Editor $editor with the tag U8String $key in or out of the filter} Editor {
+  editor $tagFilter → filter.
+  filter $keys → keys.
+  (keys contains key) match [$true {keys keep {not (_ equals key)}}, $false {keys followed by [key]}] → next.
+  editor with [$tagFilter (filter with [$keys next])]
+}.
+
+core {commands with other values} (List of Command) {
+  [
+    command "goToLevel" reading NaturalNumber with {natural number of _} does {(_ $editor) going up to the level (_ $value)},
+    command "closeNotice" reading NaturalNumber with {natural number of _} does {(_ $editor) without the notice (_ $value)},
+    command "matchAllTags" reading Boolean with {truth of _} does {
+      _ → given.
+      given $editor → editor.
+      editor with [$tagFilter ((editor $tagFilter) with [$all (given $value)])]
+    },
+    command "withoutMotion" reading Boolean with {truth of _} does {(_ $editor) with [$withoutMotion (_ $value)]},
+    command "resize" reading Point with {place in _} does {
+      _ → given.
+      (given $editor) with [$canvas (Size [$width ((given $value) $x), $height ((given $value) $y)])]
+    },
+    command "measure" reading (List of MeasuredCard) with {measured cards in _} does {
+      _ → given.
+      given $editor → editor.
+      (given $value) fold from (editor $heights) {(_ $accumulated) with ((_ $item) $id) as ((_ $item) $height)} → heights.
+      editor with [$heights heights]
+    },
+    command "type" reading Typing with {typing in _} does {
+      _ → given.
+      given $value → typed.
+      (given $editor) typing (typed $text) with the caret at (typed $caret) as the input (typed $number)
+    },
+    command "press" reading Press with {press in _} does {
+      _ → given.
+      given $value → press.
+      (given $editor) pressed by (press $pointer) at (press $place) on (press $thing)
+    },
+    command "move" reading Press with {press in _} does {
+      _ → given.
+      (given $editor) with ((given $value) $pointer) moved to ((given $value) $place)
+    },
+    command "release" reading Press with {press in _} does {
+      _ → given.
+      given $value → press.
+      (given $editor) released by (press $pointer) at (press $place) over (press $under)
+    },
+    command "losePointer" reading Press with {press in _} does {(_ $editor) losing ((_ $value) $pointer)},
+    command "doubleClick" reading Press with {press in _} does {
+      _ → given.
+      (given $editor) double clicked at ((given $value) $place) on ((given $value) $thing)
+    },
+    command "wheel" reading Wheel with {wheel in _} does {
+      _ → given.
+      given $editor → editor.
+      given $value → wheel.
+      (wheel $zooms) match [
+        $true {editor zoomed by the wheel at (wheel $place) by ((wheel $distance) $y)},
+        $false {editor scrolled by ((wheel $distance) $x) and ((wheel $distance) $y)}
+      ]
+    },
+    command "import" reading ImportedFile with {imported file in _} does {
+      _ → given.
+      given $value → file.
+      (given $editor) importing the file (file $name) of (file $bytes) bytes with (file $text)
+    }
+  ]
+}.
+
+core {commands} (Map [$key U8String, $value Command]) {
+  (((commands without a value) followed by (commands with a text)) followed by (commands with other values)) fold from
+    ((Map [$key U8String, $value Command]) of []) {(_ $accumulated) with ((_ $item) $name) as (_ $item)}
+}.
+
+# ---- requests -----------------------------------------------------------------------------------
+
+core {invalid event because U8String $reason} (Validated of Editor) {
+  (Validated of Editor) [$invalid (ValidationError [$message reason])]
+}.
+core {Editor $editor after the event Json $event} (Validated of Editor) {
+  (text "name" in event) match [$none {""}, $some {_}] → name.
+  ((commands) at name) match [
+    $none {invalid event because (["There is no event `", name, "`."] separated by "")},
+    $some {
+      ((_ $work) of ((with the value of (Json?)) [$editor editor, $value (field "value" of event)])) match [
+        $none {invalid event because (["The event `", name, "` cannot use the value that it got."] separated by "")},
+        $some {(Validated of Editor) [$valid (_ settled)]}
+      ]
+    }
+  ]
+}.
+
+# The editor after the events of a request, `{"now": milliseconds, "events": [{"name": text, "value": any}, ...]}`. When
+# one of them is not valid, none of them happens.
+core {Editor $editor after the request Json $request} (Validated of Editor) {
+  number "now" in request → now.
+  (field "events" of request) match [$none {nothing}, $some {items of _}] → ((List of Json)?) events.
+  ((now exists) and (events exists)) match [
+    $false {invalid event because "A request needs its time and a list of events."},
+    $true {
+      (Validated of Editor) [$valid (editor with [$now now!])] → start.
+      events! fold from start {
+        _ → step.
+        (step $accumulated) match [$invalid {step $accumulated}, $valid {_ after the event (step $item)}]
+      }
+    }
+  ]
+}.
