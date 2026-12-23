@@ -1,6 +1,6 @@
 # Tests of backend/format.espuki: the files of every version open, and wrong ones say where the problem is.
 import "algorithms" only [{_ repeated _}].
-import "../backend/document.espuki" only [{_ with _ fixed at _}, {_ with _ opening _}, {_ with _ tagged _}].
+import "../backend/document.espuki" only [{_ with _ fixed at _}, {_ with _ opening _}].
 import "../backend/edge_routes.espuki" only [{point _ _}].
 import "../backend/example.espuki" only [{example document}].
 import "../backend/format.espuki" only [{text of _}, {workspace from _ called _}, {workspace from _}].

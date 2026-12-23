@@ -3,11 +3,10 @@
 import "json".
 import "math".
 import "algorithms" only [{_ repeated _}, {_ starts with _}].
-import "../backend/commands.espuki" only [{edge between _ and _ in _}].
 import "../backend/configuration.espuki".
 import "../backend/document.espuki".
-import "../backend/edge_routes.espuki" only [{point _ _}, CardRects].
-import "../backend/events.espuki" only [{_ after the request _}, {commands}].
+import "../backend/edge_routes.espuki" only [{point _ _}].
+import "../backend/events.espuki" only [{commands}].
 import "../backend/format.espuki" only [{text of _}].
 import "../backend/navigation.espuki" only [{center of _}].
 import "../backend/saving.espuki".
@@ -16,7 +15,6 @@ import "../backend/state.espuki".
 import "../backend/storage.espuki" only [FileContent].
 import "../backend/types.espuki".
 import "../backend/unicode.espuki" only [{units of _}].
-import "../backend/view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}, View].
 import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
 import "checks.espuki".
 import "user.espuki".

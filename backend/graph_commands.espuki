@@ -2,10 +2,10 @@
 # and bring in graphs from a file or from another window of the app.
 import "commands.espuki" only [{_ finishing its edit}, {_ refusing the name because _}].
 import "configuration.espuki" only [{largest import in bytes}, {most graphs}].
-import "document.espuki" only [{_ has a node _}, {_ with _ opening _}, {existing node _ in _}, {node _ in _}].
+import "document.espuki" only [{_ has a node _}, {_ with _ opening _}, {node _ in _}].
 import "format.espuki".
 import "history.espuki".
-import "program_graphs.espuki" only [{graph for _ in _ under _}, ProgramPlaces].
+import "program_graphs.espuki" only [{graph for _ in _ under _}].
 import "state.espuki".
 import "tags.espuki" only [{no filter}].
 import "types.espuki".

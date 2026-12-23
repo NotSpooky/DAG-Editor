@@ -22,7 +22,6 @@ import "programs.espuki" only [
 import "saving.espuki".
 import "state.espuki".
 import "storage.espuki".
-import "types.espuki".
 import "view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}, View].
 
 #   $view: What the page shows.

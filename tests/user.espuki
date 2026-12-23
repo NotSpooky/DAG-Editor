@@ -2,13 +2,13 @@
 import "json".
 import "math".
 import "../backend/document.espuki" only [{node _ in _}, {edge _ in _}].
-import "../backend/edge_routes.espuki" only [{point _ _}, CardRects].
+import "../backend/edge_routes.espuki" only [{point _ _}].
 import "../backend/events.espuki" only [{_ after the request _}].
 import "../backend/navigation.espuki" only [{center of _}].
 import "../backend/state.espuki".
 import "../backend/types.espuki".
 import "../backend/unicode.espuki" only [{units of _}].
-import "../backend/view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}, View].
+import "../backend/view.espuki" only [{_ updated to _}, {answer from _ to _ of _}, {empty view}].
 import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
 
 # ---- what a user does ---------------------------------------------------------------------------

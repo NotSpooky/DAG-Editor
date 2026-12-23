@@ -1,6 +1,5 @@
 # What the test programs share: a result for each test, and the report that fails the program when a test failed.
 import "math".
-import "algorithms" only [{pairs of _ and _}].
 
 # A test by the behavior that it checks, with what it found when it failed.
 Struct [$name U8String, $problem U8String?] → TestResult.

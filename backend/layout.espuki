@@ -13,7 +13,12 @@ import "algorithms" only [{_ repeated _}, {runs of _ where _}, {boundary in _ wh
 import "math".
 import "configuration.espuki".
 import "edge_routes.espuki" only [
-  {curve from _ to _ stays _ away from _}, {half of _}, {middle of _}, {point _ _}, CardRects, EdgeWaypoints, Waypoint
+  {curve from _ to _ stays _ away from _},
+  {half of _},
+  {middle of _},
+  {point _ _},
+  EdgeWaypoints,
+  Waypoint
 ].
 import "order.espuki" only [{order of _ among _}, {targets of _ among _}, Link].
 import "types.espuki".

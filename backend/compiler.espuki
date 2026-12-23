@@ -2,7 +2,7 @@
 # dialog of the system to choose a file. Both run while the user goes on, in async blocks of backend/main.espuki.
 import "algorithms" only [{_ starts with _}].
 import "c".
-import "program_source.espuki" only [{program in _}, ProgramSource].
+import "program_source.espuki" only [{program in _}].
 import "programs.espuki" only [ChosenFile, ProgramOutcome, ProgramReading].
 import "state.espuki" only [{no texts}, FileTexts].
 import "storage.espuki" only [

@@ -4,7 +4,7 @@
 import "json".
 import "commands.espuki".
 import "configuration.espuki" only [{zoom step}].
-import "document.espuki" only [{_ has a category _}, {_ has a node _}].
+import "document.espuki" only [{_ has a category _}].
 import "example.espuki" only [{example document}].
 import "gestures.espuki".
 import "graph_commands.espuki".

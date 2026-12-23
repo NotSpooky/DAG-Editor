@@ -4,7 +4,6 @@
 import "math".
 import "commands.espuki".
 import "configuration.espuki" only [{drag threshold}].
-import "document.espuki" only [{_ has a node _}].
 import "edge_routes.espuki" only [{half of _}, {point _ _}].
 import "graph_commands.espuki" only [{_ opening the subgraph of _}].
 import "navigation.espuki" only [{distance across _ and _}, {node at _ among _ with _}].

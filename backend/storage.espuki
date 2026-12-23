@@ -1,7 +1,7 @@
 # The file with the graphs, in the folder of the user's data, and the files that the user exports to the downloads. A
 # save writes a new file and then puts it in the place of the old one, so a failure never leaves half of the graphs.
 import "c".
-import "streams" only [{all bytes of _}, {message of _}, {outcome of _}, {text from _}].
+import "streams" only [{all bytes of _}, {message of _}, {text from _}].
 import "configuration.espuki" only [{folder name}, {recent programs file name}, {workspace file name}].
 
 core {file system} CLibrary {CLibrary [$name "c", $headers ["stdio.h", "sys/stat.h"]]}.

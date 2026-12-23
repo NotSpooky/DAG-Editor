@@ -9,7 +9,11 @@ import "document.espuki" only [{node _ in _}].
 import "graph_commands.espuki" only [{_ choosing the tab _}, {_ opening the graph _}, {_ showing after _}, {_ with its tabs settled}].
 import "history.espuki".
 import "program_graphs.espuki" only [
-  {_ cut to _}, {graph for _ in _ under _}, {places of _ under _ called _}, {program name in _}, ProgramPlace, ProgramPlaces
+  {_ cut to _},
+  {graph for _ in _ under _},
+  {places of _ under _ called _},
+  {program name in _},
+  ProgramPlace
 ].
 import "program_source.espuki" only [ProgramSource].
 import "state.espuki".
