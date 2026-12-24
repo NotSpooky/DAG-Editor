@@ -53,7 +53,7 @@ core {NodeId $start reaches NodeId $end in GraphDocument $document} Boolean {
       $some {found with (edge $source) as (_ followed by [edge $target])}
     ]
   } → children.
-  ((nodes reached from [start] through children with ((Map [$key NodeId, $value Boolean]) of [[$key start, $value (true)]])) at end) match [
+  ((nodes reached from [start] through children with ((Map [$key NodeId, $value Boolean]) of [[$key start, $value true]])) at end) match [
     $none {false},
     $some {_}
   ]
@@ -72,7 +72,7 @@ core {
         step $item → id.
         ((state $all) at id) match [
           $some {state},
-          $none {ReachedNodes [$new ((state $new) followed by [id]), $all ((state $all) with id as (true))]}
+          $none {ReachedNodes [$new ((state $new) followed by [id]), $all ((state $all) with id as true)]}
         ]
       } → state.
       nodes reached from (state $new) through children with (state $all)
@@ -87,15 +87,15 @@ Sum [$selfLoop Nothing, $duplicate Nothing, $cycle Nothing, $edgeLimit Nothing] 
 core {problem of connecting EdgeEnds $edge in GraphDocument $document} ConnectionProblem? {
   assert ((document has a node (edge $source)) and (document has a node (edge $target))) because "The graph must have both nodes of the edge.".
   ((edge $source) equals (edge $target)) match [
-    $true {ConnectionProblem [$selfLoop (nothing)]},
+    $true {ConnectionProblem [$selfLoop nothing]},
     $false {
       (document has an edge edge) match [
-        $true {ConnectionProblem [$duplicate (nothing)]},
+        $true {ConnectionProblem [$duplicate nothing]},
         $false {
           ((edge $target) reaches (edge $source) in document) match [
-            $true {ConnectionProblem [$cycle (nothing)]},
+            $true {ConnectionProblem [$cycle nothing]},
             $false {((length of (document $edges)) at least (most edges)) match [
-              $true {ConnectionProblem [$edgeLimit (nothing)]},
+              $true {ConnectionProblem [$edgeLimit nothing]},
               $false {nothing}
             ]}
           ]
@@ -112,16 +112,16 @@ core {GraphDocument $document with a node NodeId $id saying NodeText $text} Grap
     $id id,
     $description (text $description),
     $details (text $details),
-    $pinnedPosition (nothing),
+    $pinnedPosition nothing,
     $tags [],
-    $subgraph (nothing)
+    $subgraph nothing
   ] → node.
   document with [$nodes ((document $nodes) followed by [checked text of node])]
 }.
 
 core {GraphDocument $document with an edge EdgeEnds $edge} GraphDocument {
   assert (not ((problem of connecting edge in document) exists)) because "The new edge must keep the graph without cycles, without repeated edges and within its limit.".
-  GraphEdge [$source (edge $source), $target (edge $target), $category (nothing)] → new.
+  GraphEdge [$source (edge $source), $target (edge $target), $category nothing] → new.
   document with [$edges ((document $edges) followed by [new])]
 }.
 core {GraphDocument $document without the edge EdgeEnds $edge} GraphDocument {
@@ -170,7 +170,7 @@ core {GraphDocument $document with NodeId $id opening (GraphId?) $graph} GraphDo
   document with id changed by {_ with [$subgraph graph]}
 }.
 core {GraphDocument $document with no fixed node} GraphDocument {
-  document with [$nodes ((document $nodes) map {_ with [$pinnedPosition (nothing)]})]
+  document with [$nodes ((document $nodes) map {_ with [$pinnedPosition nothing]})]
 }.
 
 # ---- categories ---------------------------------------------------------------------------------

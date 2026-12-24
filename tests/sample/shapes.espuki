@@ -1,10 +1,10 @@
 # The part of the sample that computes.
 
 # How many letters the words have.
-core {total of (Validated of (List of U8String)) $words} NaturalNumber {
+core {total of (Result of (List of U8String)) $words} NaturalNumber {
   words match [
-    $invalid {0},
-    $valid {_ fold from (NaturalNumber of 0) {((_ $accumulated) plus (length of (_ $item)))!}}
+    $failed {0},
+    $succeeded {_ fold from 0 {((_ $accumulated) plus (length of (_ $item)))!}}
   ]
 }.
 

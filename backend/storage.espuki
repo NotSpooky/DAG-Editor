@@ -1,6 +1,9 @@
 # The file with the graphs, in the folder of the user's data, and the files that the user exports to the downloads. A
 # save writes a new file and then puts it in the place of the old one, so a failure never leaves half of the graphs.
+import "results" only [{succeeded with _}].
 import "c".
+import "files" only [{write _ to file _}].
+import "programs" only [{run _ with arguments _ and input _}, ProgramResult].
 import "streams" only [{all bytes of _}, {message of _}, {text from _}].
 import "configuration.espuki" only [{folder name}, {recent programs file name}, {workspace file name}].
 
@@ -13,19 +16,19 @@ core {file path U8String $path} FilePath {FilePath of path}.
 
 # The folders of the user: the home, and the one for the data of programs when the system has another than the usual one.
 Struct [$home U8String, $data (U8String?)] → UserFolders.
-input {folders of the user} (Validated of UserFolders) {
+input {folders of the user} (Result of UserFolders) {
   environment variable "HOME" → home.
   environment variable "XDG_DATA_HOME" → data.
   user folders from home and data
 }.
-core {user folders from (U8String?) $home and (U8String?) $data} (Validated of UserFolders) {
+core {user folders from (U8String?) $home and (U8String?) $data} (Result of UserFolders) {
   home match [
-    $none {(Validated of UserFolders) [$invalid (ValidationError [$message "The variable HOME must have the folder of the user."])]},
+    $none {[$failed (ValidationError [$message "The variable HOME must have the folder of the user."])]},
     $some {
       _ → folder.
       # The standard of these folders ignores a path that does not start at the root.
       (data match [$none {nothing}, $some {_ when absolute}]) → (U8String?) dataFolder.
-      (Validated of UserFolders) [$valid (UserFolders [$home folder, $data dataFolder])]
+      [$succeeded (UserFolders [$home folder, $data dataFolder])]
     }
   ]
 }.
@@ -52,19 +55,18 @@ core {new version of U8String $path} U8String {path joined with ".new"}.
 
 # ---- system calls -------------------------------------------------------------------------------
 
-core {c value Type $value as (value) $given} (Validated of value) {(Validated of value) [$valid given]}.
-input {made folder U8String $path} (Validated of (integer32)) {
-  c value (integer32) as (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving (integer32))
+input {made folder U8String $path} (Result of integer32) {
+  succeeded with (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving integer32)
 }.
 # The permissions 0700.
-core {private folder} (natural32) {448}.
-input {renamed U8String $path as U8String $newPath} (Validated of (integer32)) {
-  c value (integer32) as (
-    call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving (integer32)
+core {private folder} natural32 {448}.
+input {renamed U8String $path as U8String $newPath} (Result of integer32) {
+  succeeded with (
+    call "rename" of (file system) with [bytes of terminated text path, bytes of terminated text newPath] giving integer32
   )
 }.
 
-shell {Type $value from (Validated of value) $given} value {given match [$valid {_}, $invalid {throw (_ $message)}]}.
+shell {Type $value from (Result of value) $given} value {given match [$succeeded {_}, $failed {throw (_ $message)}]}.
 core {(Bounded [$minimum -2147483648, $maximum 2147483647]) $result is success} Boolean {result equals 0}.
 
 # Makes the folders that do not exist. When the system refuses one, the save that needs it tells why.
@@ -73,14 +75,14 @@ shell {make the folders (List of U8String) $folders} Nothing {
     $none {},
     $some {
       # The system also refuses a folder that exists already.
-      (made folder _) match [$valid {}, $invalid {throw (_ $message)}].
+      (made folder _) match [$succeeded {}, $failed {throw (_ $message)}].
       make the folders (rest of folders)
     }
   ].
 }.
 core {rest of (List of U8String) $folders} (List of U8String) {folders without first 1}.
 shell {rename U8String $path as U8String $newPath} Nothing {
-  (integer32) from (renamed path as newPath) → result.
+  integer32 from (renamed path as newPath) → result.
   (result is success) match [$true {}, $false {throw (refused renaming of path as newPath)}].
 }.
 core {refused renaming of U8String $path as U8String $newPath} U8String {
@@ -101,7 +103,7 @@ core {lines of (List of U8String) $lines} U8String {lines separated by "\n"}.
 core {refused reading SystemError $problem} FileContent {
   # ENOENT.
   ((problem $code) match [$none {false}, $some {_ equals 2}]) match [
-    $true {FileContent [$missing (nothing)]},
+    $true {FileContent [$missing nothing]},
     $false {FileContent [$problem (message of problem)]}
   ]
 }.
@@ -113,7 +115,7 @@ shell {content of U8String $path} FileContent {
       all bytes of stream → bytes.
       close stream; match [
         $failed {refused reading _},
-        $succeeded {bytes match [$invalid {refused reading _}, $valid {(text from _) in path}]}
+        $succeeded {bytes match [$failed {refused reading _}, $succeeded {(text from _) in path}]}
       ]
     }
   ]
@@ -121,15 +123,14 @@ shell {content of U8String $path} FileContent {
 
 # Puts a text in a file as one step.
 shell {save U8String $text to U8String $path} Nothing {
-  write text to file (file path (new version of path)).
+  write text to file (file path (new version of path)); match [$failed {throw (message of _)}, $succeeded {nothing}].
   rename (new version of path) as path.
 }.
 
 # ---- downloads ----------------------------------------------------------------------------------
 
-input {folder of the downloads} (Validated of ProgramResult) {
-  run (file path "xdg-user-dir") with arguments ["DOWNLOAD"] and input "" → result.
-  c value ProgramResult as result
+input {folder of the downloads} (Result of ProgramResult or SystemError) {
+  run (file path "xdg-user-dir") with arguments ["DOWNLOAD"] and input ""
 }.
 # The folder that the system has for downloads. A system without that program has them in the usual one.
 core {downloads in ProgramResult $result or U8String $usual} U8String {
@@ -138,10 +139,10 @@ core {downloads in ProgramResult $result or U8String $usual} U8String {
 }.
 core {(U8String?) $text exists} Boolean {text match [$none {false}, $some {true}]}.
 shell {downloads of UserFolders $user} U8String {
-  try {
-    ProgramResult from (folder of the downloads) → result.
-    downloads in result or (usual downloads of user)
-  } catch {usual downloads of user}
+  folder of the downloads; match [
+    $succeeded {downloads in _ or (usual downloads of user)},
+    $failed {usual downloads of user}
+  ]
 }.
 core {usual downloads of UserFolders $user} U8String {(user $home) slash "Downloads"}.
 
@@ -171,7 +172,7 @@ core {after NaturalNumber $number} NaturalNumber {(number plus 1)!}.
 
 # ---- time ---------------------------------------------------------------------------------------
 
-input {time in nanoseconds} (Validated of Integer) {c value Integer as (current time in nanoseconds)}.
+input {time in nanoseconds} (Result of Integer) {succeeded with (current time in nanoseconds)}.
 # The date of a time in the calendar of Greenwich, such as `2026-01-31`. The years of the computation start in March, so
 # that the day that some years add is their last one, and 719468 is the days from March 1 of the year 0 to 1970.
 core {date of Integer $nanoseconds} U8String {

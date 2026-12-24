@@ -1,21 +1,24 @@
 # The programs that the app starts: the Espuki compiler, which reads the programs of the user, and zenity, which has the
 # dialog of the system to choose a file. Both run while the user goes on, in async blocks of backend/main.espuki.
+import "results" only [{succeeded with _}].
 import "algorithms" only [{_ starts with _}].
 import "c".
+import "files" only [{read file _}].
 import "program_source.espuki" only [{program in _}].
+import "programs" only [{run _ with arguments _ and input _}, ProgramResult].
 import "programs.espuki" only [ChosenFile, ProgramOutcome, ProgramReading].
 import "state.espuki" only [{no texts}, FileTexts].
 import "storage.espuki" only [
-  {_ from _}, {_ slash _}, {c value _ as _}, {file path _}, {rest of _}, UserFolders
+  {_ from _}, {_ slash _}, {file path _}, {rest of _}, UserFolders
 ].
-import "types.espuki" only [{_ holds _}].
+import "streams" only [{message of _}].
 import "unicode.espuki" only [{trimmed _}].
 
 # ---- the compiler -------------------------------------------------------------------------------
 
 # The variable of the environment that has the path of the compiler, for one that is not in the PATH.
 core {compiler variable} U8String {"ESPUKI"}.
-input {given compiler} (Validated of (U8String?)) {c value (U8String?) as (environment variable (compiler variable))}.
+input {given compiler} (Result of (U8String?)) {succeeded with (environment variable (compiler variable))}.
 core {compiler (U8String?) $given} U8String {given match [$none {"espuki"}, $some {_}]}.
 
 core {full path of U8String $path for UserFolders $user} U8String {
@@ -24,14 +27,17 @@ core {full path of U8String $path for UserFolders $user} U8String {
     $false {path}
   ]
 }.
-input {answer of U8String $program with (List of U8String) $arguments} (Validated of ProgramResult) {
-  c value ProgramResult as (run (file path program) with arguments arguments and input "")
+input {answer of U8String $program with (List of U8String) $arguments} (Result of ProgramResult or SystemError) {
+  run (file path program) with arguments arguments and input ""
+}.
+core {ProgramResult $result ended with NaturalNumber $status} Boolean {
+  (result $end) match [$exited {_ equals status}, $stopped {false}]
 }.
 core {arguments to read U8String $path} (List of U8String) {["graph", "--json", path]}.
 core {outcome of ProgramResult $result} ProgramOutcome {
-  ((result $status) holds 0) match [
+  (result ended with 0) match [
     $true {
-      (program in (result $output)) match [$valid {ProgramOutcome [$read _]}, $invalid {ProgramOutcome [$failed (_ $message)]}]
+      (program in (result $output)) match [$succeeded {ProgramOutcome [$read _]}, $failed {ProgramOutcome [$failed (_ $message)]}]
     },
     $false {
       trimmed (result $errors) → problems.
@@ -49,14 +55,14 @@ core {missing compiler U8String $compiler because U8String $reason} ProgramOutco
   ] separated by "")]
 }.
 
-input {text of the file U8String $path} (Validated of U8String) {c value U8String as (read file (file path path))}.
+input {text of the file U8String $path} (Result of U8String or SystemError) {read file (file path path)}.
 # The texts of some files after the ones of others. A file that cannot be read has none, and the compiler tells about it.
 shell {texts of (List of U8String) $paths after FileTexts $found} FileTexts {
   (first of paths) match [
     $none {found},
     $some {
       _ → path.
-      try {found with (U8String from (text of the file path)) at path} catch {found} → more.
+      (text of the file path) match [$succeeded {found with _ at path}, $failed {found}] → more.
       texts of (rest of paths) after more
     }
   ]
@@ -65,7 +71,7 @@ core {FileTexts $found with U8String $text at U8String $path} FileTexts {FileTex
 core {(List of U8String) $files are still FileTexts $known as FileTexts $current} Boolean {
   ((length of files) greater than 0) and (((length of (entries of current)) equals (length of files)) and (current equals known))
 }.
-core {unchanged} ProgramOutcome {ProgramOutcome [$unchanged (nothing)]}.
+core {unchanged} ProgramOutcome {ProgramOutcome [$unchanged nothing]}.
 core {reading of U8String $path with FileTexts $texts giving ProgramOutcome $outcome} ProgramReading {
   ProgramReading [$path path, $texts texts, $outcome outcome]
 }.
@@ -78,13 +84,13 @@ shell {
   # The files that change while the compiler works are other ones for the next reading.
   texts of files after (no texts) → texts.
   (files are still known as texts) match [
-    $true {reading of path with texts giving (unchanged)},
+    $true {reading of path with texts giving unchanged},
     $false {
       compiler ((U8String?) from (given compiler)) → name.
-      try {
-        ProgramResult from (answer of name with (arguments to read (full path of path for user))) → result.
-        reading of path with texts giving (outcome of result)
-      } catch {reading of path with texts giving (missing compiler name because (_ $message))}
+      answer of name with (arguments to read (full path of path for user)); match [
+        $succeeded {reading of path with texts giving (outcome of _)},
+        $failed {reading of path with texts giving (missing compiler name because (message of _))}
+      ]
     }
   ]
 }.
@@ -96,13 +102,13 @@ core {dialog arguments} (List of U8String) {
 }.
 core {file chosen in ProgramResult $result} ChosenFile {
   (result $output) split by "\n"; _ at 0 → path.
-  (result $status) holds 0 → succeeded.
+  result ended with 0 → succeeded.
   # zenity gives 1 when the user cancels its dialog.
   (succeeded and (not (path equals ""))) match [
     $true {ChosenFile [$chosen path]},
     $false {
-      (succeeded or ((result $status) holds 1)) match [
-        $true {ChosenFile [$cancelled (nothing)]},
+      (succeeded or (result ended with 1)) match [
+        $true {ChosenFile [$cancelled nothing]},
         $false {ChosenFile [$failed ("The dialog to choose a file failed. Write the path here. The reason: " joined with (trimmed (result $errors)))]}
       ]
     }
@@ -112,15 +118,15 @@ core {missing dialog because U8String $reason} ChosenFile {
   ChosenFile [$failed ("The button Browse needs the program zenity. Install it, or write the path here. The reason: " joined with reason)]
 }.
 shell {file that the user chooses} ChosenFile {
-  try {
-    ProgramResult from (answer of "zenity" with (dialog arguments)) → result.
-    file chosen in result
-  } catch {missing dialog because (_ $message)}
+  answer of "zenity" with (dialog arguments); match [
+    $succeeded {file chosen in _},
+    $failed {missing dialog because (message of _)}
+  ]
 }.
 
 # ---- the end ------------------------------------------------------------------------------------
 
 core {system} CLibrary {CLibrary [$name "c", $headers ["stdlib.h"]]}.
 # Ends the app at once. The end of `main` would wait for a compiler or a dialog that still runs.
-shell {end the app} Nothing {call "exit" of (system) with [success]}.
-core {success} (integer32) {0}.
+shell {end the app} Nothing {call "exit" of system with [success]}.
+core {success} integer32 {0}.

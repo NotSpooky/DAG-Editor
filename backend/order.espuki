@@ -15,7 +15,7 @@ Sum [
   $empty Nothing,
   $part (Struct [$least NaturalNumber, $rank NaturalNumber, $left Waiting, $right Waiting])
 ] → Waiting.
-core {nothing waits} Waiting {Waiting [$empty (nothing)]}.
+core {nothing waits} Waiting {Waiting [$empty nothing]}.
 core {rank of Waiting $heap} NaturalNumber {heap match [$empty {0}, $part {_ $rank}]}.
 core {NaturalNumber $least over Waiting $first and Waiting $second} Waiting {
   ((rank of first) at least (rank of second)) match [

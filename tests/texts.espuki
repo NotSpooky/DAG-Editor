@@ -75,9 +75,9 @@ core {results} (List of TestResult) {
     test "should count a tag once for each node when the spellings differ" expects "alpha alpha 2, zeta Zeta 1" and finds (
       (tag uses in (tagged [first, ["ALPHA"], []])) map {[_ $key, _ $tag, U8String of (_ $count)] separated by " "}; separated by ", "
     ),
-    test "should show a node when it has any tag of a filter for any" holds (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all (false)])),
+    test "should show a node when it has any tag of a filter for any" holds (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all false])),
     test "should hide a node when it lacks a tag of a filter for all" holds (
-      not (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all (true)]))
+      not (["Design", "urgent"] match (TagFilter [$keys ["design", "launch"], $all true]))
     ),
     test "should show every node when the filter has no tags" holds (((List of U8String) of []) match (no filter)),
     test "should give the same color when two spellings are the same tag" expects (U8String of (hue of the tag "design")) and finds
@@ -87,4 +87,4 @@ core {results} (List of TestResult) {
     )
   ]
 }.
-shell {main} Nothing {report (results)}.
+shell {main} Nothing {report results}.

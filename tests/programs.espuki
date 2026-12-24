@@ -1,7 +1,10 @@
 # Tests of the graphs that show Espuki programs: what the compiler tells becomes graphs, the user goes through them
 # without changing them, and they follow the program when it changes. The variable SAMPLE_GRAPHS has the path of what
 # `espuki graph --json` writes about tests/sample/main.espuki (tests/run.sh).
+import "files" only [{read file _}].
 import "json".
+import "programs" only [ProgramResult].
+import "streams" only [{message of _}].
 import "../backend/compiler.espuki" only [{file chosen in _}].
 import "../backend/events.espuki" only [{commands}].
 import "../backend/order.espuki" only [{order of _ among _}].
@@ -16,15 +19,15 @@ import "user.espuki".
 
 core {path} U8String {"/home/ana/sample/main.espuki"}.
 core {source in U8String $text} ProgramSource {
-  (program in text) match [$invalid {nothing}, $valid {_}] → (ProgramSource?) source.
+  (program in text) match [$failed {nothing}, $succeeded {_}] → (ProgramSource?) source.
   source!
 }.
-core {reading ProgramOutcome $outcome} ProgramReading {ProgramReading [$path (path), $texts (no texts), $outcome outcome]}.
+core {reading ProgramOutcome $outcome} ProgramReading {ProgramReading [$path path, $texts (no texts), $outcome outcome]}.
 core {read U8String $text} ProgramReading {reading (ProgramOutcome [$read (source in text)])}.
 core {failed U8String $message} ProgramReading {reading (ProgramOutcome [$failed message])}.
 core {Editor $editor receiving ProgramReading $reading} Editor {(editor after reading) settled; _ measured}.
-core {asking} Editor {(start) doing "askForProgram"; _ telling "openProgram" about (path)}.
-core {opened U8String $text} Editor {(asking) receiving (read text)}.
+core {asking} Editor {start doing "askForProgram"; _ telling "openProgram" about path}.
+core {opened U8String $text} Editor {asking receiving (read text)}.
 
 core {Editor $editor entering U8String $card} Editor {
   editor doing "doubleClick" with (pointer at (middle of (named card in editor) in editor) on (part "card" of (named card in editor)) over "");
@@ -68,30 +71,30 @@ core {opening tests U8String $text} (List of TestResult) {
       test "reading" expects "" and finds ("reading" of editor as text)
     ],
     test "should_ask_for_a_whole_path" with [
-      test "problem" holds (("problem" in "programChoice" of ((start) telling "openProgram" about "main.espuki")) starts "Give the whole path"),
-      test "work" holds ((length of (((start) telling "openProgram" about "main.espuki") $work)) equals 0),
-      test "home" holds ((length of (((start) telling "openProgram" about " ~/main.espuki") $work)) equals 1)
+      test "problem" holds (("problem" in "programChoice" of (start telling "openProgram" about "main.espuki")) starts "Give the whole path"),
+      test "work" holds ((length of ((start telling "openProgram" about "main.espuki") $work)) equals 0),
+      test "home" holds ((length of ((start telling "openProgram" about " ~/main.espuki") $work)) equals 1)
     ],
     test "should_read_a_program_once_when_the_user_opens_it_twice" with [
-      test "waiting" holds ((length of ((waiting telling "openProgram" about (path)) $work)) equals (length of (waiting $work))),
-      test "tab" expects (tabs of editor) and finds (tabs of (editor telling "openProgram" about (path)))
+      test "waiting" holds ((length of ((waiting telling "openProgram" about path) $work)) equals (length of (waiting $work))),
+      test "tab" expects (tabs of editor) and finds (tabs of (editor telling "openProgram" about path))
     ],
     test "should_tell_why_a_program_cannot_be_shown_and_try_again" with [
       test "message" expects "main.espuki:1:1: error: No." and finds ("message" in "programFailure" of refused),
       test "tabs" expects "Untitled graph" and finds (tabs of refused),
       test "again" expects "Untitled graph, sample/main.espuki" and finds (
-        tabs of ((refused telling "openProgram" about (path)) receiving (read text))
+        tabs of ((refused telling "openProgram" about path) receiving (read text))
       )
     ],
     test "should_ignore_a_reading_when_the_user_closed_the_program" expects "Untitled graph" and finds (
       tabs of ((editor doing "closeFocusedTab" with ((json of (U8String of (editor $activeTab))) $text)) receiving (read text))
     ),
     test "should_remember_the_last_programs_once_each" expects "/home/ana/sample/main.espuki, /b, /a" and finds (
-      (((asking) that opened ["/b", "/home/ana/sample/main.espuki", "/a"]) receiving (read text)) $programs; _ $recent; separated by ", "
+      ((asking that opened ["/b", "/home/ana/sample/main.espuki", "/a"]) receiving (read text)) $programs; _ $recent; separated by ", "
     ),
     test "should_refuse_what_is_not_an_answer_of_the_compiler" holds (
       ["", "{}", "null\n{}", text joined with "\nnull", text with "\"imports\":[7]" for "\"imports\":[1]"] all {
-        (program in _) match [$invalid {true}, $valid {false}]
+        (program in _) match [$failed {true}, $succeeded {false}]
       }
     )
   ]
@@ -105,11 +108,11 @@ core {graph tests U8String $text} (List of TestResult) {
   opened text; _ entering "main.espuki" → functions.
   functions entering "main" → body.
   opened text; _ entering "shapes.espuki" → shapes.
-  shapes entering "total of (Validated of (List of U8String))" → total.
+  shapes entering "total of (Result of (List of U8String))" → total.
   [
     test "should_go_from_a_file_to_its_functions_to_their_values_and_to_the_functions_that_they_call" with [
       test "functions" expects "line NaturalNumber | given arguments | accepted (List of U8String) | main" and finds (cards in functions),
-      test "way" expects "sample/main.espuki > main.espuki > main > total of (Validated of (List of U8String))" and finds (
+      test "way" expects "sample/main.espuki > main.espuki > main > total of (Result of (List of U8String))" and finds (
         way of (body entering "total of words")
       ),
       test "up" expects "sample/main.espuki > main.espuki" and finds (way of (body doing "leaveSubgraph"))
@@ -127,7 +130,7 @@ core {graph tests U8String $text} (List of TestResult) {
     test "should_draw_the_cases_and_blocks_of_a_call" with [
       test "into" holds ((edges in total) mentions " > _ as into-block"),
       test "result" holds ((edges in total) mentions " as block-result"),
-      test "case" holds (((document of total) $nodes) any {(_ $tags) contains "$valid"})
+      test "case" holds (((document of total) $nodes) any {(_ $tags) contains "$succeeded"})
     ],
     test "should_leave_out_the_call_that_closes_a_loop_and_tell_it" with [
       test "edges" expects "rounds before NaturalNumber > rounds after NaturalNumber" and finds (edges in shapes),
@@ -153,11 +156,11 @@ core {reading tests U8String $text} (List of TestResult) {
   (node (named "total of words" in moved) of moved) $pinnedPosition → place.
   moved entering "total of words" → deep.
   text with "\"code\":\"rounds before 9 \"" for "\"code\":\"rounds before 9\"" → same.
-  text with "sum of (Validated" for "total of (Validated" → renamed.
+  text with "sum of (Result" for "total of (Result" → renamed.
   body receiving (failed "main.espuki:1:1: error: No.\nMore.") → broken.
   [
     test "should_change_nothing_of_a_program_whatever_the_user_does" expects "" and finds (
-      (entries of (commands)) map {_ $key}; keep {
+      (entries of commands) map {_ $key}; keep {
         _ → name.
         body doing "stepConnections"; _ clicking "card" of (named "total of words" in body) → selected.
         # Some commands take no value and others a text. One that takes neither gives no editor.
@@ -211,39 +214,38 @@ core {reading tests U8String $text} (List of TestResult) {
 core {(List of U8String) $texts first NaturalNumber $count items} (List of U8String) {first count of texts}.
 
 core {choice tests} (List of TestResult) {
-  (start) doing "askForProgram"; _ doing "browseProgram" → browsing.
+  start doing "askForProgram"; _ doing "browseProgram" → browsing.
   [
     test "should_open_one_dialog_of_the_system_at_a_time" holds ((length of ((browsing doing "browseProgram") $work)) equals 1),
     test "should_open_the_file_that_the_user_chose" with [
       test "chosen" holds (
-        ((browsing after choosing (file chosen in (ProgramResult [$status (NaturalNumber? of 0), $output "/a/main.espuki\n", $errors ""]))) $programs) $opening;
+        ((browsing after choosing (file chosen in (ProgramResult [$end [$exited 0], $output "/a/main.espuki\n", $errors ""]))) $programs) $opening;
         _ equals ((List of U8String) of ["/a/main.espuki"])
       ),
       test "cancelled" expects "false" and finds ("browses" in "programChoice" of (
-        browsing after choosing (file chosen in (ProgramResult [$status (NaturalNumber? of 1), $output "", $errors ""]))
+        browsing after choosing (file chosen in (ProgramResult [$end [$exited 1], $output "", $errors ""]))
       )),
       test "failed" holds (("problem" in "programChoice" of (
-        browsing after choosing (file chosen in (ProgramResult [$status (NaturalNumber? of 5), $output "", $errors "No display."]))
+        browsing after choosing (file chosen in (ProgramResult [$end [$exited 5], $output "", $errors "No display."]))
       )) mentions "No display.")
     ]
   ]
 }.
 
-core {given path (U8String?) $value} (Validated of U8String) {
+core {given path (U8String?) $value} (Result of U8String) {
   value match [
-    $some {(Validated of U8String) [$valid _]},
-    $none {(Validated of U8String) [$invalid (ValidationError [$message "SAMPLE_GRAPHS needs the path of the graphs of the sample."])]}
+    $some {[$succeeded _]},
+    $none {[$failed (ValidationError [$message "SAMPLE_GRAPHS needs the path of the graphs of the sample."])]}
   ]
 }.
-input {sample path} (Validated of U8String) {given path (environment variable "SAMPLE_GRAPHS")}.
-core {read text U8String $text} (Validated of U8String) {(Validated of U8String) [$valid text]}.
+input {sample path} (Result of U8String) {given path (environment variable "SAMPLE_GRAPHS")}.
 core {file U8String $name} FilePath {FilePath of name}.
-input {text of U8String $name} (Validated of U8String) {read text (read file (file name))}.
-shell {checked (Validated of U8String) $value} U8String {value match [$valid {_}, $invalid {throw (_ $message)}]}.
+input {text of U8String $name} (Result of U8String or SystemError) {read file (file name)}.
+shell {checked (Result of U8String) $value} U8String {value match [$succeeded {_}, $failed {throw (_ $message)}]}.
 core {results for U8String $text} (List of TestResult) {
   flattened [opening tests text, graph tests text, reading tests text, choice tests]
 }.
 shell {main} Nothing {
   checked (sample path) → name.
-  report (results for (checked (text of name))).
+  (text of name) match [$failed {throw (message of _)}, $succeeded {report (results for _)}].
 }.

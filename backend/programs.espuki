@@ -48,14 +48,14 @@ core {Editor $editor that opened (List of U8String) $paths} Editor {editor chang
 
 core {Editor $given asking for a program} Editor {
   given finishing its edit; _ changing its programs with {
-    _ with [$choice (ProgramChoice [$path "", $problem (nothing), $browses (false)])]
+    _ with [$choice (ProgramChoice [$path "", $problem nothing, $browses false])]
   }
 }.
 core {Editor $editor without the choice of a program} Editor {
-  editor changing its programs with {_ with [$choice (nothing)]}
+  editor changing its programs with {_ with [$choice nothing]}
 }.
 core {Editor $editor without the failure of a program} Editor {
-  editor changing its programs with {_ with [$failure (nothing)]}
+  editor changing its programs with {_ with [$failure nothing]}
 }.
 # Opens the dialog of the system once, also when the user presses the button again.
 core {Editor $editor browsing for a program} Editor {
@@ -66,8 +66,8 @@ core {Editor $editor browsing for a program} Editor {
       (choice $browses) match [
         $true {editor},
         $false {
-          editor changing its programs with {_ with [$choice (choice with [$browses (true), $problem (nothing)])]};
-          _ with the work (FileWork [$chooseProgram (nothing)])
+          editor changing its programs with {_ with [$choice (choice with [$browses true, $problem nothing])]};
+          _ with the work (FileWork [$chooseProgram nothing])
         }
       ]
     }
@@ -75,7 +75,7 @@ core {Editor $editor browsing for a program} Editor {
 }.
 core {Editor $editor refusing the program U8String $path because U8String $problem} Editor {
   editor changing its programs with {
-    _ with [$choice (ProgramChoice [$path path, $problem problem, $browses (false)])]
+    _ with [$choice (ProgramChoice [$path path, $problem problem, $browses false])]
   }
 }.
 # What the dialog of the system gave. When the user closed the dialog of the app meanwhile, nothing waits for it.
@@ -86,7 +86,7 @@ core {Editor $editor after choosing ChosenFile $file} Editor {
       _ → choice.
       file match [
         $chosen {editor opening the program _},
-        $cancelled {editor changing its programs with {_ with [$choice (choice with [$browses (false)])]}},
+        $cancelled {editor changing its programs with {_ with [$choice (choice with [$browses false])]}},
         $failed {editor refusing the program (choice $path) because _}
       ]
     }
@@ -102,7 +102,7 @@ core {open program at U8String $path in Editor $editor} OpenProgram? {
 core {Editor $given opening the program U8String $text} Editor {
   given finishing its edit → editor.
   trimmed text → path.
-  editor changing its programs with {_ with [$choice (nothing), $failure (nothing)]} → closed.
+  editor changing its programs with {_ with [$choice nothing, $failure nothing]} → closed.
   ((path starts with "/") or (path starts with "~/")) match [
     $false {
       editor refusing the program path because (
@@ -134,7 +134,7 @@ core {Editor $editor reading again the program GraphId $root} Editor {
       (program $isReading) match [
         $true {editor},
         $false {
-          (editor with the program (program with [$isReading (true)])) with the work (
+          (editor with the program (program with [$isReading true])) with the work (
             FileWork [$readProgram [
               $path (program $path),
               $files (((program $source) $files) keep {not (_ $isLibrary)}; map {_ $path}),
@@ -168,7 +168,7 @@ core {Editor $editor after ProgramReading $reading} Editor {
         # The user closed it meanwhile.
         $none {editor},
         $some {
-          _ with [$isReading (false)] → program.
+          _ with [$isReading false] → program.
           (reading $outcome) match [
             $read {editor with program following _ of reading},
             $failed {editor with program unreadable because _},
@@ -189,9 +189,9 @@ core {Editor $editor with the new program ProgramSource $source of ProgramReadin
   program name in path → name.
   GraphId of (new identifier of editor) → root.
   places of source under root called name → places.
-  (graph for (ProgramPlace [$files (nothing)]) in source under root) match [
-    $invalid {editor failing to open path because (_ $message)},
-    $valid {
+  (graph for (ProgramPlace [$files nothing]) in source under root) match [
+    $failed {editor failing to open path because (_ $message)},
+    $succeeded {
       OpenProgram [
         $root root,
         $path path,
@@ -199,11 +199,11 @@ core {Editor $editor with the new program ProgramSource $source of ProgramReadin
         $texts (reading $texts),
         $places places,
         $graphs [GraphState [$id root, $name ((places $names) at root)!, $history (history of GraphDocument from _)]],
-        $isReading (false),
-        $problem (nothing)
+        $isReading false,
+        $problem nothing
       ] → program.
       first (most recent programs) of ([path] followed by (((editor $programs) $recent) keep {not (_ equals path)})) → recent.
-      (editor after a new identifier) with [$expanding (nothing)] → ready.
+      (editor after a new identifier) with [$expanding nothing] → ready.
       ready changing its programs with {_ with [$open ((_ $open) followed by [program]), $recent recent]};
       _ opening the graph root; _ with the work (FileWork [$keepRecent recent]); _ announcing (
         ["Opened the program ", quoted name, " with its files. Press O to open the selected one."] separated by ""
@@ -235,8 +235,8 @@ core {Editor $editor with OpenProgram $program following ProgramSource $source o
       $none {(List of GraphState) of []},
       $some {
         (graph for _ in source under root) match [
-          $invalid {(List of GraphState) of []},
-          $valid {
+          $failed {(List of GraphState) of []},
+          $succeeded {
             GraphState [
               $id (state $id),
               $name ((places $names) at (state $id))!,
@@ -294,7 +294,7 @@ core {TabView $tab from GraphDocuments $before to GraphDocuments $after} TabView
       }
     ] → (GraphNode?) node.
     ((way $ended) or (not ((node exists) and ((after at (level $graph)) exists)))) match [
-      $true {way with [$ended (true)]},
+      $true {way with [$ended true]},
       $false {way with [$graph (level $graph), $path ((way $path) followed by [node! $id])]}
     ]
   } → way.

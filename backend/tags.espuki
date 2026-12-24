@@ -41,7 +41,7 @@ core {problem of the tags (List of U8String) $tags} U8String? {
           $true {
             ((checked $known) at key) match [
               $some {checked with [$problem (["\"", tag, "\" is repeated"] separated by "")]},
-              $none {checked with [$known ((checked $known) with key as (true))]}
+              $none {checked with [$known ((checked $known) with key as true)]}
             ]
           }
         ]
@@ -57,7 +57,7 @@ Struct [$known (Map [$key U8String, $value Boolean]), $problem (U8String?)] → 
 #   $keys: The lowercase forms of the tags to look for. An empty list shows every node.
 #   $all: Whether a node needs all of the tags. If not, one of them is enough.
 Struct [$keys (List of U8String), $all Boolean] → TagFilter.
-core {no filter} TagFilter {TagFilter [$keys [], $all (false)]}.
+core {no filter} TagFilter {TagFilter [$keys [], $all false]}.
 
 core {(List of U8String) $tags match TagFilter $filter} Boolean {
   tags map {lowercase of _} → keys.

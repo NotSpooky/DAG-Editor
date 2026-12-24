@@ -31,7 +31,7 @@ core {value of Char $character in (List of CodeRange) $ranges} U8String {
   ]
 }.
 core {Char $character is a letter or number} Boolean {not ((value of character in (letters and numbers)) equals "XX")}.
-core {Char $character is a pictograph} Boolean {not ((value of character in (pictographs)) equals "XX")}.
+core {Char $character is a pictograph} Boolean {not ((value of character in pictographs) equals "XX")}.
 
 # ---- lengths in units of UTF-16 -----------------------------------------------------------------
 
@@ -87,14 +87,14 @@ core {trimmed U8String $text} U8String {U8String of (trimmed ((List of Char) of 
 
 # A text in one line: without spaces at its ends, and with one space in the place of several.
 core {single line of U8String $text} U8String {
-  (trimmed ((List of Char) of text)) fold from (SingleLine [$parts [], $spaced (false)]) {
+  (trimmed ((List of Char) of text)) fold from (SingleLine [$parts [], $spaced false]) {
     _ → step.
     step $accumulated → line.
     ((step $item) is a space) match [
-      $true {line with [$spaced (true)]},
+      $true {line with [$spaced true]},
       $false {
-        (line $spaced) match [$true {(line $parts) followed by [(space)]}, $false {line $parts}] → before.
-        SingleLine [$parts (before followed by [step $item]), $spaced (false)]
+        (line $spaced) match [$true {(line $parts) followed by [space]}, $false {line $parts}] → before.
+        SingleLine [$parts (before followed by [step $item]), $spaced false]
       }
     ]
   } → line.
@@ -155,7 +155,7 @@ core {
         (["LVT", "T"] contains before) and (class equals "T"),
         (state $flags) and (class equals "RI"),
         (state $joined) and (character is a pictograph)
-      ] contains (true)
+      ] contains true
     }
   ]
 }.
@@ -177,7 +177,7 @@ core {last grapheme boundary in (List of Char) $characters within NaturalNumber 
     $true {length of characters},
     $false {
       (((first (limit plus 1)! of characters) numbered) fold from (
-        GraphemeState [$class "CN", $pictograph (false), $joined (false), $flags (false), $boundary 0]
+        GraphemeState [$class "CN", $pictograph false, $joined false, $flags false, $boundary 0]
       ) {(_ $accumulated) after ((_ $item) $item) at ((_ $item) $index)}) $boundary
     }
   ]
@@ -240,7 +240,7 @@ core {word goes on from WordState $state to WordCharacter $character} Boolean {
         ((before equals "EX") or (before can join with a low line)) and (class equals "EX"),
         (before equals "EX") and (class can join with a low line),
         (state $flags) and (class equals "RI")
-      ] contains (true))
+      ] contains true)
     }
   ]
 }.
@@ -270,7 +270,7 @@ core {last word boundary in (List of Char) $characters within NaturalNumber $lim
     $true {length of characters},
     $false {
       (((word characters of characters; first (limit plus 1)! of _) numbered) fold from (
-        WordState [$last "LF", $before "LF", $earlier "XX", $flags (false), $boundary 0]
+        WordState [$last "LF", $before "LF", $earlier "XX", $flags false, $boundary 0]
       ) {(_ $accumulated) after ((_ $item) $item) at ((_ $item) $index)}) $boundary
     }
   ]
@@ -295,7 +295,7 @@ Struct [
 
 # Whether the first letter, end of a paragraph or mark at the end of a sentence from here on is a small letter.
 core {small letters ahead of (List of U8String) $classes} (List of Boolean) {
-  running fold of (reversed classes) from (false) by {
+  running fold of (reversed classes) from false by {
     _ → step.
     step $item → class.
     (class equals "LO") match [
@@ -320,7 +320,7 @@ core {sentence ends in SentenceState $state before U8String $class with small le
             point and smallLetterAhead,
             point and (rightAfter and (class equals "NU")),
             point and (rightAfter and ((state $afterLetter) and (class equals "UP")))
-          ] contains (true))
+          ] contains true)
         }
       ]
     }
@@ -338,7 +338,7 @@ core {SentenceState $state after U8String $class} SentenceState {
         $false {
           (marked and ((class equals "CL") and ((state $closed) less than 2))) match [
             $true {next with [$closed 1]},
-            $false {(marked and (class equals "SP")) match [$true {next with [$closed 2]}, $false {next with [$mark (nothing)]}]}
+            $false {(marked and (class equals "SP")) match [$true {next with [$closed 2]}, $false {next with [$mark nothing]}]}
           ]
         }
       ]
@@ -350,7 +350,7 @@ core {SentenceState $state after U8String $class} SentenceState {
 core {end of first sentence in (List of Char) $characters} NaturalNumber {
   characters map {value of _ in (sentence classes)} → classes.
   ((classes paired with (small letters ahead of classes)) numbered) fold from (
-    SentenceState [$last "XX", $letter (false), $mark (nothing), $closed 0, $afterLetter (false), $end (nothing)]
+    SentenceState [$last "XX", $letter false, $mark nothing, $closed 0, $afterLetter false, $end nothing]
   ) {
     _ → step.
     step $accumulated → state.

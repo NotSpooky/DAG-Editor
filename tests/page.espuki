@@ -1,6 +1,8 @@
 # Tests of the names that the page (the folder `ui`) and the backend must agree on, which no compiler checks: the events
 # of `@contract page-events` and the parts of `@contract page-view`. They find the names in the text of the page.
+import "files" only [{read file _}].
 import "json".
+import "streams" only [{message of _}].
 import "../backend/events.espuki" only [{commands}].
 import "../backend/example.espuki" only [{example document}].
 import "../backend/shortcuts.espuki" only [{shortcuts}].
@@ -30,8 +32,8 @@ core {parts of the view} (List of U8String) {
   GraphId of "graph" → id.
   WorkspaceGraph [$id id, $name "Example", $document (example document)] → graph.
   Workspace [$graphs [graph], $tabs [id], $activeTab id] → workspace.
-  editor of ((Validated of (Workspace?)) [$valid workspace]) in the session "s" → editor.
-  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$invalid {nothing}, $valid {_}] → (Json?) answer.
+  editor of ([$succeeded workspace]) in the session "s" → editor.
+  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing}, $succeeded {_}] → (Json?) answer.
   (members of (field "changes" of answer!)!)! → changes.
   (entries of changes) map {_ $key}
 }.
@@ -41,11 +43,11 @@ core {(List of U8String) $names outside (List of U8String) $known} U8String {
 }.
 core {results for U8String $page} (List of TestResult) {
   events sent by page → sent.
-  (entries of (commands)) map {_ $key} → known.
+  (entries of commands) map {_ $key} → known.
   [
     test "should_find_the_names_in_the_page" holds (((length of sent) greater than 60) and ((length of (parts used by page)) greater than 30)),
     test "should_send_only_events_that_the_backend_has" expects "" and finds (sent outside known),
-    test "should_send_every_event_of_the_backend" expects "" and finds (known outside (sent followed by ((shortcuts) map {_ $name}))),
+    test "should_send_every_event_of_the_backend" expects "" and finds (known outside (sent followed by (shortcuts map {_ $name}))),
     test "should_draw_only_parts_that_the_view_has" expects "" and finds ((parts used by page) outside (parts of the view)),
     test "should_draw_every_part_of_the_view" expects "" and finds (
       (parts of the view) keep {_ → name. ["card:", "edge:", "place:", "route:"] all {(length of (name split by _)) equals 1}};
@@ -54,9 +56,8 @@ core {results for U8String $page} (List of TestResult) {
   ]
 }.
 
-core {read U8String $text} (Validated of U8String) {(Validated of U8String) [$valid text]}.
 core {path of U8String $name} FilePath {FilePath of (["ui/", name, ".js"] separated by "")}.
-input {text of the page file U8String $name} (Validated of U8String) {read (read file (path of name))}.
+input {text of the page file U8String $name} (Result of U8String or SystemError) {read file (path of name)}.
 core {(List of U8String) $files and U8String $file} (List of U8String) {files followed by [file]}.
 core {rest of (List of U8String) $names} (List of U8String) {names without first 1}.
 # The texts of the files with these names, after some others.
@@ -65,8 +66,8 @@ shell {page files (List of U8String) $names after (List of U8String) $files} (Li
     $none {files},
     $some {
       (text of the page file _) match [
-        $invalid {throw (_ $message)},
-        $valid {page files (rest of names) after (files and _)}
+        $failed {throw (message of _)},
+        $succeeded {page files (rest of names) after (files and _)}
       ]
     }
   ]

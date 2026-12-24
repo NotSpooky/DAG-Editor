@@ -148,13 +148,13 @@ core {backup of U8String $path at Integer $time} U8String {[path, ".unreadable-"
 
 # ---- requests -----------------------------------------------------------------------------------
 
-core {App $app after the events (Validated of Json) $payload} (Validated of App) {
+core {App $app after the events (Result of Json) $payload} (Result of App) {
   payload match [
-    $invalid {(Validated of App) [$invalid _]},
-    $valid {
+    $failed {[$failed _]},
+    $succeeded {
       ((app $editor) after the request _) match [
-        $invalid {(Validated of App) [$invalid _]},
-        $valid {(Validated of App) [$valid (app with [$editor _])]}
+        $failed {[$failed _]},
+        $succeeded {[$succeeded (app with [$editor _])]}
       ]
     }
   ]
@@ -170,11 +170,11 @@ shell {App $app after answering TauriRequest $request with (Queue of AppMessage)
     $open {app answering request after (app without its view)},
     $events {
       (app after the events (request $payload)) match [
-        $invalid {
+        $failed {
           print (refusal of request because (_ $message)).
           app
         },
-        $valid {
+        $succeeded {
           _ after its work with messages → done.
           done answering request after app
         }
@@ -199,12 +199,12 @@ Sum [$open Nothing, $events Nothing, $save Nothing, $refresh Nothing, $unknown N
 core {kind of TauriRequest $request} RequestKind {
   request $command → command.
   [
-    KnownCommand [$name "open", $kind (RequestKind [$open (nothing)])],
-    KnownCommand [$name "events", $kind (RequestKind [$events (nothing)])],
-    KnownCommand [$name "save", $kind (RequestKind [$save (nothing)])],
-    KnownCommand [$name "refresh", $kind (RequestKind [$refresh (nothing)])]
+    KnownCommand [$name "open", $kind (RequestKind [$open nothing])],
+    KnownCommand [$name "events", $kind (RequestKind [$events nothing])],
+    KnownCommand [$name "save", $kind (RequestKind [$save nothing])],
+    KnownCommand [$name "refresh", $kind (RequestKind [$refresh nothing])]
   ] → known.
-  (first of known where {(_ $name) equals command}) match [$none {RequestKind [$unknown (nothing)]}, $some {_ $kind}]
+  (first of known where {(_ $name) equals command}) match [$none {RequestKind [$unknown nothing]}, $some {_ $kind}]
 }.
 Struct [$name U8String, $kind RequestKind] → KnownCommand.
 core {unknown command U8String $name} U8String {["There is no command `", name, "`."] separated by ""}.
@@ -215,12 +215,12 @@ shell {App $app answering TauriRequest $request after App $before} App {
 }.
 
 # What arrives: a line of the window, a program that the compiler read, or the file that the user chose.
-Sum [$window (Validated of TauriMessage), $read ProgramReading, $chosen ChosenFile] → AppMessage.
-core {window message (Validated of TauriMessage) $message} AppMessage {AppMessage [$window message]}.
+Sum [$window (Result of TauriMessage), $read ProgramReading, $chosen ChosenFile] → AppMessage.
+core {window message (Result of TauriMessage) $message} AppMessage {AppMessage [$window message]}.
 core {read message ProgramReading $reading} AppMessage {AppMessage [$read reading]}.
 core {chosen message ChosenFile $file} AppMessage {AppMessage [$chosen file]}.
-core {(Validated of TauriMessage) $message goes on} Boolean {
-  message match [$invalid {false}, $valid {_ match [$request {true}, $closed {false}]}]
+core {(Result of TauriMessage) $message goes on} Boolean {
+  message match [$failed {false}, $succeeded {_ match [$request {true}, $closed {false}]}]
 }.
 # Puts every line of the window in the queue, up to the last one.
 shell {pass the window on to (Queue of AppMessage) $messages} Nothing {
@@ -245,8 +245,8 @@ shell {serve App $app with (Queue of AppMessage) $messages} Nothing {
   message match [
     $window {
       _ match [
-        $invalid {throw (_ $message)},
-        $valid {
+        $failed {throw (_ $message)},
+        $succeeded {
           _ match [
             $request {
               app after answering _ with messages → next.

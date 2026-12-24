@@ -3,8 +3,8 @@
 import "shapes.espuki".
 
 core {line NaturalNumber $total} TerminalText {TerminalText of (U8String of total)}.
-input {given arguments} (Validated of (List of U8String)) {program arguments; accepted _}.
-core {accepted (List of U8String) $words} (Validated of (List of U8String)) {(Validated of (List of U8String)) [$valid words]}.
+input {given arguments} (Result of (List of U8String)) {program arguments; accepted _}.
+core {accepted (List of U8String) $words} (Result of (List of U8String)) {[$succeeded words]}.
 
 shell {main} Nothing {
   given arguments → words.

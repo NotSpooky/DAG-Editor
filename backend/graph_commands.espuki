@@ -30,14 +30,14 @@ core {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor
       editor with [
         $views views,
         $selection (no selection),
-        $naming (nothing),
-        $connecting (nothing),
-        $gesture (nothing),
-        $held (nothing),
-        $stepNode (nothing),
+        $naming nothing,
+        $connecting nothing,
+        $gesture nothing,
+        $held nothing,
+        $stepNode nothing,
         $tagFilter (no filter),
         $heights (no heights),
-        $showing (nothing),
+        $showing nothing,
         $fitsWhenMeasured isFirstVisit,
         $visits ((editor $visits) plus 1)!,
         $viewport ((views at shown) match [$none {view}, $some {_}])
@@ -167,14 +167,14 @@ core {Editor $given starting a graph} Editor {
 core {labels of Editor $editor} (List of GraphLabel) {(editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}}.
 core {Editor $editor with the graph GraphId $graph renamed to U8String $text} Editor {
   ((editor $graphs) any {(_ $id) equals graph}) match [
-    $false {editor with [$naming (nothing)]},
+    $false {editor with [$naming nothing]},
     $true {
       (problem of naming a graph text among (labels of editor) instead of graph) match [
         $some {editor refusing the name because _},
         $none {
           (graph name in text)! → name.
           editor with [
-            $naming (nothing),
+            $naming nothing,
             $graphs ((editor $graphs) map {
               _ → state.
               ((state $id) equals graph) match [$true {state with [$name name]}, $false {state}]
@@ -198,7 +198,7 @@ core {(List of GraphState) $graphs without the graphs (List of GraphId) $removed
 }.
 # Deletes a graph for good. The nodes that opened into it do not any more, also after an undo.
 core {Editor $given deleting the graph GraphId $graph} Editor {
-  given with [$deleting (nothing)] → editor.
+  given with [$deleting nothing] → editor.
   (first of (editor $graphs) where {(_ $id) equals graph}) match [
     $none {editor},
     $some {
@@ -226,23 +226,23 @@ core {Editor $editor on the way (List of NodeId) $path} Editor {
 
 # Makes a graph of the program that shows, or tells why it cannot. The editor has the graph already when the user opened
 # it before, and always has the ones that the user draws.
-core {Editor $editor with the graph GraphId $graph made} (Validated of Editor) {
+core {Editor $editor with the graph GraphId $graph made} (Result of Editor) {
   (shown program of editor) match [
-    $none {(Validated of Editor) [$valid editor]},
+    $none {[$succeeded editor]},
     $some {
       _ → program.
       ((program $graphs) any {(_ $id) equals graph}) match [
-        $true {(Validated of Editor) [$valid editor]},
+        $true {[$succeeded editor]},
         $false {
           (graph for (((program $places) $places) at graph)! in (program $source) under (program $root)) match [
-            $invalid {(Validated of Editor) [$invalid _]},
-            $valid {
+            $failed {[$failed _]},
+            $succeeded {
               GraphState [
                 $id graph,
                 $name (((program $places) $names) at graph)!,
                 $history (history of GraphDocument from _)
               ] → made.
-              (Validated of Editor) [$valid (
+              (Result of Editor) [$succeeded (
                 editor with the program (program with [$graphs ((program $graphs) followed by [made])])
               )]
             }
@@ -257,11 +257,11 @@ core {Editor $given opening the subgraph of NodeId $id} Editor {
   given finishing its edit → drawn.
   (node id in (document of drawn)) match [$none {nothing}, $some {_ $subgraph}] → (GraphId?) opened.
   opened match [
-    $none {(Validated of Editor) [$valid drawn]},
+    $none {[$succeeded drawn]},
     $some {drawn with the graph _ made}
   ]; match [
-    $invalid {drawn complaining (_ $message)},
-    $valid {_ opening the ready subgraph of id}
+    $failed {drawn complaining (_ $message)},
+    $succeeded {_ opening the ready subgraph of id}
   ]
 }.
 core {Editor $editor opening the ready subgraph of NodeId $id} Editor {
@@ -279,9 +279,9 @@ core {Editor $editor opening the ready subgraph of NodeId $id} Editor {
             },
             $false {
               editor with [
-                $connecting (nothing),
-                $naming (nothing),
-                $expanding (Expansion [$node id, $name (graph name from (node $description)), $problem (nothing)])
+                $connecting nothing,
+                $naming nothing,
+                $expanding (Expansion [$node id, $name (graph name from (node $description)), $problem nothing])
               ]
             }
           ]
@@ -338,7 +338,7 @@ core {Editor $editor expanding into a new graph U8String $text} Editor {
         $none {
           (graph name in text)! → name.
           GraphId of (new identifier of editor) → subgraph.
-          ((editor with a new graph name) with [$expanding (nothing)]) changed to (document with id opening subgraph) because
+          ((editor with a new graph name) with [$expanding nothing]) changed to (document with id opening subgraph) because
             ([quoted label of id in document, " now expands into the new graph ", quoted name, "."] separated by "");
           _ opening the subgraph of id
         }
@@ -361,7 +361,7 @@ core {problem of opening into GraphState $graph from Editor $editor} U8String? {
   ]
 }.
 core {Editor $editor expanding into the graph GraphId $subgraph} Editor {
-  editor with [$expanding (nothing)] → closed.
+  editor with [$expanding nothing] → closed.
   document of editor → document.
   first of (editor $graphs) where {(_ $id) equals subgraph} → target.
   (editor $expanding) match [$none {nothing}, $some {(_ $node) when ((document has a node (_ $node)) and (target exists))}] → (NodeId?) node.
@@ -387,7 +387,7 @@ core {Editor $given unlinking the subgraph of NodeId $id} Editor {
   subgraph match [
     $none {editor},
     $some {
-      editor changed to (document with id opening (nothing)) because ([
+      editor changed to (document with id opening nothing) because ([
         quoted label of id in document, " no longer expands into ", quoted ((graph _ of editor) $name),
         "; the graph stays in All graphs."
       ] separated by "")
@@ -414,8 +414,8 @@ core {Editor $given importing the file U8String $name of NaturalNumber $bytes by
     },
     $false {
       (workspace from text! called (graph name from (name without json at the end of name))) match [
-        $invalid {editor complaining ([file, " is not a valid graph file. ", _ $message] separated by "")},
-        $valid {
+        $failed {editor complaining ([file, " is not a valid graph file. ", _ $message] separated by "")},
+        $succeeded {
           _ → incoming.
           length of (incoming $graphs) → count.
           (editor has room for count) match [
@@ -507,7 +507,7 @@ core {Editor $given merging Workspace $incoming} Editor {
 # Goes on with a new graph when the file could not be read. The shell keeps that file under another name.
 core {Editor $editor starting anew} Editor {
   editor with [
-    $saving ((editor $saving) with [$unreadable (nothing)]),
-    $work ((editor $work) followed by [FileWork [$setUnreadableAside (nothing)]])
+    $saving ((editor $saving) with [$unreadable nothing]),
+    $work ((editor $work) followed by [FileWork [$setUnreadableAside nothing]])
   ]
 }.

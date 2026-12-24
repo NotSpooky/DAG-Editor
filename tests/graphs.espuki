@@ -102,13 +102,13 @@ core {results} (List of TestResult) {
     test "should keep the order of the list when several positions can come next" expects "1 2 3 0|" and finds (order "3>0 2>0"),
     test "should list the positions on a cycle and after it when there is one" expects "0|1 2 3" and finds (order "0>1 1>2 2>1 2>3"),
     test "should refuse an edge when it closes a long way" expects "cycle" and finds (problem (problem of connecting (edge "d" to "a") in (chain))),
-    test "should allow an edge when it shortens a way" expects "none" and finds (problem (problem of connecting (edge "a" to "d") in (chain))),
+    test "should allow an edge when it shortens a way" expects "none" and finds (problem (problem of connecting (edge "a" to "d") in chain)),
     test "should refuse an edge when it is repeated or leads to its own node" expects "itself duplicate" and finds ([
-      problem (problem of connecting (edge "b" to "b") in (chain)),
-      problem (problem of connecting (edge "a" to "b") in (chain))
+      problem (problem of connecting (edge "b" to "b") in chain),
+      problem (problem of connecting (edge "a" to "b") in chain)
     ] separated by " "),
     test "should remove the edges of a node when it goes" expects "c>d" and finds (
-      ((chain) without the node (NodeId of "b")) $edges; map {key of _}; separated by " "
+      (chain without the node (NodeId of "b")) $edges; map {key of _}; separated by " "
     ),
     test "should keep the looks of the others when a category goes" expects "0 2, 0 2 1" and finds (reused looks),
     test "should make edges plain when their category goes" holds (not (uncategorized exists)),
@@ -129,14 +129,14 @@ core {results} (List of TestResult) {
     test "should follow the way of a tab when every node opens" expects "Alpha, Beta by n, Gamma by n" and finds (shown (levels of view in documents)),
     test "should end the way of a tab when a node does not open any more" expects "Alpha, Beta by n; 1" and finds
       ([shown (levels of long in cut), U8String of (length of ((long cut to cut) $path))] separated by "; "),
-    test "should remove the links to a graph when it goes" expects "true -" and finds (unlinked),
+    test "should remove the links to a graph when it goes" expects "true -" and finds unlinked,
     test "should export a graph with the ones that it leads to when they have links" expects "Beta:Beta, Gamma:Gamma Beta" and finds ([names of exported, U8String of (exported $activeTab)] separated by " "),
     test "should give new names and identifiers when graphs come from a file" expects
       "f1:Alpha (2), f2:Beta (3), f3:Gamma, f4:Delta; f2 f3 - -; f1 f4; f4" and finds ([
-        names of (imported),
-        links of (imported),
-        ((imported) $tabs) map {U8String of _}; separated by " ",
-        U8String of ((imported) $activeTab)
+        names of imported,
+        links of imported,
+        (imported $tabs) map {U8String of _}; separated by " ",
+        U8String of (imported $activeTab)
       ] separated by "; "),
     test "should shorten a name when its number does not fit" expects ((x 56) joined with " (2)") and finds (free name for (x 60) among [x 60]),
     test "should name a graph after a long text when its node opens" expects "Build the very very very very very very very very very very…" and finds name,
@@ -154,4 +154,4 @@ core {results} (List of TestResult) {
       ([U8String of (length of (counted $past)), U8String of ((counted $past) at 0)] separated by " ")
   ]
 }.
-shell {main} Nothing {report (results)}.
+shell {main} Nothing {report results}.

@@ -65,7 +65,7 @@ core {file in Json $value} SourceFile? {
   text "path" in value → path.
   truth "standardLibrary" in value → isLibrary.
   counts "imports" in value → imports.
-  ([path exists, isLibrary exists, imports exists] contains (false)) match [
+  ([path exists, isLibrary exists, imports exists] contains false) match [
     $true {nothing},
     $false {SourceFile [$path path!, $isLibrary isLibrary!, $imports imports!, $cycle (count "cycle" in value)]}
   ]
@@ -84,7 +84,7 @@ core {function in Json $value} SourceFunction? {
     key exists, heading exists, documentation exists, layer exists, isGeneric exists, file exists, line exists, calls exists,
     types exists
   ] → parts.
-  (parts contains (false)) match [
+  (parts contains false) match [
     $true {nothing},
     $false {
       SourceFunction [
@@ -115,7 +115,7 @@ core {value in Json $value} SourceValue? {
   [
     kind exists, code exists, names exists, type exists, inputs exists, blocks exists, block exists, line exists, column exists
   ] → parts.
-  (parts contains (false)) match [
+  (parts contains false) match [
     $true {nothing},
     $false {
       SourceValue [
@@ -146,8 +146,8 @@ core {block in Json $value} SourceBlock? {
 # The graph in a line. It is nothing when this app cannot read the line, or when it points to values that are not there.
 core {function graph in U8String $line} FunctionGraph? {
   (json value of line) match [
-    $invalid {nothing},
-    $valid {
+    $failed {nothing},
+    $succeeded {
       _ → value.
       list "nodes" in value reading SourceValue with {value in _} → values.
       list "blocks" in value reading SourceBlock with {block in _} → blocks.
@@ -184,25 +184,25 @@ core {FunctionGraph $graph is sound} Boolean {
         ]
       },
       ((value $kind) equals "conversion") match [$true {(length of (value $inputs)) equals 1}, $false {true}]
-    ] contains (false); not _
+    ] contains false; not _
   } → isOrdered.
   (first of (graph $blocks)) match [$none {false}, $some {isOrdered and ((_ $result) less than count)}]
 }.
 
-core {unreadable program} (Validated of ProgramSource) {
-  (Validated of ProgramSource) [$invalid (ValidationError [
+core {unreadable program} (Result of ProgramSource) {
+  [$failed (ValidationError [
     $message "This app cannot read the answer of the compiler. The two may be of different versions, so update both."
   ])]
 }.
 # The program in the text of the compiler.
-core {program in U8String $text} (Validated of ProgramSource) {
+core {program in U8String $text} (Result of ProgramSource) {
   text split by "\n"; keep {not (_ equals "")} → lines.
   ((length of lines) equals 0) match [
     $true {unreadable program},
     $false {
       (json value of (lines at 0)) match [
-        $invalid {unreadable program},
-        $valid {
+        $failed {unreadable program},
+        $succeeded {
           _ → summary.
           list "files" in summary reading SourceFile with {file in _} → files.
           list "functions" in summary reading SourceFunction with {function in _} → functions.
@@ -210,7 +210,7 @@ core {program in U8String $text} (Validated of ProgramSource) {
             $false {unreadable program},
             $true {
               ProgramSource [$files files!, $functions functions!, $graphs (lines without first 1)] → source.
-              (source is sound) match [$true {(Validated of ProgramSource) [$valid source]}, $false {unreadable program}]
+              (source is sound) match [$true {[$succeeded source]}, $false {unreadable program}]
             }
           ]
         }
@@ -229,5 +229,5 @@ core {ProgramSource $source is sound} Boolean {
       _ → function.
       ((function $file) less than files) and ((function $calls) all {_ less than functions})
     }
-  ] contains (false); not _
+  ] contains false; not _
 }.

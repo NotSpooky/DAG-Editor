@@ -33,7 +33,7 @@ core {connection tests} (List of TestResult) {
   example clicking "card" of "tests"; _ doing "connect"; _ clicking "card" of "research" → above.
   example clicking "card" of "stack"; _ doing "connect"; _ clicking "card" of "beta" → below.
   (middle of "idea" in connecting) moved by -300.0 and -30.0 → empty.
-  connecting pressing (background) at empty; _ releasing at empty over ""; _ typing "Before."; _ doing "doneEditing" → beside.
+  connecting pressing background at empty; _ releasing at empty over ""; _ typing "Before."; _ doing "doneEditing" → beside.
   [
     test "should_connect_two_nodes_when_the_output_of_one_is_dropped_on_the_other" holds (
       "research" leads to "tests" in (example connecting the "output" of "research" to "tests")
@@ -70,11 +70,11 @@ core {connection tests} (List of TestResult) {
     test "should_show_the_arrow_and_the_refusal_while_a_handle_is_dragged" with [
       test "arrow" expects "true" and finds ("refused" in "arrow" of (
         example pressing (part "output" of "tests") at (middle of "tests" in example);
-        _ doing "move" with (pointer at (middle of "idea" in example) on (background) over "")
+        _ doing "move" with (pointer at (middle of "idea" in example) on background over "")
       )),
       test "card" expects "invalid" and finds ("role" in "card:idea" of (
         example pressing (part "output" of "tests") at (middle of "tests" in example);
-        _ doing "move" with (pointer at (middle of "idea" in example) on (background) over "")
+        _ doing "move" with (pointer at (middle of "idea" in example) on background over "")
       ))
     ],
     test "should_delete_an_edge_when_it_is_selected" holds (
@@ -119,15 +119,15 @@ core {navigation tests} (List of TestResult) {
   with the example → example.
   example clicking "card" of "idea"; _ doing "moveDown" → down.
   example clicking "card" of "prototype"; _ doing "delete" → deleted.
-  (start) adding "Temporary" → temporary.
+  start adding "Temporary" → temporary.
   named "Temporary" in temporary → id.
   temporary pressing (part "card" of id) at (middle of id in temporary);
-    _ doing "move" with (pointer at ((middle of id in temporary) moved by 100.0 and 0.0) on (background) over "");
+    _ doing "move" with (pointer at ((middle of id in temporary) moved by 100.0 and 0.0) on background over "");
     _ doing "undo"; _ releasing at ((middle of id in temporary) moved by 100.0 and 0.0) over "" → undone.
   example adding "Goal" → target.
   named "Goal" in target → goal.
   target pressing (part "output" of "beta") at (middle of "beta" in target);
-    _ doing "move" with (pointer at (middle of goal in target) on (background) over ""); _ doing "undo" → choiceless.
+    _ doing "move" with (pointer at (middle of goal in target) on background over ""); _ doing "undo" → choiceless.
   [
     test "should_forget_the_goal_of_a_new_edge_when_it_was_undone" with [
       test "card" expects "anchor" and finds ("role" in "card:beta" of choiceless),
@@ -153,7 +153,7 @@ core {navigation tests} (List of TestResult) {
       test "notices" expects "none" and finds (last notice of undone)
     ],
     test "should_have_a_command_for_every_shortcut" expects "" and finds (
-      (entries of (combinations)) keep {not (((commands) at (_ $value)) exists)}; map {_ $value}; separated by ", "
+      (entries of combinations) keep {not ((commands at (_ $value)) exists)}; map {_ $value}; separated by ", "
     )
   ]
 }.
@@ -165,7 +165,7 @@ core {layout tests} (List of TestResult) {
   card "stack" of moved → pinned.
   (example $viewport) $scale → scale.
   moved clicking "pin" of "stack"; _ doing "frame" → freed.
-  example doing "doubleClick" with (pointer at (point 1050.0 420.0) on (background) over ""); _ typing "Placed."; _ doing "doneEditing"; _ measured → placed.
+  example doing "doubleClick" with (pointer at (point 1050.0 420.0) on background over ""); _ typing "Placed."; _ doing "doneEditing"; _ measured → placed.
   place on the canvas of (center of (card (named "Placed." in placed) of placed)) in (placed $viewport) → place.
   [
     test "should_place_the_cards_in_rows_without_overlaps" with [
@@ -196,7 +196,7 @@ core {layout tests} (List of TestResult) {
       test "overlaps" expects "0" and finds (U8String of (overlaps in placed))
     ],
     test "should_move_the_view_when_empty_space_is_dragged" expects (((example $viewport) $x) add 60.0) within 0.01 and finds (
-      (example pressing (background) at (point 10.0 10.0); _ doing "move" with (pointer at (point 70.0 10.0) on (background) over "")) $viewport; _ $x
+      (example pressing background at (point 10.0 10.0); _ doing "move" with (pointer at (point 70.0 10.0) on background over "")) $viewport; _ $x
     ),
     test "should_keep_what_is_under_the_pointer_when_the_wheel_zooms" with (wheel tests example)
   ]
@@ -215,13 +215,13 @@ core {wheel tests Editor $example} (List of TestResult) {
 
 core {text tests} (List of TestResult) {
   "It covers the welcome screen, the creation of accounts with a check of the email, the step that invites a team, and a short tour of the product that shows the three features that people ask for the most." → U8String rest.
-  (start) doing "addNode" → opened.
+  start doing "addNode" → opened.
   opened typing (["Ship the onboarding flow.", rest] separated by " ") → split.
   ("word " repeated 35; separated by "") joined with "words" → exact.
   opened typing (exact joined with "!") → over.
   opened typing ("Huge paste. " joined with ("lorem ipsum " repeated 2200; separated by "")) → huge.
   opened doing "doneEditing" → discarded.
-  (start) adding "Write the notes." → added.
+  start adding "Write the notes." → added.
   with the example → example.
   [
     test "should_split_a_text_that_grows_over_the_limit" with [
@@ -364,9 +364,9 @@ core {file tests} (List of TestResult) {
   with a subgraph → inside.
   inside doing "leaveSubgraph"; _ doing "newGraph" → several.
   several telling "chooseTab" about (id of "Untitled graph" in several); _ doing "export" → exporting.
-  (start) importing (exported by exporting) from "plan.json" → imported.
+  start importing (exported by exporting) from "plan.json" → imported.
   example importing (cyclic file) from "cyclic.json" → refused.
-  (start) importing (old file) from "Release plan.json" → old.
+  start importing (old file) from "Release plan.json" → old.
   example after a save → saved.
   text of ((saved $saving) $latest) → stored.
   reopened example; _ adding "Added in another window." → other.
@@ -396,7 +396,7 @@ core {file tests} (List of TestResult) {
     ],
     test "should_name_the_graph_of_an_old_file_after_the_file" expects "Untitled graph, Release plan" and finds (tabs of old),
     test "should_refuse_a_file_over_the_limit" holds (
-      ((last notice of (example doing "import" with ("{\"name\": \"big.json\", \"bytes\": 9000000}"))) equals "none") equals (false)
+      ((last notice of (example doing "import" with ("{\"name\": \"big.json\", \"bytes\": 9000000}"))) equals "none") equals false
     ),
     test "should_take_the_graphs_that_another_window_saved" with [
       test "nodes" expects "9" and finds (U8String of (count of the nodes of merged)),
@@ -419,4 +419,4 @@ core {results} (List of TestResult) {
   ]
 }.
 
-shell {main} Nothing {report (results)}.
+shell {main} Nothing {report results}.

@@ -13,14 +13,14 @@ import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
 
 # ---- what a user does ---------------------------------------------------------------------------
 
-core {request of U8String $name with the value U8String $value at Float64 $now} (Validated of Json) {
+core {request of U8String $name with the value U8String $value at Float64 $now} (Result of Json) {
   json value of (["{\"now\": ", U8String of now, ", \"events\": [{\"name\": \"", name, "\", \"value\": ", value, "}]}"] separated by "")
 }.
 # One second goes by before each event, so the motion of the one before has ended. It gives nothing when the event cannot
 # use the value.
 core {Editor $editor trying U8String $name with U8String $value} Editor? {
-  (request of name with the value value at ((editor $now) add 1000.0)) match [$invalid {nothing}, $valid {_}] → (Json?) request.
-  (editor after the request request!) match [$invalid {nothing}, $valid {_}] → (Editor?) after.
+  (request of name with the value value at ((editor $now) add 1000.0)) match [$failed {nothing}, $succeeded {_}] → (Json?) request.
+  (editor after the request request!) match [$failed {nothing}, $succeeded {_}] → (Editor?) after.
   after
 }.
 core {Editor $editor doing U8String $name (with U8String $value or "null")} Editor {(editor trying name with value)!}.
@@ -61,7 +61,7 @@ core {Editor $editor pressing U8String $thing at Point $place} Editor {
   editor doing "press" with (pointer at place on thing over "")
 }.
 core {Editor $editor releasing at Point $place over U8String $id} Editor {
-  editor doing "release" with (pointer at place on (background) over id)
+  editor doing "release" with (pointer at place on background over id)
 }.
 core {Editor $editor clicking U8String $kind of U8String $id} Editor {
   middle of id in editor → place.
@@ -69,8 +69,8 @@ core {Editor $editor clicking U8String $kind of U8String $id} Editor {
 }.
 core {Editor $editor dragging U8String $kind of U8String $id from Point $start to Point $end over U8String $goal} Editor {
   editor pressing (part kind of id) at start;
-  _ doing "move" with (pointer at (point (((start $x) add (end $x)) div 2.0) (((start $y) add (end $y)) div 2.0)) on (background) over "");
-  _ doing "move" with (pointer at end on (background) over "");
+  _ doing "move" with (pointer at (point (((start $x) add (end $x)) div 2.0) (((start $y) add (end $y)) div 2.0)) on background over "");
+  _ doing "move" with (pointer at end on background over "");
   _ releasing at end over goal
 }.
 core {Editor $editor connecting the U8String $side of U8String $id to U8String $goal} Editor {
@@ -81,18 +81,18 @@ core {Editor $editor moving U8String $id by Float64 $x and Float64 $y} Editor {
 }.
 
 core {start} Editor {
-  editor of ((Validated of (Workspace?)) [$valid (nothing)]) in the session "s"; _ doing "resize" with ("{\"x\": 1200, \"y\": 800}")
+  editor of ([$succeeded nothing]) in the session "s"; _ doing "resize" with ("{\"x\": 1200, \"y\": 800}")
 }.
 core {Editor $editor measured} Editor {
   ((document of editor) $nodes) map {[(json of (U8String of (_ $id))) $text, ": 80"] separated by ""}; separated by ", " → heights.
   editor doing "measure" with ((["{", heights, "}"] separated by "")); _ doing "frame"
 }.
-core {with the example} Editor {(start) doing "loadExample"; _ measured}.
+core {with the example} Editor {start doing "loadExample"; _ measured}.
 
 # ---- what a user sees ---------------------------------------------------------------------------
 
 core {shown Editor $editor} Json {
-  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$invalid {nothing}, $valid {_}] → (Json?) answer.
+  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing}, $succeeded {_}] → (Json?) answer.
   (field "changes" of answer!)!
 }.
 # The part of the view with a name, or a field of it as a text.
@@ -132,7 +132,7 @@ core {overlaps in Editor $editor} NaturalNumber {
     cards keep {
       _ → second.
       second $value → b.
-      ((((first $key) equals (second $key)) equals (false)) and (((a $x) less than ((b $x) add (b $width))) and ((b $x) less than ((a $x) add (a $width)))))
+      ((((first $key) equals (second $key)) equals false) and (((a $x) less than ((b $x) add (b $width))) and ((b $x) less than ((a $x) add (a $width)))))
         and (((a $y) less than ((b $y) add (b $height))) and ((b $y) less than ((a $y) add (a $height))))
     }
   }))

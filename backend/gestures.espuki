@@ -42,7 +42,7 @@ core {PressedThing $thing in Editor $editor} PressedThing {
     $handle {
       _ $anchor → id.
       (editor shows a program) match [
-        $true {PressedThing [$card [$id id, $part (CardPart [$card (nothing)])]]},
+        $true {PressedThing [$card [$id id, $part (CardPart [$card nothing])]]},
         $false {thing}
       ]
     }
@@ -59,7 +59,7 @@ core {
     $true {
       (thing in editor) match [
         $background {
-          editor with [$gesture (Gesture [$pan [$pointer pointer, $origin place, $start (editor $viewport), $moved (false)]])]
+          editor with [$gesture (Gesture [$pan [$pointer pointer, $origin place, $start (editor $viewport), $moved false]])]
         },
         $handle {
           _ → edge.
@@ -68,8 +68,8 @@ core {
             $edge edge,
             $origin place,
             $end (place in the graph of place in (editor $viewport)),
-            $choice (nothing),
-            $moved (false)
+            $choice nothing,
+            $moved false
           ]])]
         },
         $card {
@@ -84,7 +84,7 @@ core {
                 $origin place,
                 $grab grab,
                 $part (pressedCard $part),
-                $moved (false)
+                $moved false
               ]])]
             }
           ]
@@ -99,7 +99,7 @@ core {Editor $editor starting to pinch} Editor {
   ((editor $pressed) at 0) $place → first.
   ((editor $pressed) at 1) $place → second.
   editor with [
-    $held (nothing),
+    $held nothing,
     $gesture (Gesture [$pinch [
       $start (editor $viewport),
       $distance (larger of (distance between first and second) and 1.0),
@@ -168,7 +168,7 @@ core {Editor $given with Integer $pointer moved to Point $place} Editor {
             $false {editor},
             $true {
               editor with [
-                $gesture (Gesture [$move (move with [$moved (true)])]),
+                $gesture (Gesture [$move (move with [$moved true])]),
                 $held (HeldCard [$id (move $id), $position (placeInGraph minus the place (move $grab))])
               ]
             }
@@ -184,7 +184,7 @@ core {Point $place is a drag from Point $origin} Boolean {(distance between orig
 # rectangles of the cards do not have.
 core {Editor $given released by Integer $pointer at Point $place over (NodeId?) $under} Editor {
   given with [$pressed ((given $pressed) without the pointer pointer)] → editor.
-  editor with [$gesture (nothing), $held (nothing)] → free.
+  editor with [$gesture nothing, $held nothing] → free.
   (editor $gesture) match [
     $none {editor},
     $some {
@@ -265,7 +265,7 @@ core {Editor $editor losing Integer $pointer} Editor {
         $move {(_ $pointer) equals pointer},
         $connect {(_ $pointer) equals pointer}
       ] → ends.
-      ends match [$true {left with [$gesture (nothing), $held (nothing)]}, $false {left}]
+      ends match [$true {left with [$gesture nothing, $held nothing]}, $false {left}]
     }
   ]
 }.

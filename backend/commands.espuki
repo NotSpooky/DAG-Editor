@@ -41,15 +41,15 @@ core {Editor $editor editing NodeId $id since GraphDocument $base as a new node 
     $base base,
     $isNew isNew,
     $detailsShown (not ((node $details) equals "")),
-    $truncated (false),
+    $truncated false,
     $forced (arranged $identifiers),
     $written (text of node),
     $input 0,
-    $caret (Caret [$inDetails (false), $offset (units of (node $description))])
+    $caret (Caret [$inDetails false, $offset (units of (node $description))])
   ] → session.
   (arranged after a new identifier) with [
-    $connecting (nothing),
-    $naming (nothing),
+    $connecting nothing,
+    $naming nothing,
     $selection (selection of id),
     $editing session,
     $viewport closer
@@ -58,7 +58,7 @@ core {Editor $editor editing NodeId $id since GraphDocument $base as a new node 
 core {Editor $given editing NodeId $id} Editor {
   given finishing its edit → editor.
   document of editor → document.
-  (document has a node id) match [$true {editor editing id since document as a new node (false)}, $false {editor}]
+  (document has a node id) match [$true {editor editing id since document as a new node false}, $false {editor}]
 }.
 
 # The text that the user typed. A description that is too long keeps its first sentence, and the rest goes to the
@@ -77,8 +77,8 @@ core {Editor $editor typing NodeText $typed with the caret at NaturalNumber $car
       NodeText [$description description, $details (start of details up to (longest details))] → text.
       text equals typed → same.
       (caret greater than (units of description)) match [
-        $true {Caret [$inDetails (true), $offset (caret past (split $detailsStart))]},
-        $false {Caret [$inDetails (false), $offset caret]}
+        $true {Caret [$inDetails true, $offset (caret past (split $detailsStart))]},
+        $false {Caret [$inDetails false, $offset caret]}
       ] → moved.
       session with [
         $detailsShown ((session $detailsShown) or (not ((text $details) equals ""))),
@@ -179,7 +179,7 @@ core {edge of NewEdge $new to NodeId $chosen} EdgeEnds {
 # The side of a card for a new edge in connect mode, which follows the drawing: what is above the middle of the card
 # becomes a parent, and the rest children.
 core {side of Rect $card toward Point $place} Side {
-  ((place $y) less than ((center of card) $y)) match [$true {Side [$input (nothing)]}, $false {Side [$output (nothing)]}]
+  ((place $y) less than ((center of card) $y)) match [$true {Side [$input nothing]}, $false {Side [$output nothing]}]
 }.
 
 # The place where a card that the user puts somewhere is fixed: in whole pixels, within the limits, and on the row of a
@@ -200,13 +200,13 @@ core {whole within limits Float64 $number} Float64 {
 # Adds an empty node and opens its text. It can come with an edge, or with a place for the middle of its card, where it
 # stays fixed because the layout would take it away.
 core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (Point?) $place or nothing)} Editor {
-  (given finishing its edit) with [$connecting (nothing)] → editor.
+  (given finishing its edit) with [$connecting nothing] → editor.
   document of editor → base.
   link match [$none {true}, $some {base has a node (_ $anchor)}] → possible.
   (length of (base $nodes)) at least (most nodes) → full.
   (link exists) and ((length of (base $edges)) at least (most edges)) → tooManyEdges.
   [possible, not full, not tooManyEdges] → conditions.
-  (conditions contains (false)) match [
+  (conditions contains false) match [
     $true {
       possible match [
         $false {editor},
@@ -229,10 +229,10 @@ core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (P
         }
       ] → placed.
       link match [$none {placed}, $some {placed with an edge (edge of _ to id)}] → linked.
-      ((editor after a new identifier) showing linked) editing id since base as a new node (true) → opened.
+      ((editor after a new identifier) showing linked) editing id since base as a new node true → opened.
       # The first node of a graph starts in the middle of the view and not in its corner.
       (((length of (base $nodes)) equals 0) and (not (place exists))) match [
-        $true {opened with [$showing (Showing [$all (nothing)])]},
+        $true {opened with [$showing (Showing [$all nothing])]},
         $false {opened}
       ] → shown.
       place match [
@@ -272,7 +272,7 @@ core {names of EdgeEnds $edge in GraphDocument $document} U8String {
 }.
 
 core {Editor $given connecting EdgeEnds $edge} Editor {
-  (given finishing its edit) with [$connecting (nothing)] → editor.
+  (given finishing its edit) with [$connecting nothing] → editor.
   document of editor → document.
   ((document has a node (edge $source)) and (document has a node (edge $target))) match [
     $false {editor},
@@ -303,7 +303,7 @@ core {edge between NodeId $first and NodeId $second in GraphDocument $document} 
 # Ends connect mode with the chosen card: it loses its edge with the anchor when they have one, and gets one otherwise.
 core {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
   (edge between anchor and chosen in (document of editor)) match [
-    $some {((editor finishing its edit) with [$connecting (nothing)]) disconnecting _ then selecting chosen},
+    $some {((editor finishing its edit) with [$connecting nothing]) disconnecting _ then selecting chosen},
     $none {
       cards of editor → cards.
       ((cards at anchor) exists) and ((cards at chosen) exists) → exist.
@@ -335,7 +335,7 @@ core {Editor $given connecting from NodeId $anchor} Editor {
       (document has a node anchor) match [
         $false {editor},
         $true {
-          (editor with [$connecting anchor, $hovered (nothing), $pointer (nothing)]) announcing ([
+          (editor with [$connecting anchor, $hovered nothing, $pointer nothing]) announcing ([
             request to connect anchor in document,
             " Use the arrow keys and Enter, or click. Choosing a connected node disconnects it. Escape cancels."
           ] separated by "")
@@ -395,7 +395,7 @@ core {Editor $given with the selected edge in (CategoryId?) $category} Editor {
     $some {
       editor changed to (document with the edge _ in category) because (["The connection is now in ", name, "."] separated by "")
     }
-  ]; _ with [$naming (nothing)]
+  ]; _ with [$naming nothing]
 }.
 # Refuses a name that the user typed. The field stays open with the reason.
 core {Editor $editor refusing the name because U8String $problem} Editor {
@@ -416,10 +416,10 @@ core {Editor $given with a new category U8String $text} Editor {
           document with a category id called text → extended.
           (category id in extended)! → category.
           (editor after a new identifier) changed to (extended with the edge edge in id) because ([
-            "Created the category ", quoted (category $name), ", drawn as a ", ((looks) at (category $style)) $description,
+            "Created the category ", quoted (category $name), ", drawn as a ", (looks at (category $style)) $description,
             ", and put the connection in it."
           ] separated by "");
-          _ with [$naming (nothing)]
+          _ with [$naming nothing]
         }
       ]
     }
@@ -429,14 +429,14 @@ core {Editor $given with the category CategoryId $id renamed to U8String $text} 
   given finishing its edit → editor.
   document of editor → document.
   (document has a category id) match [
-    $false {editor with [$naming (nothing)]},
+    $false {editor with [$naming nothing]},
     $true {
       (problem of naming a category text in document instead of id) match [
         $some {editor refusing the name because _},
         $none {
           editor changed to (document with the category id renamed to text) because
             (["Renamed the category to ", quoted (category name in text)!, "."] separated by "");
-          _ with [$naming (nothing)]
+          _ with [$naming nothing]
         }
       ]
     }
@@ -467,7 +467,7 @@ core {Editor $given pinning or freeing NodeId $id} Editor {
       quoted (label of node) → name.
       ((node $pinnedPosition) exists) match [
         $true {
-          editor changed to (document with id fixed at (nothing)) because
+          editor changed to (document with id fixed at nothing) because
             (["Unpinned ", name, "; the layout arranges it again."] separated by "")
         },
         $false {
@@ -548,7 +548,7 @@ core {Editor $given pressing NodeId $id} Editor {
         $some {
           _ → anchor.
           (anchor equals id) match [
-            $true {(editor with [$connecting (nothing)]) selecting (selection of id)},
+            $true {(editor with [$connecting nothing]) selecting (selection of id)},
             $false {editor connecting anchor and id}
           ]
         }
@@ -557,16 +557,16 @@ core {Editor $given pressing NodeId $id} Editor {
   ]
 }.
 core {Editor $editor pressing the edge EdgeEnds $edge} Editor {
-  (editor finishing its edit) with [$connecting (nothing), $stepNode (nothing)];
+  (editor finishing its edit) with [$connecting nothing, $stepNode nothing];
   _ selecting (Selection [$edge edge])
 }.
 core {Editor $editor pressing the background} Editor {
-  (editor finishing its edit) with [$connecting (nothing)]; _ selecting (no selection)
+  (editor finishing its edit) with [$connecting nothing]; _ selecting (no selection)
 }.
 # Esc: it ends connect mode, or clears the selection.
 core {Editor $editor cancelling} Editor {
   ((anchor of editor) exists) match [
-    $true {(editor with [$connecting (nothing)]) announcing "Connecting cancelled."},
+    $true {(editor with [$connecting nothing]) announcing "Connecting cancelled."},
     $false {editor selecting (no selection)}
   ]
 }.
@@ -604,7 +604,7 @@ core {Editor $given redoing} Editor {
 }.
 # Puts another graph in the place of the one that shows, as one step, and fits it in the view.
 core {Editor $given replaced by GraphDocument $document because U8String $message} Editor {
-  (given finishing its edit) with [$connecting (nothing)] → editor.
+  (given finishing its edit) with [$connecting nothing] → editor.
   (editor changed to document because message) selecting (no selection);
-  _ with [$fitsWhenMeasured (true)]
+  _ with [$fitsWhenMeasured true]
 }.

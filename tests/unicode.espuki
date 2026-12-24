@@ -1,4 +1,6 @@
 # Tests of backend/unicode.espuki. Perl computed the boundaries of the samples (scripts/generate_unicode_samples.pl).
+import "files" only [{read file _}].
+import "streams" only [{message of _}].
 import "../backend/unicode.espuki".
 import "checks.espuki".
 
@@ -66,8 +68,7 @@ core {results for U8String $file} (List of TestResult) {
     test "should leave one space between words when a text has several" expects "a b c" and finds (single line of " \u{a0}a \n b\tc\u{3000} ")
   ]
 }.
-core {read U8String $text} (Validated of U8String) {(Validated of U8String) [$valid text]}.
-input {samples file} (Validated of U8String) {read (read file (FilePath of "tests/fixtures/unicode_samples.txt"))}.
+input {samples file} (Result of U8String or SystemError) {read file (FilePath of "tests/fixtures/unicode_samples.txt")}.
 shell {main} Nothing {
-  (samples file) match [$invalid {throw (_ $message)}, $valid {report (results for _)}]
+  (samples file) match [$failed {throw (message of _)}, $succeeded {report (results for _)}]
 }.

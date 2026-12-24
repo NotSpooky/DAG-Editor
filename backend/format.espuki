@@ -139,7 +139,7 @@ core {description of (Json?) $value} U8String {
     }
   ]
 }.
-core {(Json?) $value is null} Boolean {value match [$none {true}, $some {(kind of _) equals (JsonKind [$null (nothing)])}]}.
+core {(Json?) $value is null} Boolean {value match [$none {true}, $some {(kind of _) equals (JsonKind [$null nothing])}]}.
 
 # The members of an object that must have some names and no other ones.
 (Map [$key U8String, $value Json]) → Members.
@@ -227,12 +227,12 @@ core {identifier in (Json?) $value at U8String $path} (Read of U8String) {
 
 # The first item of a list that the ones before it have too, with its position.
 core {repeated item of (List of U8String) $items} (Struct [$index NaturalNumber, $item U8String])? {
-  ((items numbered) fold from (Repetition [$known ((Map [$key U8String, $value Boolean]) of []), $found (nothing)]) {
+  ((items numbered) fold from (Repetition [$known ((Map [$key U8String, $value Boolean]) of []), $found nothing]) {
     _ → step.
     step $accumulated → state.
     (step $item) $item → item.
     ((state $known) at item) match [
-      $none {state with [$known ((state $known) with item as (true))]},
+      $none {state with [$known ((state $known) with item as true)]},
       $some {(state $found) match [$none {state with [$found [$index ((step $item) $index), $item item]]}, $some {state}]}
     ]
   }) $found
@@ -283,7 +283,7 @@ core {node in Json $value at U8String $path of version NaturalNumber $version} (
   text of (fields at "details") at (path joined with ".details") up to (longest details) → details.
   (version at least 2) match [
     $true {tags in (fields at "tags") at (path joined with ".tags")},
-    $false {(Read of (List of U8String)) [$value [], $problem (nothing)]}
+    $false {(Read of (List of U8String)) [$value [], $problem nothing]}
   ] → tags.
   (fields at "subgraph") is null → alone.
   identifier in (fields at "subgraph") at (path joined with ".subgraph") → subgraph.
@@ -400,7 +400,7 @@ core {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCate
 core {graph in Members $fields after U8String $prefix of version NaturalNumber $version} (Read of GraphDocument) {
   (version at least 3) match [
     $true {categories in (fields at "categories") at (prefix joined with "categories")},
-    $false {(Read of (List of EdgeCategory)) [$value [], $problem (nothing)]}
+    $false {(Read of (List of EdgeCategory)) [$value [], $problem nothing]}
   ] → categories.
   prefix joined with "nodes" → nodesPath.
   items of (fields at "nodes") at nodesPath up to (most nodes) → nodeList.
@@ -413,7 +413,7 @@ core {graph in Members $fields after U8String $prefix of version NaturalNumber $
         ("duplicate " joined with (json string of (_ $item)))
     }
   ] → (U8String?) repeatedNode.
-  ids fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as (true)} → known.
+  ids fold from ((Map [$key U8String, $value Boolean]) of []) {(_ $accumulated) with (_ $item) as true} → known.
   prefix joined with "edges" → edgesPath.
   items of (fields at "edges") at edgesPath up to (most edges) → edgeList.
   (edgeList $value) numbered; map {
@@ -590,10 +590,10 @@ core {workspace in Json $json of version NaturalNumber $version called U8String 
 
 # The graphs of a file, or its first problem as a sentence for the user. A file of an earlier version has one graph,
 # which gets the name `name`.
-core {workspace from U8String $text (called U8String $name or (name of a new graph))} (Validated of Workspace) {
+core {workspace from U8String $text (called U8String $name or (name of a new graph))} (Result of Workspace) {
   (json value of text) match [
-    $invalid {(Validated of Workspace) [$invalid (ValidationError [$message (["The graph is not valid JSON: ", _ $message, "."] separated by "")])]},
-    $valid {
+    $failed {[$failed (ValidationError [$message (["The graph is not valid JSON: ", _ $message, "."] separated by "")])]},
+    $succeeded {
       _ → json.
       (field "version" of json) match [$none {format version}, $some {(count in _) match [$none {0}, $some {_}]}] → version.
       (version equals 0) match [
@@ -616,8 +616,8 @@ core {workspace from U8String $text (called U8String $name or (name of a new gra
         }
       ] → read.
       (read $problem) match [
-        $none {(Validated of Workspace) [$valid (read $value)]},
-        $some {(Validated of Workspace) [$invalid (ValidationError [$message _])]}
+        $none {[$succeeded (read $value)]},
+        $some {[$failed (ValidationError [$message _])]}
       ]
     }
   ]

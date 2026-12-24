@@ -57,9 +57,9 @@ core {graphs from (List of GraphId) $graphs through GraphDocuments $documents} (
 Sum [$itself Nothing, $cycle Nothing] → LinkProblem.
 core {problem of linking GraphId $from to GraphId $to in GraphDocuments $documents} LinkProblem? {
   (from equals to) match [
-    $true {LinkProblem [$itself (nothing)]},
+    $true {LinkProblem [$itself nothing]},
     $false {
-      ((graphs from [to] through documents) contains from) match [$true {LinkProblem [$cycle (nothing)]}, $false {nothing}]
+      ((graphs from [to] through documents) contains from) match [$true {LinkProblem [$cycle nothing]}, $false {nothing}]
     }
   ]
 }.
@@ -100,12 +100,12 @@ Struct [$graph GraphId, $via (NodeId?)] → ViewLevel.
 # The steps of a tab from its own graph to the one that it shows. They end before the first node that does not exist any
 # more or opens into no graph, such as after an undo.
 core {levels of TabView $view in GraphDocuments $documents} (List of ViewLevel) {
-  (view $path) fold from (ViewWalk [$levels [ViewLevel [$graph (view $root), $via (nothing)]], $ended (false)]) {
+  (view $path) fold from (ViewWalk [$levels [ViewLevel [$graph (view $root), $via nothing]], $ended false]) {
     _ → step.
     step $accumulated → walk.
     step $item → id.
     (opened by id in ((last of (walk $levels))! $graph) of documents) match [
-      $none {walk with [$ended (true)]},
+      $none {walk with [$ended true]},
       $some {
         ViewLevel [$graph _, $via id] → level.
         (walk $ended) match [$true {walk}, $false {walk with [$levels ((walk $levels) followed by [level])]}]

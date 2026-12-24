@@ -7,20 +7,20 @@ import "storage.espuki" only [FileContent].
 import "types.espuki".
 
 # The graphs of the user at the start, or why the file cannot be read.
-core {graphs in FileContent $content} (Validated of (Workspace?)) {
+core {graphs in FileContent $content} (Result of (Workspace?)) {
   content match [
-    $missing {(Validated of (Workspace?)) [$valid (nothing)]},
+    $missing {[$succeeded nothing]},
     $problem {unreadable graphs because _},
     $text {
       (workspace from _) match [
-        $valid {_ → workspace. (Validated of (Workspace?)) [$valid workspace]},
-        $invalid {unreadable graphs because (_ $message)}
+        $succeeded {_ → workspace. [$succeeded workspace]},
+        $failed {unreadable graphs because (_ $message)}
       ]
     }
   ]
 }.
-core {unreadable graphs because U8String $reason} (Validated of (Workspace?)) {
-  (Validated of (Workspace?)) [$invalid (ValidationError [$message ("The graphs saved on this computer cannot be read. " joined with reason)])]
+core {unreadable graphs because U8String $reason} (Result of (Workspace?)) {
+  [$failed (ValidationError [$message ("The graphs saved on this computer cannot be read. " joined with reason)])]
 }.
 core {text in FileContent $content} U8String? {content match [$missing {nothing}, $text {_}, $problem {nothing}]}.
 
@@ -35,8 +35,8 @@ core {Editor $editor after reading FileContent $content that was (U8String?) $kn
         $none {editor},
         $some {
           (workspace from _) match [
-            $valid {(editor merging _) settled},
-            $invalid {editor complaining ("Another window saved graphs that cannot be read. " joined with (_ $message))}
+            $succeeded {(editor merging _) settled},
+            $failed {editor complaining ("Another window saved graphs that cannot be read. " joined with (_ $message))}
           ]
         }
       ]
@@ -51,12 +51,12 @@ core {text to save of Editor $editor} U8String? {
 }.
 core {Editor $editor after a save} Editor {
   editor $saving → saving.
-  editor with [$saving (saving with [$waits (false), $failed (false), $stored (saving $latest)])]
+  editor with [$saving (saving with [$waits false, $failed false, $stored (saving $latest)])]
 }.
 # Tells only the first one of several failures in a row. The next change tries again.
 core {Editor $editor after a failed save because U8String $reason} Editor {
   editor $saving → saving.
-  editor with [$saving (saving with [$waits (false), $failed (true)])] → failed.
+  editor with [$saving (saving with [$waits false, $failed true])] → failed.
   (saving $failed) match [
     $true {failed},
     $false {
@@ -75,7 +75,7 @@ core {Editor $editor after a failed export because U8String $reason} Editor {
 }.
 # Without a copy of the file that cannot be read, a save would destroy it.
 core {Editor $editor without saving because U8String $reason} Editor {
-  (editor with [$saving ((editor $saving) with [$disabled (true)])]) complaining (
+  (editor with [$saving ((editor $saving) with [$disabled true])]) complaining (
     "The unreadable graphs could not be kept as a backup, so changes will not be saved on this computer. Use Export to keep them. The reason: "
       joined with reason
   )

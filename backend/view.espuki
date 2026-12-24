@@ -75,7 +75,7 @@ core {connecting in Editor $editor over CardRects $cards} Connecting? {
             $edge (connect $edge),
             $candidate (connect $choice),
             $end (connect $end),
-            $existing (false),
+            $existing false,
             $problem (problem of the edge (connect $edge) with (connect $choice) in document)
           ]
         }
@@ -260,8 +260,8 @@ core {parts of Content $content} Parts {
   document $nodes → nodes.
   document $edges → edges.
   content $selection → selection.
-  labels of the nodes that lead (true) in document → parents.
-  labels of the nodes that lead (false) in document → children.
+  labels of the nodes that lead true in document → parents.
+  labels of the nodes that lead false in document → children.
   tag uses in document → uses.
   (content $filter) among uses → filter.
   (Map [$key NodeId, $value Boolean]) of (
@@ -409,13 +409,13 @@ core {app part} JsonText {
     part "autosaveDelay" is (autosave delay),
     part "noticeDuration" is (notice duration),
     part "dragThreshold" is (drag threshold),
-    part "looks" is (json of ((looks) map {
+    part "looks" is (json of (looks map {
       object [part "dash" is (_ $dash), part "marker" is (_ $marker), part "description" is (_ $description)]
     })),
-    part "keys" is (json of ((Map [$key U8String, $value JsonText]) of (parts ((entries of (combinations)) map {
+    part "keys" is (json of ((Map [$key U8String, $value JsonText]) of (parts ((entries of combinations) map {
       part (_ $key) is (_ $value)
     })))),
-    part "shortcuts" is (json of ((shortcuts) keep {(length of (_ $shown)) greater than 0}; map {
+    part "shortcuts" is (json of (shortcuts keep {(length of (_ $shown)) greater than 0}; map {
       object [part "keys" is (texts (_ $shown)), part "description" is (_ $description)]
     }))
   ]
@@ -537,7 +537,7 @@ core {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
       _ → connecting.
       connecting $edge → edge.
       (connecting $candidate) match [
-        $some {_ → id. port of (cards at id)! on ((edge $side) match [$output {Side [$input (nothing)]}, $input {Side [$output (nothing)]}])},
+        $some {_ → id. port of (cards at id)! on ((edge $side) match [$output {Side [$input nothing]}, $input {Side [$output nothing]}])},
         $none {connecting $end}
       ] → (Point?) free.
       free match [$none {nothing}, $some {_ when (not (connecting $existing))}] → (Point?) end.
@@ -790,9 +790,9 @@ Struct [
 ] → View.
 core {empty view} View {
   View [
-    $content (nothing),
+    $content nothing,
     $contentParts (parts []),
-    $places (nothing),
+    $places nothing,
     $drawn (DrawnPlaces [$parts (parts []), $middles ((Map [$key U8String, $value Point]) of [])]),
     $window (parts [])
   ]

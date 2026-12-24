@@ -27,7 +27,7 @@ import "workspace.espuki" only [{levels of _ in _}, {name of a new graph}, Graph
 Struct [$id GraphId, $name U8String, $history (History of GraphDocument)] → GraphState.
 
 Sum [$empty Nothing, $node NodeId, $edge EdgeEnds] → Selection.
-core {no selection} Selection {Selection [$empty (nothing)]}.
+core {no selection} Selection {Selection [$empty nothing]}.
 core {selection of NodeId $id} Selection {Selection [$node id]}.
 
 # A node whose text the user edits. All of the edit is one step to undo.
@@ -244,13 +244,13 @@ core {empty drawing} Drawing {
     $nodes [],
     $edges [],
     $target layout,
-    $isNew (false),
-    $graph (nothing),
+    $isNew false,
+    $graph nothing,
     $shown layout,
     $start layout,
     $since 0.0,
-    $moves (false),
-    $anchored (false)
+    $moves false,
+    $anchored false
   ]
 }.
 
@@ -270,52 +270,52 @@ core {empty workspace of the session U8String $session} Workspace {
 }.
 
 # An editor that opens some graphs, or none and tells the user why they could not be read.
-core {editor of (Validated of (Workspace?)) $saved in the session U8String $session} Editor {
+core {editor of (Result of (Workspace?)) $saved in the session U8String $session} Editor {
   empty workspace of the session session → empty.
-  (saved match [$invalid {empty}, $valid {_ match [$none {empty}, $some {_}]}]) → workspace.
-  saved match [$invalid {_ $message}, $valid {nothing}] → (U8String?) unreadable.
+  (saved match [$failed {empty}, $succeeded {_ match [$none {empty}, $some {_}]}]) → workspace.
+  saved match [$failed {_ $message}, $succeeded {nothing}] → (U8String?) unreadable.
   Editor [
     $session session,
     $identifiers 1,
     $now 0.0,
-    $withoutMotion (false),
+    $withoutMotion false,
     $graphs ((workspace $graphs) map {state of _}),
-    $programs (Programs [$open [], $opening [], $choice (nothing), $failure (nothing), $recent []]),
+    $programs (Programs [$open [], $opening [], $choice nothing, $failure nothing, $recent []]),
     $tabs ((workspace $tabs) map {tab of _}),
     $activeTab (workspace $activeTab),
     $selection (no selection),
-    $editing (nothing),
-    $connecting (nothing),
-    $stepNode (nothing),
+    $editing nothing,
+    $connecting nothing,
+    $stepNode nothing,
     $tagFilter (no filter),
     $viewport (plain view),
     $canvas (Size [$width 0.0, $height 0.0]),
     $views (no views),
     $heights (no heights),
-    $fitsWhenMeasured (true),
+    $fitsWhenMeasured true,
     $visits 0,
-    $showing (nothing),
+    $showing nothing,
     $drawing (empty drawing),
     $pressed [],
-    $gesture (nothing),
-    $held (nothing),
-    $hovered (nothing),
-    $pointer (nothing),
+    $gesture nothing,
+    $held nothing,
+    $hovered nothing,
+    $pointer nothing,
     $notices [],
     $noticeCount 0,
     $announcement (Announcement [$number 0, $text ""]),
-    $focus (FocusRequest [$number 0, $place (nothing)]),
-    $naming (nothing),
-    $helps (false),
-    $listsGraphs (false),
-    $deleting (nothing),
-    $expanding (nothing),
+    $focus (FocusRequest [$number 0, $place nothing]),
+    $naming nothing,
+    $helps false,
+    $listsGraphs false,
+    $deleting nothing,
+    $expanding nothing,
     $saving (Saving [
-      $failed (false),
-      $disabled (false),
+      $failed false,
+      $disabled false,
       $unreadable unreadable,
       $latest workspace,
-      $waits (false),
+      $waits false,
       $change 0,
       $stored workspace
     ]),
@@ -417,8 +417,8 @@ core {Editor $editor with a notice U8String $message as an error Boolean $isErro
     $notices ((last 3 of (editor $notices)) followed by [Notice [$number number, $isError isError, $message message]])
   ]
 }.
-core {Editor $editor informing U8String $message} Editor {editor with a notice message as an error (false)}.
-core {Editor $editor complaining U8String $message} Editor {editor with a notice message as an error (true)}.
+core {Editor $editor informing U8String $message} Editor {editor with a notice message as an error false}.
+core {Editor $editor complaining U8String $message} Editor {editor with a notice message as an error true}.
 core {Editor $editor without the notice NaturalNumber $number} Editor {
   editor with [$notices ((editor $notices) keep {not ((_ $number) equals number)})]
 }.
@@ -450,7 +450,7 @@ core {quoted label of NodeId $id in GraphDocument $document} U8String {quoted (l
 # ---- selection ----------------------------------------------------------------------------------
 
 core {Editor $editor selecting Selection $selection} Editor {
-  editor with [$selection selection, $naming (nothing)] → selecting.
+  editor with [$selection selection, $naming nothing] → selecting.
   selection match [$empty {selecting}, $node {selecting focusing (FocusPlace [$card _])}, $edge {selecting}]
 }.
 
@@ -473,7 +473,7 @@ core {Editor $editor arranged} Editor {
   (((drawing $nodes) equals nodes) and ((drawing $edges) equals edges)) match [
     $true {editor},
     $false {
-      editor with [$drawing (drawing with [$nodes nodes, $edges edges, $target (layout of nodes and edges), $isNew (true)])]
+      editor with [$drawing (drawing with [$nodes nodes, $edges edges, $target (layout of nodes and edges), $isNew true])]
     }
   ]
 }.
@@ -520,9 +520,9 @@ core {Editor $editor moving to its layout} Editor {
   (drawing $nodes) any {(_ $pinnedPosition) exists} → anchored.
   drawing with [$isNew (false), $graph graph, $anchored anchored] → next.
   ((drawing $graph) holds graph) match [$true {false}, $false {true}] → switched.
-  [switched, (length of ((drawing $shown) $positions)) equals 0, editor $withoutMotion] contains (true) → jumps.
+  [switched, (length of ((drawing $shown) $positions)) equals 0, editor $withoutMotion] contains true → jumps.
   jumps match [
-    $true {editor with [$drawing (next with [$shown (next $target), $moves (false)])]},
+    $true {editor with [$drawing (next with [$shown (next $target), $moves false])]},
     $false {
       (editor $editing) match [$none {selected node of editor}, $some {_ $id}] → worked.
       (anchored or (drawing $anchored)) match [
@@ -531,7 +531,7 @@ core {Editor $editor moving to its layout} Editor {
       ] → drift.
       editor $viewport → view.
       editor with [
-        $drawing (next with [$start ((drawing $shown) moved by drift), $since (editor $now), $moves (true)]),
+        $drawing (next with [$start ((drawing $shown) moved by drift), $since (editor $now), $moves true]),
         $viewport (view with [
           $x ((view $x) sub ((drift $x) mul (view $scale))),
           $y ((view $y) sub ((drift $y) mul (view $scale)))
@@ -547,7 +547,7 @@ core {Drawing $drawing at Float64 $now} Drawing {
     $true {
       (now sub (drawing $since)) div (layout animation) → part.
       (part at least 1.0) match [
-        $true {drawing with [$shown (drawing $target), $moves (false)]},
+        $true {drawing with [$shown (drawing $target), $moves false]},
         $false {
           1.0 sub (larger of part and 0.0) → left.
           drawing with [$shown (layout from (drawing $start) to (drawing $target) at (1.0 sub ((left mul left) mul left)))]
@@ -579,7 +579,7 @@ core {Editor $editor to show NodeId $id with Float64 $extraHeight more below} Ed
   editor with [$showing (Showing [$card [$id id, $extraHeight extraHeight]])]
 }.
 core {Editor $editor with its showing done} Editor {
-  editor with [$showing (nothing)] → done.
+  editor with [$showing nothing] → done.
   (editor $showing) match [
     $none {editor},
     $some {
@@ -651,7 +651,7 @@ core {Editor $editor noting its changes} Editor {
       (workspace equals (saving $latest)) match [
         $true {editor},
         $false {
-          editor with [$saving (saving with [$latest workspace, $waits (true), $change ((saving $change) plus 1)!])]
+          editor with [$saving (saving with [$latest workspace, $waits true, $change ((saving $change) plus 1)!])]
         }
       ]
     }
@@ -678,7 +678,7 @@ core {Editor $editor without gestures on lost cards} Editor {
       ]
     }
   ] → (Gesture?) left.
-  (left exists) match [$true {editor with [$gesture left]}, $false {editor with [$gesture (nothing), $held (nothing)]}]
+  (left exists) match [$true {editor with [$gesture left]}, $false {editor with [$gesture nothing, $held nothing]}]
 }.
 
 # Does what a change of the state leads to: the layout and its motion, the parts of the view that wait for them, and the
@@ -690,8 +690,8 @@ core {Editor $editor settled} Editor {
   (document of shown) $nodes → nodes.
   shown $heights → heights.
   [shown $fitsWhenMeasured, ((shown $canvas) $width) greater than 0.0, nodes all {(heights at (_ $id)) exists}] → conditions.
-  (conditions contains (false)) match [
+  (conditions contains false) match [
     $true {shown},
-    $false {shown with [$fitsWhenMeasured (false)]; _ fitting its graph}
+    $false {shown with [$fitsWhenMeasured false]; _ fitting its graph}
   ]; _ noting its changes
 }.

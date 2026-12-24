@@ -43,13 +43,13 @@ core {pressed thing in Json $value} PressedThing? {
   ] → edge.
   (text "kind" in value) match [$none {""}, $some {_}] → kind.
   [
-    thing "background" when (true) is (PressedThing [$background (nothing)]),
+    thing "background" when true is (PressedThing [$background nothing]),
     thing "edge" when ((source exists) and (target exists)) is (PressedThing [$edge edge]),
-    thing "input" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$input (nothing)])])]),
-    thing "output" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$output (nothing)])])]),
-    thing "card" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$card (nothing)])]]),
-    thing "pin" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$pin (nothing)])]]),
-    thing "subgraph" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$subgraph (nothing)])]])
+    thing "input" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$input nothing])])]),
+    thing "output" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$output nothing])])]),
+    thing "card" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$card nothing])]]),
+    thing "pin" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$pin nothing])]]),
+    thing "subgraph" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$subgraph nothing])]])
   ] → kinds.
   (first of kinds where {((_ $kind) equals kind) and (_ $complete)}) match [$none {nothing}, $some {_ $thing}]
 }.
@@ -83,10 +83,10 @@ core {press in Json $value} Press? {
   place in value → place.
   ((field "thing" of value) match [
     $some {pressed thing in _},
-    $none {PressedThing [$background (nothing)]}
+    $none {PressedThing [$background nothing]}
   ]) → (PressedThing?) thing.
   [pointer exists, place exists, thing exists] → parts.
-  (parts contains (false)) match [
+  (parts contains false) match [
     $true {nothing},
     $false {Press [$pointer pointer!, $place place!, $thing thing!, $under (node in value)]}
   ]
@@ -100,7 +100,7 @@ core {typing in Json $value} Typing? {
   count "caret" in value → caret.
   count "number" in value → number.
   [description exists, details exists, caret exists, number exists] → parts.
-  (parts contains (false)) match [
+  (parts contains false) match [
     $true {nothing},
     $false {Typing [$text (NodeText [$description description!, $details details!]), $caret caret!, $number number!]}
   ]
@@ -113,7 +113,7 @@ core {wheel in Json $value} Wheel? {
   pair of (number "across" in value) and (number "down" in value) → distance.
   truth "zooms" in value → zooms.
   [place exists, distance exists, zooms exists] → parts.
-  (parts contains (false)) match [
+  (parts contains false) match [
     $true {nothing},
     $false {Wheel [$place place!, $distance distance!, $zooms zooms!]}
   ]
@@ -139,7 +139,7 @@ core {with the value of Type $valueType} Type {Struct [$editor Editor, $value va
 Struct [$name U8String, $edits Boolean, $work (Block [$input (with the value of (Json?)), $result (Editor?)])] → Command.
 
 core {command U8String $name does (Block [$input Editor, $result Editor]) $work} Command {
-  Command [$name name, $edits (false), $work {work of (_ $editor)}]
+  Command [$name name, $edits false, $work {work of (_ $editor)}]
 }.
 # A command that takes a value of a type, which `read` finds in the value of the event.
 core {
@@ -148,7 +148,7 @@ core {
 } Command {
   Command [
     $name name,
-    $edits (false),
+    $edits false,
     $work {
       _ → given.
       (given $value) match [
@@ -166,7 +166,7 @@ core {
 core {command U8String $name with a text does (Block [$input (with the value of U8String), $result Editor]) $work} Command {
   command name reading U8String with {text of _} does work
 }.
-core {editing Command $command} Command {command with [$edits (true)]}.
+core {editing Command $command} Command {command with [$edits true]}.
 
 # Does something with the selected node, if there is one.
 core {Editor $editor with its selected node (Block [$input NodeId, $result Editor]) $change} Editor {
@@ -193,8 +193,8 @@ core {Editor $editor entering its selected node} Editor {
 core {commands without a value} (List of Command) {
   [
     editing (command "addNode" does {_ adding a node}),
-    editing (command "addChild" does {_ adding a node on (Side [$output (nothing)]) of the selected one}),
-    editing (command "addParent" does {_ adding a node on (Side [$input (nothing)]) of the selected one}),
+    editing (command "addChild" does {_ adding a node on (Side [$output nothing]) of the selected one}),
+    editing (command "addParent" does {_ adding a node on (Side [$input nothing]) of the selected one}),
     editing (command "connect" does {_ → editor. editor with its selected node {editor connecting from _}}),
     command "togglePin" does {_ → editor. editor with its selected node {editor pinning or freeing _}},
     command "stepConnections" does {_ stepping through connections},
@@ -202,10 +202,10 @@ core {commands without a value} (List of Command) {
     command "leaveSubgraph" does {_ leaving the subgraph},
     command "edit" does {_ entering its selected node},
     editing (command "delete" does {_ deleting its selection}),
-    command "moveUp" does {_ going (Direction [$up (nothing)])},
-    command "moveDown" does {_ going (Direction [$down (nothing)])},
-    command "moveLeft" does {_ going (Direction [$left (nothing)])},
-    command "moveRight" does {_ going (Direction [$right (nothing)])},
+    command "moveUp" does {_ going (Direction [$up nothing])},
+    command "moveDown" does {_ going (Direction [$down nothing])},
+    command "moveLeft" does {_ going (Direction [$left nothing])},
+    command "moveRight" does {_ going (Direction [$right nothing])},
     command "cancel" does {_ cancelling},
     command "undo" does {_ undoing},
     command "redo" does {_ redoing},
@@ -216,22 +216,22 @@ core {commands without a value} (List of Command) {
     command "zoomOut" does {_ zoomed by (1.0 divided by (zoom step))!},
     command "resetZoom" does {_ zoomed by (1.0 divided by ((_ $viewport) $scale))!},
     command "fit" does {_ fitting its graph},
-    command "help" does {(_ finishing its edit) with [$helps (true)]},
-    command "closeHelp" does {_ with [$helps (false)]},
+    command "help" does {(_ finishing its edit) with [$helps true]},
+    command "closeHelp" does {_ with [$helps false]},
     editing (command "editText" does {_ → editor. editor with its selected node {editor editing _}}),
     editing (command "unlinkSubgraph" does {_ → editor. editor with its selected node {editor unlinking the subgraph of _}}),
     command "unpinAll" does {_ freeing every node},
-    command "stopConnecting" does {_ with [$connecting (nothing)]},
+    command "stopConnecting" does {_ with [$connecting nothing]},
     editing (command "loadExample" does {_ replaced by (example document) because "Loaded the example graph."}),
     command "newGraph" does {_ starting a graph},
-    command "listGraphs" does {(_ finishing its edit) with [$listsGraphs (true)]},
-    command "closeList" does {_ with [$listsGraphs (false), $naming (nothing)]},
-    command "keepGraph" does {_ with [$deleting (nothing)]},
+    command "listGraphs" does {(_ finishing its edit) with [$listsGraphs true]},
+    command "closeList" does {_ with [$listsGraphs false, $naming nothing]},
+    command "keepGraph" does {_ with [$deleting nothing]},
     command "deleteGraph" does {_ → editor. (editor $deleting) match [$none {editor}, $some {editor deleting the graph _}]},
-    command "closeExpansion" does {_ with [$expanding (nothing)]},
-    editing (command "nameNewCategory" does {_ with [$naming (Naming [$thing (NamedThing [$newCategory (nothing)]), $problem (nothing)])]}),
-    command "stopNaming" does {_ with [$naming (nothing)]},
-    editing (command "plainEdge" does {_ with the selected edge in (nothing)}),
+    command "closeExpansion" does {_ with [$expanding nothing]},
+    editing (command "nameNewCategory" does {_ with [$naming (Naming [$thing (NamedThing [$newCategory nothing]), $problem nothing])]}),
+    command "stopNaming" does {_ with [$naming nothing]},
+    editing (command "plainEdge" does {_ with the selected edge in nothing}),
     command "clearTags" does {_ with [$tagFilter (no filter)]},
     command "removeLastTag" does {_ without its last tag},
     command "doneEditing" does {_ done with its edit},
@@ -240,7 +240,7 @@ core {commands without a value} (List of Command) {
     command "exportAll" does {_ exporting every graph},
     command "keepUnreadable" does {
       _ → editor.
-      editor with [$work ((editor $work) followed by [FileWork [$keepUnreadable (nothing)]])]
+      editor with [$work ((editor $work) followed by [FileWork [$keepUnreadable nothing]])]
     },
     command "startAnew" does {_ starting anew},
     command "askForProgram" does {_ asking for a program},
@@ -275,15 +275,15 @@ core {commands with a text} (List of Command) {
       closed focusing (FocusPlace [$tab (closed $activeTab)])
     },
     command "openGraph" with a text does {
-      ((_ $editor) with [$listsGraphs (false), $naming (nothing)]) opening the graph (GraphId of (_ $value))
+      ((_ $editor) with [$listsGraphs false, $naming nothing]) opening the graph (GraphId of (_ $value))
     },
     command "openProgram" with a text does {(_ $editor) opening the program (_ $value)},
     command "renameGraph" with a text does {
-      (_ $editor) with [$naming (Naming [$thing (NamedThing [$graph (GraphId of (_ $value))]), $problem (nothing)])]
+      (_ $editor) with [$naming (Naming [$thing (NamedThing [$graph (GraphId of (_ $value))]), $problem nothing])]
     },
-    command "askToDelete" with a text does {(_ $editor) with [$deleting (GraphId of (_ $value)), $naming (nothing)]},
+    command "askToDelete" with a text does {(_ $editor) with [$deleting (GraphId of (_ $value)), $naming nothing]},
     editing (command "renameCategory" with a text does {
-      (_ $editor) with [$naming (Naming [$thing (NamedThing [$category (CategoryId of (_ $value))]), $problem (nothing)])]
+      (_ $editor) with [$naming (Naming [$thing (NamedThing [$category (CategoryId of (_ $value))]), $problem nothing])]
     }),
     editing (command "deleteCategory" with a text does {(_ $editor) without the category (CategoryId of (_ $value))}),
     editing (command "categorizeEdge" with a text does {
@@ -388,12 +388,12 @@ core {commands} (Map [$key U8String, $value Command]) {
 
 # ---- requests -----------------------------------------------------------------------------------
 
-core {invalid event because U8String $reason} (Validated of Editor) {
-  (Validated of Editor) [$invalid (ValidationError [$message reason])]
+core {invalid event because U8String $reason} (Result of Editor) {
+  [$failed (ValidationError [$message reason])]
 }.
-core {Editor $editor after the event Json $event} (Validated of Editor) {
+core {Editor $editor after the event Json $event} (Result of Editor) {
   (text "name" in event) match [$none {""}, $some {_}] → name.
-  ((commands) at name) match [
+  (commands at name) match [
     $none {invalid event because (["There is no event `", name, "`."] separated by "")},
     $some {
       _ → command.
@@ -401,7 +401,7 @@ core {Editor $editor after the event Json $event} (Validated of Editor) {
         $true {
           Command [
             $name name,
-            $edits (true),
+            $edits true,
             $work {(_ $editor) informing "This graph shows a program, so it only changes when the files of the program do."}
           ]
         },
@@ -409,7 +409,7 @@ core {Editor $editor after the event Json $event} (Validated of Editor) {
       ] → allowed.
       ((allowed $work) of ((with the value of (Json?)) [$editor editor, $value (field "value" of event)])) match [
         $none {invalid event because (["The event `", name, "` cannot use the value that it got."] separated by "")},
-        $some {(Validated of Editor) [$valid (_ settled)]}
+        $some {[$succeeded (_ settled)]}
       ]
     }
   ]
@@ -417,16 +417,16 @@ core {Editor $editor after the event Json $event} (Validated of Editor) {
 
 # The editor after the events of a request, `{"now": milliseconds, "events": [{"name": text, "value": any}, ...]}`. When
 # one of them is not valid, none of them happens.
-core {Editor $editor after the request Json $request} (Validated of Editor) {
+core {Editor $editor after the request Json $request} (Result of Editor) {
   number "now" in request → now.
   (field "events" of request) match [$none {nothing}, $some {items of _}] → ((List of Json)?) events.
   ((now exists) and (events exists)) match [
     $false {invalid event because "A request needs its time and a list of events."},
     $true {
-      (Validated of Editor) [$valid (editor with [$now now!])] → start.
+      (Result of Editor) [$succeeded (editor with [$now now!])] → start.
       events! fold from start {
         _ → step.
-        (step $accumulated) match [$invalid {step $accumulated}, $valid {_ after the event (step $item)}]
+        (step $accumulated) match [$failed {step $accumulated}, $succeeded {_ after the event (step $item)}]
       }
     }
   ]

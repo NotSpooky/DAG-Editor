@@ -152,4 +152,4 @@ core {results} (List of TestResult) {
     test "should go around a card when it is between the ends of an edge" holds ((length of (waypoints of "a>c" in after)) equals 1)
   ]
 }.
-shell {main} Nothing {report (results)}.
+shell {main} Nothing {report results}.
