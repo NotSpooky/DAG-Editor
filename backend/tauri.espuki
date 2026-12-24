@@ -8,8 +8,7 @@
 # window sends requests, each with its number and the name of a command. The backend writes `answer` or
 # `refusal` with the number of a request, or `event` with the name of an event, whenever it wants: the
 # answers can have any order, so the backend can work on several requests with async blocks. The input
-# ends when the window closes. The backend must print nothing else; `print error _` writes to the
-# terminal that started the app.
+# ends when the window closes. The backend must print nothing else.
 #
 # The page reads the text of a refusal as it is, also the texts that `hide _ in error messages`
 # replaces in the reports of the program.
