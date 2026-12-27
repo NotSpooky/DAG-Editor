@@ -60,6 +60,11 @@ export function drawArrowheads({ looks }) {
   );
 }
 
+// The dashes and the head of the line of a look. A line without one is `plain`.
+const lineOf = (look, plain) => (look === null
+  ? { 'stroke-dasharray': null, 'marker-end': head(plain) }
+  : { 'stroke-dasharray': view.get('app').looks[look].dash, 'marker-end': head(`look-${look}`) });
+
 // Describes a short sample of a look, or of an edge without a category when it is `null`.
 export function sample(look) {
   return element(
@@ -68,8 +73,7 @@ export function sample(look) {
     element('path', {
       d: 'M 2 6 H 43',
       style: { stroke: look === null ? 'var(--edge)' : color(look) },
-      'stroke-dasharray': look === null ? null : view.get('app').looks[look].dash,
-      'marker-end': head(look === null ? 'plain' : `look-${look}`),
+      ...lineOf(look, 'plain'),
     }),
   );
 }
@@ -93,8 +97,7 @@ function edge(key) {
       key: 'line',
       class: 'line',
       style: look === null ? {} : { stroke: color(look) },
-      'stroke-dasharray': look === null ? null : view.get('app').looks[look].dash,
-      'marker-end': head(look === null ? (emphasis === '' ? 'plain' : 'accent') : `look-${look}`),
+      ...lineOf(look, emphasis === '' ? 'plain' : 'accent'),
     }),
   );
 }

@@ -13,11 +13,11 @@ import "../backend/saving.espuki".
 import "../backend/shortcuts.espuki" only [{combinations}].
 import "../backend/state.espuki".
 import "../backend/storage.espuki" only [FileContent].
-import "../backend/types.espuki".
 import "../backend/unicode.espuki" only [{units of _}].
 import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
 import "checks.espuki".
 import "user.espuki".
+import "optionals" only [{_ has a value}].
 
 # ---- tests --------------------------------------------------------------------------------------
 
@@ -53,7 +53,7 @@ core {connection tests} (List of TestResult) {
     ],
     test "should_change_nothing_when_a_handle_is_clicked_once" with [
       test "nodes" expects "8" and finds (U8String of (count of the nodes of (example clicking "output" of "research"))),
-      test "edit" holds (not (((example clicking "output" of "research") $editing) exists))
+      test "edit" holds (not (((example clicking "output" of "research") $editing) has a value))
     ],
     test "should_add_a_child_when_an_output_is_double_clicked" holds (
       length of ((document of (example doing "doubleClick" with (pointer at (middle of "stack" in example) on (part "output" of "stack") over ""))) $edges);
@@ -142,7 +142,7 @@ core {navigation tests} (List of TestResult) {
     ],
     test "should_select_a_neighbor_when_a_node_is_deleted" with [
       test "count" expects "7" and finds (U8String of (count of the nodes of deleted)),
-      test "selection" holds ((selected node of deleted) exists),
+      test "selection" holds ((selected node of deleted) has a value),
       test "focus" expects ("node-" joined with (selected in deleted)) and finds ("id" in "focus" of deleted)
     ],
     test "should_edit_a_node_when_it_is_double_clicked" expects "Choose the tech stack." and finds (
@@ -153,7 +153,7 @@ core {navigation tests} (List of TestResult) {
       test "notices" expects "none" and finds (last notice of undone)
     ],
     test "should_have_a_command_for_every_shortcut" expects "" and finds (
-      (entries of combinations) keep {not ((commands at (_ $value)) exists)}; map {_ $value}; separated by ", "
+      (entries of combinations) keep {not ((commands at (_ $value)) has a value)}; map {_ $value}; separated by ", "
     )
   ]
 }.
@@ -180,19 +180,19 @@ core {layout tests} (List of TestResult) {
       }
     ),
     test "should_pin_a_node_where_it_is_dropped" with [
-      test "pin" holds ((node "stack" of moved) $pinnedPosition; _ exists),
+      test "pin" holds ((node "stack" of moved) $pinnedPosition; _ has a value),
       test "way" expects (280.0 div scale) within 1.0 and finds ((pinned $x) sub (natural $x)),
       test "overlaps" expects "0" and finds (U8String of (overlaps in moved)),
       test "sketch" expects ((card "sketch" of example) $x) within 150.0 and finds ((card "sketch" of moved) $x)
     ],
     test "should_go_back_to_its_place_when_its_pin_is_clicked" with [
-      test "pin" holds (not ((node "stack" of freed) $pinnedPosition; _ exists)),
+      test "pin" holds (not ((node "stack" of freed) $pinnedPosition; _ has a value)),
       test "place" expects (natural $x) within 1.0 and finds ((card "stack" of freed) $x)
     ],
     test "should_make_a_node_where_empty_space_is_double_clicked" with [
       test "x" expects 1050.0 within 2.0 and finds (place $x),
       test "y" expects 420.0 within 30.0 and finds (place $y),
-      test "pin" holds ((node (named "Placed." in placed) of placed) $pinnedPosition; _ exists),
+      test "pin" holds ((node (named "Placed." in placed) of placed) $pinnedPosition; _ has a value),
       test "overlaps" expects "0" and finds (U8String of (overlaps in placed))
     ],
     test "should_move_the_view_when_empty_space_is_dragged" expects (((example $viewport) $x) add 60.0) within 0.01 and finds (
@@ -330,12 +330,12 @@ core {workspace tests} (List of TestResult) {
     ),
     test "should_refuse_a_redo_that_closes_a_loop_through_another_graph" with [
       test "notice" holds ((last notice of looping) mentions "contain themselves through their subgraphs"),
-      test "link" holds (not ((node "prototype" of looping) $subgraph; _ exists))
+      test "link" holds (not ((node "prototype" of looping) $subgraph; _ has a value))
     ],
     test "should_free_the_nodes_that_open_into_a_deleted_graph" with [
       test "links" expects "1" and finds ("links" in "deleting" of deleting),
       test "graphs" expects "Untitled graph" and finds (names of (deleted $graphs)),
-      test "node" holds (not ((node "prototype" of deleted) $subgraph; _ exists))
+      test "node" holds (not ((node "prototype" of deleted) $subgraph; _ has a value))
     ],
     test "should_trim_the_new_name_of_a_graph" expects "Launch" and finds (names of (renamed $graphs))
   ]
@@ -380,7 +380,7 @@ core {file tests} (List of TestResult) {
     test "should_open_what_it_saved" with [
       test "tabs" expects (tabs of several) and finds (tabs of (reopened several)),
       test "active" expects "Untitled graph (2)" and finds ((graph ((reopened several) $activeTab) of (reopened several)) $name),
-      test "again" holds (((reopened several) doing "newGraph"; text to save of _) exists)
+      test "again" holds (((reopened several) doing "newGraph"; text to save of _) has a value)
     ],
     test "should_export_a_graph_with_its_subgraphs_and_import_it" with [
       test "tabs" expects "Untitled graph, Untitled graph (2)" and finds (tabs of imported),
@@ -406,7 +406,7 @@ core {file tests} (List of TestResult) {
       and finds (last notice of (saved after reading (FileContent [$text stored]) that was stored)),
     test "should_wait_for_a_decision_when_the_file_cannot_be_read" with [
       test "state" expects "paused" and finds ("state" in "save" of unreadable),
-      test "nothing saved" holds (not ((text to save of (unreadable adding "x")) exists)),
+      test "nothing saved" holds (not ((text to save of (unreadable adding "x")) has a value)),
       test "started" expects "null" and finds ((json of (part "unreadable" of (unreadable doing "startAnew"))) $text),
       test "set aside" expects "1" and finds (U8String of (length of ((unreadable doing "startAnew") $work)))
     ]

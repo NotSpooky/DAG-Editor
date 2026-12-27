@@ -2,7 +2,7 @@
 # corner at the top left: `canvas = graph * scale + (x, y)`.
 import "math".
 import "configuration.espuki" only [{least zoom}, {most zoom to fit}, {most zoom}, {view padding}].
-import "edge_routes.espuki" only [{greatest of _}, {least of _}, {point _ _}].
+import "edge_routes.espuki" only [{_ minus the place _}, {greatest of _}, {least of _}, {point _ _}].
 import "types.espuki".
 
 Struct [$x Float64, $y Float64, $scale Float64] → Viewport.
@@ -103,7 +103,7 @@ core {move of NodeId $id from (Map [$key NodeId, $value Point]) $before to (Map 
     $none {nothing},
     $some {
       _ → old.
-      (after at id) match [$none {nothing}, $some {point ((_ $x) sub (old $x)) ((_ $y) sub (old $y))}]
+      (after at id) match [$none {nothing}, $some {_ minus the place old}]
     }
   ]
 }.

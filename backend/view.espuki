@@ -6,7 +6,12 @@
 import "json".
 import "math".
 import "commands.espuki" only [
-  {edge between _ and _ in _}, {edge of _ to _}, {refusal of _ in _ because _}, {request to connect _ in _}, {side of _ toward _}
+  {edge between _ and _ in _},
+  {edge of _ to _},
+  {names of _ in _},
+  {refusal of _ in _ because _},
+  {request to connect _ in _},
+  {side of _ toward _}
 ].
 import "configuration.espuki".
 import "document.espuki".
@@ -21,6 +26,7 @@ import "state.espuki".
 import "tags.espuki" only [{_ match _}, {hue of the tag _}, {tag uses in _}, TagFilter, TagUse].
 import "types.espuki".
 import "viewport.espuki" only [{place on the canvas of _ in _}].
+import "optionals" only [{_ has a value}].
 
 # ---- JSON ---------------------------------------------------------------------------------------
 
@@ -101,7 +107,7 @@ core {connecting in Editor $editor over CardRects $cards} Connecting? {
               NewEdge [$anchor anchor, $side (side of card toward place)] → edge.
               (candidate match [
                 $none {false},
-                $some {(edge between anchor and _ in document) exists}
+                $some {(edge between anchor and _ in document) has a value}
               ]) → existing.
               Connecting [
                 $edge edge,
@@ -167,7 +173,7 @@ core {content of Editor $editor with (Connecting?) $connecting} Content {
     $edited edited,
     $anchor anchor,
     $candidate (connecting match [$none {nothing}, $some {_ $candidate}]),
-    $refused (connecting match [$none {false}, $some {(_ $problem) exists}]),
+    $refused (connecting match [$none {false}, $some {(_ $problem) has a value}]),
     $filter (editor $tagFilter)
   ]
 }.
@@ -208,16 +214,16 @@ core {
   node $details → details.
   not (details equals "") → hasDetails.
   (content $selection) match [$empty {false}, $node {_ equals id}, $edge {false}] → selected.
-  (content $edited) holds id → edited.
-  (node $pinnedPosition) exists → pinned.
+  (content $edited) equals id → edited.
+  (node $pinnedPosition) has a value → pinned.
   (node $subgraph) match [
     $none {nothing},
     $some {(content $names) at _}
   ] → (U8String?) subgraph.
-  ((content $anchor) holds id) match [
+  ((content $anchor) equals id) match [
     $true {"anchor"},
     $false {
-      ((content $candidate) holds id) match [
+      ((content $candidate) equals id) match [
         $true {(content $refused) match [$true {"invalid"}, $false {"valid"}]},
         $false {""}
       ]
@@ -272,7 +278,7 @@ core {parts of Content $content} Parts {
   nodes map {
     _ → node.
     part ("card:" joined with (U8String of (node $id))) is (
-      card of node in content after parents before children focused (focused holds (node $id)) dimmed (dimmed at (node $id))!
+      card of node in content after parents before children focused (focused equals (node $id)) dimmed (dimmed at (node $id))!
     )
   } → cards.
   (Map [$key CategoryId, $value NaturalNumber]) of (
@@ -287,12 +293,12 @@ core {parts of Content $content} Parts {
       part "target" is (U8String of target),
       part "look" is ((edge $category) match [$none {json null}, $some {json of (styles at _)!}]),
       part "selected" is (selection match [$empty {false}, $node {false}, $edge {_ equals (ends of edge)}]),
-      part "highlighted" is ((selected holds source) or (selected holds target)),
+      part "highlighted" is ((selected equals source) or (selected equals target)),
       part "dimmed" is ((dimmed at source)! or (dimmed at target)!)
     ])
   } → drawnEdges.
   length of (nodes keep {(dimmed at (_ $id))!}) → hidden.
-  length of (nodes keep {(_ $pinnedPosition) exists}) → pinned.
+  length of (nodes keep {(_ $pinnedPosition) has a value}) → pinned.
   [
     part "visit" is (content $visit),
     part "nodes" is (texts (nodes map {U8String of (_ $id)})),
@@ -323,7 +329,7 @@ core {parts of Content $content} Parts {
         part "id" is (U8String of (category $id)),
         part "name" is (category $name),
         part "look" is (category $style),
-        part "count" is (length of (edges keep {(_ $category) holds (category $id)}))
+        part "count" is (length of (edges keep {(_ $category) equals (category $id)}))
       ]
     })),
     part "counts" is ([
@@ -425,7 +431,7 @@ core {hint of Editor $editor} U8String {
   document of editor → document.
   [
     (anchor of editor) match [$none {""}, $some {(request to connect _ in document) joined with " Esc cancels."}],
-    ((editor $editing) exists) match [
+    ((editor $editing) has a value) match [
       $true {
         [
           "Enter finishes editing. Past ", U8String of (longest description),
@@ -453,7 +459,7 @@ core {hint of Editor $editor} U8String {
 
 core {save state of Saving $saving} Part {
   [
-    ((saving $unreadable) exists) match [$true {["paused", "Saving paused until the saved graph is resolved"]}, $false {[]}],
+    ((saving $unreadable) has a value) match [$true {["paused", "Saving paused until the saved graph is resolved"]}, $false {[]}],
     (saving $disabled) match [$true {["disabled", "Saving disabled"]}, $false {[]}],
     (saving $failed) match [$true {["failed", "Not saved"]}, $false {[]}],
     (saving $waits) match [$true {["pending", "Saving…"]}, $false {["saved", "Saved on this computer"]}]
@@ -480,7 +486,7 @@ core {naming part of Editor $editor} Part {
 # The tools of the selected card, over it.
 core {node tools of Editor $editor over CardRects $cards} JsonText {
   document of editor → document.
-  ((editor $editing) exists) or ((editor $held) exists) → busy.
+  ((editor $editing) has a value) or ((editor $held) has a value) → busy.
   (selected node of editor) match [
     $none {json null},
     $some {
@@ -499,8 +505,8 @@ core {node tools of Editor $editor over CardRects $cards} JsonText {
             part "height" is ((card $height) mul ((editor $viewport) $scale)),
             part "label" is (quoted (label of node)),
             part "hasDetails" is (not ((node $details) equals "")),
-            part "connecting" is ((anchor of editor) holds id),
-            part "pinned" is ((node $pinnedPosition) exists),
+            part "connecting" is ((anchor of editor) equals id),
+            part "pinned" is ((node $pinnedPosition) has a value),
             part "subgraph" is subgraph
           ]
         }
@@ -520,9 +526,7 @@ core {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $mid
       object [
         part "x" is (place $x),
         part "y" is (place $y),
-        part "label" is ([
-          quoted label of (edge $source) in document, " to ", quoted label of (edge $target) in document
-        ] separated by ""),
+        part "label" is (names of edge in document),
         part "category" is category
       ]
     }
@@ -550,7 +554,7 @@ core {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
             $some {
               _ → tip.
               (edge $side) match [$output {curve from fixed to tip}, $input {curve from tip to fixed}] → curve.
-              object [part "path" is (path of [curve]), part "refused" is ((connecting $problem) exists)]
+              object [part "path" is (path of [curve]), part "refused" is ((connecting $problem) has a value)]
             }
           ]
         }
@@ -612,7 +616,7 @@ core {text editor of Editor $editor} JsonText {
 # How many nodes of any graph open into a graph.
 core {links to GraphId $graph in Editor $editor} NaturalNumber {
   length of (flattened ((editor $graphs) map {
-    (((_ $history) $present) $nodes) keep {(_ $subgraph) holds graph}
+    (((_ $history) $present) $nodes) keep {(_ $subgraph) equals graph}
   }))
 }.
 core {summary of GraphState $graph in Editor $editor} JsonText {
@@ -715,7 +719,7 @@ core {
       part "canRedo" is ((length of (history $future)) greater than 0),
       part "hasNodes" is ((length of (document $nodes)) greater than 0),
       part "anyNodes" is ((editor $graphs) any {(length of (((_ $history) $present) $nodes)) greater than 0}),
-      part "hasPinned" is ((document $nodes) any {(_ $pinnedPosition) exists}),
+      part "hasPinned" is ((document $nodes) any {(_ $pinnedPosition) has a value}),
       part "zoom" is (U8String of (rounded ((view $scale) mul 100.0))!)
     ]),
     part "tabs" is (object [
@@ -748,7 +752,7 @@ core {
       ]
     })),
     part "reading" is (((editor $programs) $opening) map {program name in _}; separated by ", "),
-    part "connecting" is (connecting exists),
+    part "connecting" is (connecting has a value),
     part "panning" is ((editor $gesture) match [
       $none {false},
       $some {_ match [$pan {_ $moved}, $move {false}, $connect {false}, $pinch {false}]}
@@ -801,9 +805,9 @@ core {View $last updated to Editor $editor} View {
   drawn cards of editor → cards.
   connecting in editor over cards → connecting.
   content of editor with connecting → content.
-  ((last $content) holds content) match [$true {last $contentParts}, $false {parts of content}] → contentParts.
+  ((last $content) equals content) match [$true {last $contentParts}, $false {parts of content}] → contentParts.
   places in editor of cards → places.
-  ((last $places) holds places) match [$true {last $drawn}, $false {drawn places}] → drawnPlaces.
+  ((last $places) equals places) match [$true {last $drawn}, $false {drawn places}] → drawnPlaces.
   View [
     $content content,
     $contentParts contentParts,
@@ -814,12 +818,12 @@ core {View $last updated to Editor $editor} View {
 }.
 
 core {changes from Parts $before to Parts $after} (List of Part) {
-  ((entries of after) keep {_ → entry. not ((before at (entry $key)) holds (entry $value))}) map {
+  ((entries of after) keep {_ → entry. not ((before at (entry $key)) equals (entry $value))}) map {
     part (_ $key) is (_ $value)
   }
 }.
 core {names gone from Parts $before to Parts $after} (List of U8String) {
-  (entries of before) map {_ $key}; keep {not ((after at _) exists)}
+  (entries of before) map {_ $key}; keep {not ((after at _) has a value)}
 }.
 # The answer to a request: the parts that changed since the last one, the names of the ones that are gone, and whether
 # the page must ask for the next step of a motion.

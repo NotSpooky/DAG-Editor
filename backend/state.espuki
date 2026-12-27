@@ -20,6 +20,7 @@ import "viewport.espuki" only [
   {_ showing _ in _}, {_ zoomed by _ at _}, {bounds of _}, {drift from _ to _ around _}, {plain view}, {view of _ in _}, Size, Viewport
 ].
 import "workspace.espuki" only [{levels of _ in _}, {name of a new graph}, GraphDocuments, TabView, ViewLevel].
+import "optionals" only [{_ has a value}].
 
 # ---- types --------------------------------------------------------------------------------------
 
@@ -329,7 +330,7 @@ core {editor of (Result of (Workspace?)) $saved in the session U8String $session
 core {program GraphId $root of Editor $editor} OpenProgram? {first of ((editor $programs) $open) where {(_ $root) equals root}}.
 core {shown program of Editor $editor} OpenProgram? {program (editor $activeTab) of editor}.
 # Whether the graph that shows is one of a program, whose nodes and edges the user cannot change.
-core {Editor $editor shows a program} Boolean {(shown program of editor) exists}.
+core {Editor $editor shows a program} Boolean {(shown program of editor) has a value}.
 
 # The graphs that the user draws and the ones of the programs.
 core {every graph of Editor $editor} (List of GraphState) {
@@ -347,7 +348,7 @@ core {shown graph of Editor $editor} GraphId {(last of (levels of editor))! $gra
 
 core {graph GraphId $id of Editor $editor} GraphState {
   first of (every graph of editor) where {(_ $id) equals id} → state.
-  assert (state exists) because "The graph must be one of the editor.".
+  assert (state has a value) because "The graph must be one of the editor.".
   state!
 }.
 core {history of Editor $editor} (History of GraphDocument) {(graph (shown graph of editor) of editor) $history}.
@@ -517,9 +518,9 @@ core {drawn cards of Editor $editor} CardRects {
 core {Editor $editor moving to its layout} Editor {
   editor $drawing → drawing.
   shown graph of editor → graph.
-  (drawing $nodes) any {(_ $pinnedPosition) exists} → anchored.
+  (drawing $nodes) any {(_ $pinnedPosition) has a value} → anchored.
   drawing with [$isNew (false), $graph graph, $anchored anchored] → next.
-  ((drawing $graph) holds graph) match [$true {false}, $false {true}] → switched.
+  ((drawing $graph) equals graph) match [$true {false}, $false {true}] → switched.
   [switched, (length of ((drawing $shown) $positions)) equals 0, editor $withoutMotion] contains true → jumps.
   jumps match [
     $true {editor with [$drawing (next with [$shown (next $target), $moves false])]},
@@ -628,7 +629,7 @@ core {saved document of Editor $editor} GraphDocument {
 # The programs are not part of the file: their graphs come from the files of the programs.
 core {workspace of Editor $editor} Workspace {
   shown graph of editor → shown.
-  (editor $tabs) map {_ $root}; keep {not ((program _ of editor) exists)} → tabs.
+  (editor $tabs) map {_ $root}; keep {not ((program _ of editor) has a value)} → tabs.
   [editor $activeTab, ((editor $saving) $latest) $activeTab] → actives.
   (first of actives where {tabs contains _}) match [$none {(first of tabs)!}, $some {_}] → activeTab.
   saved document of editor → document.
@@ -644,7 +645,7 @@ core {workspace of Editor $editor} Workspace {
 }.
 core {Editor $editor noting its changes} Editor {
   editor $saving → saving.
-  ((saving $disabled) or ((saving $unreadable) exists)) match [
+  ((saving $disabled) or ((saving $unreadable) has a value)) match [
     $true {editor},
     $false {
       workspace of editor → workspace.
@@ -678,7 +679,7 @@ core {Editor $editor without gestures on lost cards} Editor {
       ]
     }
   ] → (Gesture?) left.
-  (left exists) match [$true {editor with [$gesture left]}, $false {editor with [$gesture nothing, $held nothing]}]
+  (left has a value) match [$true {editor with [$gesture left]}, $false {editor with [$gesture nothing, $held nothing]}]
 }.
 
 # Does what a change of the state leads to: the layout and its motion, the parts of the view that wait for them, and the
@@ -689,7 +690,7 @@ core {Editor $editor settled} Editor {
   (moving with [$drawing ((moving $drawing) at (moving $now))]) with its showing done → shown.
   (document of shown) $nodes → nodes.
   shown $heights → heights.
-  [shown $fitsWhenMeasured, ((shown $canvas) $width) greater than 0.0, nodes all {(heights at (_ $id)) exists}] → conditions.
+  [shown $fitsWhenMeasured, ((shown $canvas) $width) greater than 0.0, nodes all {(heights at (_ $id)) has a value}] → conditions.
   (conditions contains false) match [
     $true {shown},
     $false {shown with [$fitsWhenMeasured false]; _ fitting its graph}

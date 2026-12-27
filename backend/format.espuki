@@ -16,6 +16,7 @@ import "tags.espuki" only [{tag in _}].
 import "types.espuki".
 import "unicode.espuki" only [{lowercase of _}, {units of _}].
 import "workspace.espuki" only [{graph name in _}, {graphs in a loop of _}, {name of a new graph}].
+import "optionals" only [{_ has a value}].
 
 core {format name} U8String {"visualizador-dags"}.
 core {format version} NaturalNumber {4}.
@@ -115,7 +116,7 @@ core {text of Workspace $workspace} U8String {
 # place, so that the code can go on, and the first problem of the whole file is the one that counts.
 core {Read of Type $valueType} Type {Struct [$value valueType, $problem (U8String?)]}.
 core {first of the problems (List of (U8String?)) $problems} U8String? {
-  (first of problems where {_ exists}) match [$none {nothing}, $some {_}]
+  (first of problems where {_ has a value}) match [$none {nothing}, $some {_}]
 }.
 core {problem at U8String $path because U8String $expected should be there and not U8String $found} U8String {
   ["Invalid graph at ", path, ": expected ", expected, ", found ", found, "."] separated by ""
@@ -155,7 +156,7 @@ core {members (List of U8String) $names of (Json?) $value at U8String $path} (Re
     },
     $some {
       Members of _ → members.
-      names keep {not ((members at _) exists)}; separated by ", " → missing.
+      names keep {not ((members at _) has a value)}; separated by ", " → missing.
       (entries of members) map {_ $key}; keep {not (names contains _)}; separated by ", " → others.
       (Read of Members) [$value members, $problem (first of the problems [
         none if (missing equals "") or (problem at path because ("the fields " joined with list) should be there and not ("no " joined with missing)),
@@ -248,7 +249,7 @@ core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
     text of (entry $item) at place up to (longest tag) → read.
     (Read of U8String) [$value (read $value), $problem (first of the problems [
       read $problem,
-      none if ((tag in (read $value)) holds (read $value)) or (
+      none if ((tag in (read $value)) equals (read $value)) or (
         problem at place because "a tag without commas, surrounding spaces, leading \"#\" or repeated spaces" should be there and not (json string of (read $value))
       )
     ])]
@@ -333,8 +334,8 @@ core {
       read $problem,
       source $problem,
       target $problem,
-      unknown id (source $value) at (path joined with ".source") when ((nodes at (source $value)) exists) where "the id of a node in the graph",
-      unknown id (target $value) at (path joined with ".target") when ((nodes at (target $value)) exists) where "the id of a node in the graph",
+      unknown id (source $value) at (path joined with ".source") when ((nodes at (source $value)) has a value) where "the id of a node in the graph",
+      unknown id (target $value) at (path joined with ".target") when ((nodes at (target $value)) has a value) where "the id of a node in the graph",
       none if (not ((source $value) equals (target $value))) or (
         problem at path because "an edge between two different nodes" should be there and not ("a self-loop on " joined with (json string of (source $value)))
       ),
@@ -468,7 +469,7 @@ core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
       $problem (first of the problems [
         read $problem,
         name $problem,
-        none if ((graph name in (name $value)) holds (name $value)) or (
+        none if ((graph name in (name $value)) equals (name $value)) or (
           problem at (path joined with ".name") because "a name that is not empty, without surrounding or repeated spaces" should be there and not
             (json string of (name $value))
         ),
@@ -565,7 +566,7 @@ core {names of the fields of version NaturalNumber $version} (List of U8String) 
 core {workspace in Json $json of version NaturalNumber $version called U8String $name} (Read of Workspace) {
   members (names of the fields of version version) of json at "the top level" → root.
   root $value → fields.
-  (fields at "format") match [$none {false}, $some {(text of _) holds (format name)}] → known.
+  (fields at "format") match [$none {false}, $some {(text of _) equals (format name)}] → known.
   none if known or (
     problem at "format" because (json string of (format name)) should be there and not (description of (fields at "format"))
   ) → otherFormat.

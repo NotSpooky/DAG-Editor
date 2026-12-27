@@ -19,6 +19,7 @@ import "state.espuki".
 import "tags.espuki" only [{no filter}].
 import "types.espuki".
 import "viewport.espuki" only [Size].
+import "optionals" only [{_ has a value}].
 
 # ---- values -------------------------------------------------------------------------------------
 
@@ -44,12 +45,12 @@ core {pressed thing in Json $value} PressedThing? {
   (text "kind" in value) match [$none {""}, $some {_}] → kind.
   [
     thing "background" when true is (PressedThing [$background nothing]),
-    thing "edge" when ((source exists) and (target exists)) is (PressedThing [$edge edge]),
-    thing "input" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$input nothing])])]),
-    thing "output" when (id exists) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$output nothing])])]),
-    thing "card" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$card nothing])]]),
-    thing "pin" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$pin nothing])]]),
-    thing "subgraph" when (id exists) is (PressedThing [$card [$id card, $part (CardPart [$subgraph nothing])]])
+    thing "edge" when ((source has a value) and (target has a value)) is (PressedThing [$edge edge]),
+    thing "input" when (id has a value) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$input nothing])])]),
+    thing "output" when (id has a value) is (PressedThing [$handle (NewEdge [$anchor card, $side (Side [$output nothing])])]),
+    thing "card" when (id has a value) is (PressedThing [$card [$id card, $part (CardPart [$card nothing])]]),
+    thing "pin" when (id has a value) is (PressedThing [$card [$id card, $part (CardPart [$pin nothing])]]),
+    thing "subgraph" when (id has a value) is (PressedThing [$card [$id card, $part (CardPart [$subgraph nothing])]])
   ] → kinds.
   (first of kinds where {((_ $kind) equals kind) and (_ $complete)}) match [$none {nothing}, $some {_ $thing}]
 }.
@@ -85,7 +86,7 @@ core {press in Json $value} Press? {
     $some {pressed thing in _},
     $none {PressedThing [$background nothing]}
   ]) → (PressedThing?) thing.
-  [pointer exists, place exists, thing exists] → parts.
+  [pointer has a value, place has a value, thing has a value] → parts.
   (parts contains false) match [
     $true {nothing},
     $false {Press [$pointer pointer!, $place place!, $thing thing!, $under (node in value)]}
@@ -99,7 +100,7 @@ core {typing in Json $value} Typing? {
   text "details" in value → details.
   count "caret" in value → caret.
   count "number" in value → number.
-  [description exists, details exists, caret exists, number exists] → parts.
+  [description has a value, details has a value, caret has a value, number has a value] → parts.
   (parts contains false) match [
     $true {nothing},
     $false {Typing [$text (NodeText [$description description!, $details details!]), $caret caret!, $number number!]}
@@ -112,7 +113,7 @@ core {wheel in Json $value} Wheel? {
   place in value → place.
   pair of (number "across" in value) and (number "down" in value) → distance.
   truth "zooms" in value → zooms.
-  [place exists, distance exists, zooms exists] → parts.
+  [place has a value, distance has a value, zooms has a value] → parts.
   (parts contains false) match [
     $true {nothing},
     $false {Wheel [$place place!, $distance distance!, $zooms zooms!]}
@@ -124,7 +125,7 @@ Struct [$name U8String, $bytes NaturalNumber, $text (U8String?)] → ImportedFil
 core {imported file in Json $value} ImportedFile? {
   text "name" in value → name.
   count "bytes" in value → bytes.
-  ((name exists) and (bytes exists)) match [
+  ((name has a value) and (bytes has a value)) match [
     $true {ImportedFile [$name name!, $bytes bytes!, $text (text "text" in value)]},
     $false {nothing}
   ]
@@ -258,7 +259,7 @@ core {commands with a text} (List of Command) {
       _ → given.
       given $editor → editor.
       NodeId of (given $value) → id.
-      (((editor $editing) exists) or ((selected node of editor) holds id)) match [
+      (((editor $editing) has a value) or ((selected node of editor) equals id)) match [
         $true {editor},
         $false {editor with [$selection (selection of id), $naming (nothing)]}
       ]
@@ -420,7 +421,7 @@ core {Editor $editor after the event Json $event} (Result of Editor) {
 core {Editor $editor after the request Json $request} (Result of Editor) {
   number "now" in request → now.
   (field "events" of request) match [$none {nothing}, $some {items of _}] → ((List of Json)?) events.
-  ((now exists) and (events exists)) match [
+  ((now has a value) and (events has a value)) match [
     $false {invalid event because "A request needs its time and a list of events."},
     $true {
       (Result of Editor) [$succeeded (editor with [$now now!])] → start.

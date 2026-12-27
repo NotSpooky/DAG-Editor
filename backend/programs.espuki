@@ -21,6 +21,7 @@ import "storage.espuki" only [FileContent].
 import "types.espuki".
 import "unicode.espuki" only [{trimmed _}].
 import "workspace.espuki" only [{levels of _ in _}, GraphDocuments, TabView].
+import "optionals" only [{_ has a value}].
 
 # What came out of a reading: the program, the reason why the compiler could not read it, or nothing new.
 Sum [$read ProgramSource, $failed U8String, $unchanged Nothing] → ProgramOutcome.
@@ -215,7 +216,7 @@ core {Editor $editor with the new program ProgramSource $source of ProgramReadin
 # Tells a problem once, and keeps the graphs from before it.
 core {Editor $editor with OpenProgram $program unreadable because U8String $message} Editor {
   editor with the program (program with [$problem message]) → known.
-  ((program $problem) holds message) match [
+  ((program $problem) equals message) match [
     $true {known},
     $false {
       (message split by "\n") at 0 → first.
@@ -288,12 +289,12 @@ core {TabView $tab from GraphDocuments $before to GraphDocuments $after} TabView
         _ → document.
         (node (level $via)! in document) match [
           $none {nothing},
-          $some {_ when ((_ $subgraph) holds (level $graph))}
+          $some {_ when ((_ $subgraph) equals (level $graph))}
         ] → (GraphNode?) same.
-        same match [$some {_}, $none {first of (document $nodes) where {(_ $subgraph) holds (level $graph)}}]
+        same match [$some {_}, $none {first of (document $nodes) where {(_ $subgraph) equals (level $graph)}}]
       }
     ] → (GraphNode?) node.
-    ((way $ended) or (not ((node exists) and ((after at (level $graph)) exists)))) match [
+    ((way $ended) or (not ((node has a value) and ((after at (level $graph)) has a value)))) match [
       $true {way with [$ended true]},
       $false {way with [$graph (level $graph), $path ((way $path) followed by [node! $id])]}
     ]
@@ -304,7 +305,7 @@ Struct [$graph GraphId, $path (List of NodeId), $ended Boolean] → FollowedWay.
 # Keeps the places that the user gave to the cards which are still the same.
 core {GraphDocument $document with the places of GraphDocument $before} GraphDocument {
   (Map [$key NodeId, $value GraphNode]) of (
-    (before $nodes) keep {(_ $pinnedPosition) exists}; map {(Struct [$key NodeId, $value GraphNode]) [$key (_ $id), $value _]}
+    (before $nodes) keep {(_ $pinnedPosition) has a value}; map {(Struct [$key NodeId, $value GraphNode]) [$key (_ $id), $value _]}
   ) → moved.
   document with [$nodes ((document $nodes) map {
     _ → node.

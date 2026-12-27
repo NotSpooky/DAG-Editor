@@ -5,6 +5,7 @@ import "../backend/edge_routes.espuki" only [{_ overlaps _}, {point _ _}, Waypoi
 import "../backend/layout.espuki" only [{layout from _ to _ at _}, {layout of _ and _}, Layout, LayoutNode].
 import "../backend/types.espuki".
 import "checks.espuki".
+import "optionals" only [{_ has a value}].
 
 core {node U8String $name (at (Point?) $place or nothing)} LayoutNode {
   LayoutNode [$id (NodeId of name), $height 50.0, $pinnedPosition place]
@@ -65,7 +66,7 @@ core {cards of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} (List 
     _ → node.
     place of (U8String of (node $id)) in layout → place.
     Rect [$x (place $x), $y (place $y), $width (node width), $height (node $height)] → rect.
-    Card [$id (U8String of (node $id)), $rect rect, $fixed ((node $pinnedPosition) exists)]
+    Card [$id (U8String of (node $id)), $rect rect, $fixed ((node $pinnedPosition) has a value)]
   }
 }.
 # The pairs of cards that share some place. Two fixed cards can, since the user put them there.

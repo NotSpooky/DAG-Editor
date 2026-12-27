@@ -20,8 +20,9 @@ import "edge_routes.espuki" only [
   EdgeWaypoints,
   Waypoint
 ].
-import "order.espuki" only [{order of _ among _}, {targets of _ among _}, Link].
+import "order.espuki" only [{_ the other way}, {order of _ among _}, {targets of _ among _}, Link].
 import "types.espuki".
+import "optionals" only [{_ has a value}].
 
 # A node for the layout: every card has the same width.
 Struct [$id NodeId, $height Float64, $pinnedPosition (Point?)] → LayoutNode.
@@ -85,7 +86,7 @@ core {
     _ → step.
     step $accumulated → found.
     step $item → node.
-    ((length of (parents at node)) equals 0) and (not ((lowest at node) exists)) → loose.
+    ((length of (parents at node)) equals 0) and (not ((lowest at node) has a value)) → loose.
     loose match [
       $false {found},
       $true {
@@ -195,12 +196,10 @@ core {
     $next {
       _ → next.
       next $node → node.
-      ((reached at node) exists) match [
+      ((reached at node) has a value) match [
         $true {walk of (next $rest) through children after reached},
         $false {
-          (reversed (children at node)) fold from (next $rest) {
-            Pending [$next [$node (_ $item), $rest (_ $accumulated)]]
-          } → rest.
+          (children at node) and then (next $rest) → rest.
           walk of rest through children after (reached with node as (length of reached))
         }
       ]
@@ -500,7 +499,7 @@ core {
 } Layers {
   length of drafts → count.
   targets of links among count → down.
-  targets of (links map {Link [$source (_ $target), $target (_ $source)]}) among count → up.
+  targets of (links the other way) among count → up.
   drafts numbered; map {NumberedDraft [$index (_ $index), $item (_ $item)]} → numberedDrafts.
   runs of (numberedDrafts sorted by {(_ $item) $layer}) where {(((_ $first) $item) $layer) equals (((_ $second) $item) $layer)} → groups.
   flattened (groups map {_ numbered; map {DraftPlace [$draft ((_ $item) $index), $place (_ $index)]}}) → draftPlaces.
@@ -605,15 +604,13 @@ core {
   order of links among count → order.
   assert ((length of (order $cyclic)) equals 0) because "The edges of a layout must not make a cycle.".
   targets of links among count → children.
-  targets of (links map {Link [$source (_ $target), $target (_ $source)]}) among count → parents.
+  targets of (links the other way) among count → parents.
   nodes map {
     (_ $pinnedPosition) match [$none {(List of Integer) of []}, $some {[closest integer to ((_ $y) div pitch)]}] → fixed.
     first of fixed
   } → fixedLayers.
   layers of fixedLayers in the order (order $order) with parents parents and children children → layerOf.
-  (reversed (order $order)) keep {(length of (parents at _)) equals 0}; fold from (Pending [$none nothing]) {
-    Pending [$next [$node (_ $item), $rest (_ $accumulated)]]
-  } → pending.
+  ((order $order) keep {(length of (parents at _)) equals 0}) and then (Pending [$none nothing]) → pending.
   walk of pending through children after ((Map [$key NaturalNumber, $value NaturalNumber]) of []) → walked.
   nodes numbered; map {
     _ $index → index.
@@ -628,7 +625,7 @@ core {
       $layer (layerOf at index)!,
       $width (node width),
       $margin (half of (horizontal gap)),
-      $fixed ((node $pinnedPosition) exists),
+      $fixed ((node $pinnedPosition) has a value),
       $anchor free,
       $center ((node $pinnedPosition) match [$none {anchor}, $some {(_ $x) add (half of (node width))}]),
       $seed (exact Float64 of (walked at index)!)
@@ -641,7 +638,7 @@ core {
     (node $pinnedPosition) match [$none {(List of Rect) of []}, $some {[card of node at _]}]
   }) → fixed.
   layers of drafts with (flattened (chains map {links of _})) around fixed at pitch pitch → start.
-  (start $layers) map {_ in its first order anchored (anchors exists)}; _ settled → layers.
+  (start $layers) map {_ in its first order anchored (anchors has a value)}; _ settled → layers.
   (Map [$key Integer, $value Layer]) of (
     layers map {(Struct [$key Integer, $value Layer]) [$key (_ $layer), $value _]}
   ) → byLayer.
@@ -689,6 +686,11 @@ core {
   ]
 }.
 
+# The nodes of a list, and then the ones that waited before them.
+core {(List of NaturalNumber) $nodes and then Pending $rest} Pending {
+  (reversed nodes) fold from rest {Pending [$next [$node (_ $item), $rest (_ $accumulated)]]}
+}.
+
 # The layout of a graph. The nodes have different identifiers, and the edges make no cycle.
 core {layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} Layout {
   (maximum of ([default node height] followed by (nodes map {_ $height})))! → tallest.
@@ -699,7 +701,7 @@ core {layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} Layou
       # Without fixed nodes nothing gives the drawing a place, so its left side goes to 0.
       (minimum of ((entries of (free $positions)) map {(_ $value) $x}))! → left.
       free moved by (point (negative of left) 0.0) → natural.
-      (nodes any {(_ $pinnedPosition) exists}) match [
+      (nodes any {(_ $pinnedPosition) has a value}) match [
         $false {natural},
         $true {layout of nodes and edges with cards of tallest anchored to (natural $positions)}
       ]

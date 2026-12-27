@@ -17,9 +17,12 @@ You need Rust, the `espuki` compiler in the PATH, clang, and the
 [system libraries of Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
+espuki library fetch .
 cd src-tauri
 cargo run
 ```
+
+The first command copies the libraries of the app. A clone needs it once.
 
 `cargo tauri build` makes the installers, and needs the Tauri CLI. Change the identifier
 `com.example.visualizador-dags` in `src-tauri/tauri.conf.json` to your own first.
@@ -121,7 +124,6 @@ so typing never waits for the backend.
 | `format`, `storage`, `saving` | The files: their text, where they are, and when to save |
 | `configuration`, `shortcuts`, `looks`, `example`, `types` | Limits and sizes, keys, looks of the categories, the example, the data |
 | `json_fields` | Fields of JSON objects with their types |
-| `tauri` | The library that reads and writes the messages |
 
 | Files of `ui` | What they have |
 | --- | --- |
@@ -144,5 +146,10 @@ that text in its `COMMANDS.md`, so a change there needs one here.
 
 ## The library for the backend
 
-The repository `espuki-tauri` created the app. `backend/tauri.espuki` and `src-tauri/src/backend.rs` are
-copies of its files, and both write and read the same messages, so update them together.
+The repository `espuki-tauri` created the app. `libraries.espuki` lists its library, whose copy goes to
+`.espuki/libraries`, and `src-tauri/src/backend.rs` is a copy of a file of its template. Both write and read
+the same messages, so update them together:
+
+```sh
+espuki library add . tauri <path or address of espuki-tauri> <commit>
+```

@@ -8,6 +8,7 @@ import "names.espuki" only [{_ names the same as _}, {name in _ up to _}].
 import "order.espuki" only [{order of _ among _}, Link].
 import "types.espuki".
 import "unicode.espuki".
+import "optionals" only [{_ has a value}].
 
 # The name of a graph that nobody named, and of the graph of a file from before graphs had names.
 core {name of a new graph} U8String {"Untitled graph"}.
@@ -78,12 +79,12 @@ core {graphs in a loop of (List of WorkspaceGraph) $graphs} (List of WorkspaceGr
 
 # A graph whose nodes do not open into another one any more.
 core {GraphDocument $document without links to GraphId $graph} GraphDocument {
-  ((document $nodes) any {(_ $subgraph) holds graph}) match [
+  ((document $nodes) any {(_ $subgraph) equals graph}) match [
     $false {document},
     $true {
       document with [$nodes ((document $nodes) map {
         _ → node.
-        ((node $subgraph) holds graph) match [$true {node with [$subgraph (nothing)]}, $false {node}]
+        ((node $subgraph) equals graph) match [$true {node with [$subgraph (nothing)]}, $false {node}]
       })]
     }
   ]
@@ -123,7 +124,7 @@ core {opened by NodeId $id in GraphId $graph of GraphDocuments $documents} Graph
         $some {
           (_ $subgraph) match [
             $none {nothing},
-            $some {_ → opened. ((documents at opened) exists) match [$true {opened}, $false {nothing}]}
+            $some {_ → opened. ((documents at opened) has a value) match [$true {opened}, $false {nothing}]}
           ]
         }
       ]
@@ -148,7 +149,7 @@ core {problem of naming a graph U8String $text among (List of GraphLabel) $graph
     $none {["A graph name needs 1 to ", U8String of (longest graph name), " characters."] separated by ""},
     $some {
       _ → name.
-      (first of graphs where {(not (renamed holds (_ $id))) and ((_ $name) names the same as name)}) match [
+      (first of graphs where {(not (renamed equals (_ $id))) and ((_ $name) names the same as name)}) match [
         $none {nothing},
         $some {["There is already a graph called “", _ $name, "”."] separated by ""}
       ]

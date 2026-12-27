@@ -37,18 +37,7 @@ core {undo in (History of (Type $valueType)) $history} (History of valueType) {
     }
   ]
 }.
-core {redo in (History of (Type $valueType)) $history} (History of valueType) {
-  (last of (history $future)) match [
-    $none {history},
-    $some {
-      (History of valueType) [
-        $past ((history $past) followed by [history $present]),
-        $present _,
-        $future ((history $future) without last 1)
-      ]
-    }
-  ]
-}.
+core {redo in (History of (Type $valueType)) $history} (History of valueType) {(undo in (history backwards)) backwards}.
 
 # Changes every value of a history, such as a link that all of them must lose.
 core {
@@ -60,3 +49,6 @@ core {
     $future ((history $future) map {change of _})
   ]
 }.
+
+# The same history with the past and the future in the place of each other, so that a step forward is a step back.
+core {(History of (Type $valueType)) $history backwards} (History of valueType) {history with [$past (history $future), $future (history $past)]}.

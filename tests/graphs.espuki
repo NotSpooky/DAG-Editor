@@ -8,6 +8,7 @@ import "../backend/order.espuki" only [{order of _ among _}, Link].
 import "../backend/types.espuki".
 import "../backend/workspace.espuki".
 import "checks.espuki".
+import "optionals" only [{_ has a value}].
 
 core {edge U8String $source to U8String $target} EdgeEnds {EdgeEnds [$source (NodeId of source), $target (NodeId of target)]}.
 core {graph of U8String $names} GraphDocument {
@@ -111,7 +112,7 @@ core {results} (List of TestResult) {
       (chain without the node (NodeId of "b")) $edges; map {key of _}; separated by " "
     ),
     test "should keep the looks of the others when a category goes" expects "0 2, 0 2 1" and finds (reused looks),
-    test "should make edges plain when their category goes" holds (not (uncategorized exists)),
+    test "should make edges plain when their category goes" holds (not (uncategorized has a value)),
     test "should refuse the name of another category when only capitals and spaces differ" expects
       "There is already a category called “Blocks”. none" and finds ([
         or none (problem of naming a category "  blocks " in (categories "Blocks")),

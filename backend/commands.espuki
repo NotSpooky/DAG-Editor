@@ -20,6 +20,7 @@ import "types.espuki".
 import "unicode.espuki" only [{units of _}].
 import "viewport.espuki" only [{_ zoomed by _ at _}, {place in the graph of _ in _}, {place on the canvas of _ in _}].
 import "workspace.espuki" only [{graphs in a loop of _}].
+import "optionals" only [{_ has a value}].
 
 # ---- texts and tags -----------------------------------------------------------------------------
 
@@ -139,12 +140,10 @@ core {Editor $editor finishing its edit} Editor {
             $true {(closed showing (session $base)) announcing "Empty node discarded."},
             $false {
               document with (session $id) saying text → final.
+              closed showing final → shown.
               (final equals (session $base)) match [
-                $true {closed showing final},
-                $false {
-                  (closed showing final) → shown.
-                  shown with the history ((history of shown) recording (session $base))
-                }
+                $true {shown},
+                $false {shown with the history ((history of shown) recording (session $base))}
               ]
             }
           ]
@@ -204,7 +203,7 @@ core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (P
   document of editor → base.
   link match [$none {true}, $some {base has a node (_ $anchor)}] → possible.
   (length of (base $nodes)) at least (most nodes) → full.
-  (link exists) and ((length of (base $edges)) at least (most edges)) → tooManyEdges.
+  (link has a value) and ((length of (base $edges)) at least (most edges)) → tooManyEdges.
   [possible, not full, not tooManyEdges] → conditions.
   (conditions contains false) match [
     $true {
@@ -231,7 +230,7 @@ core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (P
       link match [$none {placed}, $some {placed with an edge (edge of _ to id)}] → linked.
       ((editor after a new identifier) showing linked) editing id since base as a new node true → opened.
       # The first node of a graph starts in the middle of the view and not in its corner.
-      (((length of (base $nodes)) equals 0) and (not (place exists))) match [
+      (((length of (base $nodes)) equals 0) and (not (place has a value))) match [
         $true {opened with [$showing (Showing [$all nothing])]},
         $false {opened}
       ] → shown.
@@ -274,7 +273,7 @@ core {names of EdgeEnds $edge in GraphDocument $document} U8String {
 core {Editor $given connecting EdgeEnds $edge} Editor {
   (given finishing its edit) with [$connecting nothing] → editor.
   document of editor → document.
-  ((document has a node (edge $source)) and (document has a node (edge $target))) match [
+  (document has the nodes of edge) match [
     $false {editor},
     $true {
       (problem of connecting edge in document) match [
@@ -306,7 +305,7 @@ core {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
     $some {((editor finishing its edit) with [$connecting nothing]) disconnecting _ then selecting chosen},
     $none {
       cards of editor → cards.
-      ((cards at anchor) exists) and ((cards at chosen) exists) → exist.
+      ((cards at anchor) has a value) and ((cards at chosen) has a value) → exist.
       exist match [
         $false {editor},
         $true {
@@ -329,7 +328,7 @@ core {request to connect NodeId $anchor in GraphDocument $document} U8String {
 core {Editor $given connecting from NodeId $anchor} Editor {
   given finishing its edit → editor.
   document of editor → document.
-  ((anchor of editor) holds anchor) match [
+  ((anchor of editor) equals anchor) match [
     $true {editor with [$connecting (nothing)]},
     $false {
       (document has a node anchor) match [
@@ -354,13 +353,13 @@ core {Editor $given stepping through connections} Editor {
     $none {editor},
     $some {
       _ → node.
-      (document $edges) keep {((_ $source) equals node) or ((_ $target) equals node)} → edges.
+      (document $edges) keep {_ touches node} → edges.
       length of edges → count.
       (count equals 0) match [
         $true {editor announcing ([quoted label of node in document, " has no connections."] separated by "")},
         $false {
           selected edge of editor → selected.
-          (first of (edges numbered) where {selected holds (ends of (_ $item))}) match [
+          (first of (edges numbered) where {selected equals (ends of (_ $item))}) match [
             $none {0},
             $some {remainder of ((_ $index) plus 1)! divided by count}
           ] → index.
@@ -465,7 +464,7 @@ core {Editor $given pinning or freeing NodeId $id} Editor {
     $some {
       _ → node.
       quoted (label of node) → name.
-      ((node $pinnedPosition) exists) match [
+      ((node $pinnedPosition) has a value) match [
         $true {
           editor changed to (document with id fixed at nothing) because
             (["Unpinned ", name, "; the layout arranges it again."] separated by "")
@@ -493,7 +492,7 @@ core {Editor $given dropping NodeId $id at Point $place} Editor {
     $none {editor},
     $some {
       _ → node.
-      ((node $pinnedPosition) holds corner) match [
+      ((node $pinnedPosition) equals corner) match [
         $true {editor},
         $false {
           editor $drawing → drawing.
@@ -565,7 +564,7 @@ core {Editor $editor pressing the background} Editor {
 }.
 # Esc: it ends connect mode, or clears the selection.
 core {Editor $editor cancelling} Editor {
-  ((anchor of editor) exists) match [
+  ((anchor of editor) has a value) match [
     $true {(editor with [$connecting nothing]) announcing "Connecting cancelled."},
     $false {editor selecting (no selection)}
   ]

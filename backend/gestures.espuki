@@ -4,12 +4,13 @@
 import "math".
 import "commands.espuki".
 import "configuration.espuki" only [{drag threshold}].
-import "edge_routes.espuki" only [{half of _}, {point _ _}].
+import "edge_routes.espuki" only [{half of _}, {point _ _}, {_ minus the place _}].
 import "graph_commands.espuki" only [{_ opening the subgraph of _}].
 import "navigation.espuki" only [{distance across _ and _}, {node at _ among _ with _}].
 import "state.espuki".
 import "types.espuki".
 import "viewport.espuki" only [{_ zoomed by _ at _}, {place in the graph of _ in _}].
+import "optionals" only [{_ has a value}].
 
 Sum [
   $background Nothing,
@@ -24,7 +25,6 @@ core {distance between Point $first and Point $second} Float64 {
 core {middle between Point $first and Point $second} Point {
   point (half of ((first $x) add (second $x))) (half of ((first $y) add (second $y)))
 }.
-core {Point $end minus the place Point $start} Point {point ((end $x) sub (start $x)) ((end $y) sub (start $y))}.
 
 core {(List of PressedPointer) $pressed without the pointer Integer $pointer} (List of PressedPointer) {
   pressed keep {not ((_ $pointer) equals pointer)}
@@ -116,7 +116,7 @@ core {Editor $given with Integer $pointer moved to Point $place} Editor {
   place in the graph of place in (editor $viewport) → placeInGraph.
   (editor $gesture) match [
     $none {
-      ((anchor of editor) exists) match [
+      ((anchor of editor) has a value) match [
         $true {editor with [$pointer placeInGraph, $hovered (drawn node at placeInGraph of editor)]},
         $false {editor}
       ]
@@ -139,7 +139,7 @@ core {Editor $given with Integer $pointer moved to Point $place} Editor {
             $false {editor},
             $true {
               drawn node at placeInGraph of editor → under.
-              (under holds ((connect $edge) $anchor)) match [$true {nothing}, $false {under}] → (NodeId?) choice.
+              (under equals ((connect $edge) $anchor)) match [$true {nothing}, $false {under}] → (NodeId?) choice.
               editor with [$gesture (Gesture [$connect (connect with [
                 $end placeInGraph,
                 $choice choice,
@@ -183,7 +183,7 @@ core {Point $place is a drag from Point $origin} Boolean {(distance between orig
 # The end of a press. `under` is the card that the page has at the place, with the details that hang from it, which the
 # rectangles of the cards do not have.
 core {Editor $given released by Integer $pointer at Point $place over (NodeId?) $under} Editor {
-  given with [$pressed ((given $pressed) without the pointer pointer)] → editor.
+  given without the pointer pointer → editor.
   editor with [$gesture nothing, $held nothing] → free.
   (editor $gesture) match [
     $none {editor},
@@ -227,7 +227,7 @@ core {Editor $given released by Integer $pointer at Point $place over (NodeId?) 
                 $some {free connecting (edge of new to _)},
                 $none {
                   # A click on a dot does nothing, so that a second one can make it a double click.
-                  ((connect $moved) and (not (under holds (new $anchor)))) match [
+                  ((connect $moved) and (not (under equals (new $anchor)))) match [
                     $true {free adding a node linked by new},
                     $false {free}
                   ]
@@ -255,7 +255,7 @@ core {Editor $editor clicked on the background at Point $place} Editor {
 }.
 # The system took the pointer. A card goes back to its place.
 core {Editor $editor losing Integer $pointer} Editor {
-  editor with [$pressed ((editor $pressed) without the pointer pointer)] → left.
+  editor without the pointer pointer → left.
   (editor $gesture) match [
     $none {left},
     $some {
@@ -301,3 +301,5 @@ core {Editor $editor scrolled by Float64 $across and Float64 $down} Editor {
   editor $viewport → view.
   editor with [$viewport (view with [$x ((view $x) sub across), $y ((view $y) sub down)])]
 }.
+
+core {Editor $editor without the pointer Integer $pointer} Editor {editor with [$pressed ((editor $pressed) without the pointer pointer)]}.

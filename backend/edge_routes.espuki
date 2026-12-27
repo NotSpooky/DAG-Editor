@@ -135,23 +135,11 @@ core {middle of Rect $rect} Float64 {(rect $x) add (half of (rect $width))}.
 
 core {side of RoutedEdge $route at its source} EdgeSide {
   (first of (route $waypoints)) match [$none {middle of (route $target)}, $some {_ $x}] → heading.
-  EdgeSide [
-    $key (route $key),
-    $node ((route $edge) $source),
-    $middle (middle of (route $source)),
-    $width ((route $source) $width),
-    $heading heading
-  ]
+  side of route at ((route $edge) $source) with the card (route $source) towards heading
 }.
 core {side of RoutedEdge $route at its target} EdgeSide {
   (last of (route $waypoints)) match [$none {middle of (route $source)}, $some {_ $x}] → heading.
-  EdgeSide [
-    $key (route $key),
-    $node ((route $edge) $target),
-    $middle (middle of (route $target)),
-    $width ((route $target) $width),
-    $heading heading
-  ]
+  side of route at ((route $edge) $target) with the card (route $target) towards heading
 }.
 
 # The horizontal place of the port of each edge, by the key of the edge.
@@ -223,4 +211,19 @@ core {routes of (List of EdgeEnds) $edges between CardRects $cards through EdgeW
     ] → midpoint.
     EdgeRoute [$edge (route $edge), $curves curves, $midpoint midpoint]
   }
+}.
+
+core {Point $end minus the place Point $start} Point {point ((end $x) sub (start $x)) ((end $y) sub (start $y))}.
+
+# Where a route touches the card of a node, going to or coming from a horizontal place.
+core {
+  side of RoutedEdge $route at NodeId $node with the card Rect $card towards Float64 $heading
+} EdgeSide {
+  EdgeSide [
+    $key (route $key),
+    $node node,
+    $middle (middle of card),
+    $width (card $width),
+    $heading heading
+  ]
 }.

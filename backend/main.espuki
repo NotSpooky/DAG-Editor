@@ -13,7 +13,7 @@
 # and asks for the changes of the view.
 import "json".
 import "compiler.espuki" only [{end the app}, {file that the user chooses}, {reading of the program _ with _ known as _ for _}].
-import "tauri.espuki".
+import "tauri:tauri.espuki".
 import "events.espuki" only [{_ after the request _}].
 import "format.espuki" only [{text of _}].
 import "programs.espuki" only [

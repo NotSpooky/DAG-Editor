@@ -1,7 +1,7 @@
 # The fields of JSON objects with the type that the reader needs. Each one gives nothing when the object does not have
 # the field or when its value is of another kind.
 import "json".
-import "types.espuki" only [{_ exists}].
+import "optionals" only [{_ has a value}].
 
 core {text U8String $name in Json $value} U8String? {
   (field name of value) match [$none {nothing}, $some {text of _}]
@@ -25,7 +25,7 @@ core {
     $none {nothing},
     $some {
       (_ map {read of _}) → values.
-      (values all {_ exists}) match [$true {values map {_!}}, $false {nothing}]
+      (values all {_ has a value}) match [$true {values map {_!}}, $false {nothing}]
     }
   ]
 }.

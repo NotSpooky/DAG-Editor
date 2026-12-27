@@ -12,6 +12,7 @@ import "types.espuki".
 import "unicode.espuki" only [{lowercase of _}].
 import "viewport.espuki" only [Viewport].
 import "workspace.espuki".
+import "optionals" only [{_ has a value}].
 
 # ---- what shows ---------------------------------------------------------------------------------
 
@@ -63,8 +64,8 @@ core {tab NaturalNumber $index or the last of (List of TabView) $tabs} TabView {
 # active tab is gone, the one in its place becomes active.
 core {Editor $editor with its tabs settled} Editor {
   documents of editor → documents.
-  (editor $tabs) keep {(documents at (_ $root)) exists}; map {_ cut to documents} → remaining.
-  (remaining any {not ((program (_ $root) of editor) exists)}) match [
+  (editor $tabs) keep {(documents at (_ $root)) has a value}; map {_ cut to documents} → remaining.
+  (remaining any {not ((program (_ $root) of editor) has a value)}) match [
     $true {remaining},
     $false {[tab of ((first of (editor $graphs))! $id)] followed by remaining}
   ] → tabs.
@@ -103,9 +104,9 @@ core {Editor $editor opening the graph GraphId $graph} Editor {
 }.
 # Whether the user can close a tab. One tab of a graph that the user draws always stays, because the file needs it.
 core {tab GraphId $graph of Editor $editor can close} Boolean {
-  ((program graph of editor) exists) or ((editor $tabs) any {
+  ((program graph of editor) has a value) or ((editor $tabs) any {
     _ $root → other.
-    not ((other equals graph) or ((program other of editor) exists))
+    not ((other equals graph) or ((program other of editor) has a value))
   })
 }.
 core {Editor $editor closing the tab GraphId $graph} Editor {
@@ -127,7 +128,7 @@ core {Editor $editor closing the tab GraphId $graph} Editor {
         ]
       }; _ announcing ([
         "Closed the tab of ", quoted ((graph graph of editor) $name),
-        ((program graph of editor) exists) match [$true {"."}, $false {"; the graph stays in All graphs."}]
+        ((program graph of editor) has a value) match [$true {"."}, $false {"; the graph stays in All graphs."}]
       ] separated by "")
     }
   ]
@@ -364,7 +365,7 @@ core {Editor $editor expanding into the graph GraphId $subgraph} Editor {
   editor with [$expanding nothing] → closed.
   document of editor → document.
   first of (editor $graphs) where {(_ $id) equals subgraph} → target.
-  (editor $expanding) match [$none {nothing}, $some {(_ $node) when ((document has a node (_ $node)) and (target exists))}] → (NodeId?) node.
+  (editor $expanding) match [$none {nothing}, $some {(_ $node) when ((document has a node (_ $node)) and (target has a value))}] → (NodeId?) node.
   node match [
     $none {closed},
     $some {
@@ -405,7 +406,7 @@ core {megabytes in NaturalNumber $bytes} U8String {
 core {Editor $given importing the file U8String $name of NaturalNumber $bytes bytes with (U8String?) $text} Editor {
   given finishing its edit → editor.
   quoted name → file.
-  ((bytes greater than (largest import in bytes)) or (not (text exists))) match [
+  ((bytes greater than (largest import in bytes)) or (not (text has a value))) match [
     $true {
       editor complaining ([
         file, " is ", megabytes in bytes, " MB; graph files can be at most ",

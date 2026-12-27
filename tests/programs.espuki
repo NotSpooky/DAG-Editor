@@ -13,9 +13,9 @@ import "../backend/program_source.espuki" only [{program in _}, ProgramSource].
 import "../backend/programs.espuki".
 import "../backend/saving.espuki" only [{text to save of _}].
 import "../backend/state.espuki".
-import "../backend/types.espuki".
 import "checks.espuki".
 import "user.espuki".
+import "optionals" only [{_ has a value}].
 
 core {path} U8String {"/home/ana/sample/main.espuki"}.
 core {source in U8String $text} ProgramSource {
@@ -176,8 +176,8 @@ core {reading tests U8String $text} (List of TestResult) {
       edges in (body connecting the "output" of (named "total of words" in body) to (named "rounds before 9" in body))
     ),
     test "should_move_a_card_and_undo_it" with [
-      test "moved" holds (place exists),
-      test "undone" holds (not (((node (named "total of words" in moved) of (moved doing "undo")) $pinnedPosition) exists))
+      test "moved" holds (place has a value),
+      test "undone" holds (not (((node (named "total of words" in moved) of (moved doing "undo")) $pinnedPosition) has a value))
     ],
     test "should_not_save_the_graphs_of_programs" with [
       test "text" holds (not ((body $saving) $waits)),
@@ -207,7 +207,7 @@ core {reading tests U8String $text} (List of TestResult) {
     ],
     test "should_go_on_with_a_text_when_a_program_in_another_tab_changes" holds (
       body telling "chooseTab" about (U8String of ((first of (body $tabs))! $root)); _ doing "addNode"; _ typing "Half a tex";
-      _ receiving (read renamed); (_ $editing) exists
+      _ receiving (read renamed); (_ $editing) has a value
     )
   ]
 }.

@@ -6,6 +6,7 @@ import "node_text.espuki" only [{start of _ up to _}].
 import "program_source.espuki".
 import "types.espuki".
 import "unicode.espuki" only [{single line of _}, {units of _}].
+import "optionals" only [{_ has a value}].
 
 # ---- identifiers --------------------------------------------------------------------------------
 
@@ -98,7 +99,7 @@ core {plain edge from NodeId $source to NodeId $target} GraphEdge {
 # Whether a graph draws a link between two positions of the source. The links between the members of a loop only go
 # forward, so the graph never has a cycle, and the details of the nodes tell the other ones.
 core {link from NaturalNumber $source in (NaturalNumber?) $sourceLoop to NaturalNumber $target in (NaturalNumber?) $targetLoop is drawn} Boolean {
-  ((sourceLoop exists) and (sourceLoop equals targetLoop)) match [
+  ((sourceLoop has a value) and (sourceLoop equals targetLoop)) match [
     $true {source less than target},
     $false {not (source equals target)}
   ]
@@ -118,6 +119,20 @@ core {count of the functions of each file in ProgramSource $source} (Map [$key N
   }
 }.
 
+core {
+  import of NaturalNumber $target in the file NaturalNumber $position of ProgramSource $source is drawn
+} Boolean {
+  source $files → files.
+  link from position in ((files at position) $cycle) to target in ((files at target) $cycle) is drawn
+}.
+
+core {
+  call of NaturalNumber $target in the function NaturalNumber $position of ProgramSource $source is drawn
+} Boolean {
+  source $functions → functions.
+  link from position in ((functions at position) $cycle) to target in ((functions at target) $cycle) is drawn
+}.
+
 core {graph of the files of ProgramSource $source under GraphId $root} GraphDocument {
   source $files → files.
   count of the functions of each file in source → counts.
@@ -127,10 +142,7 @@ core {graph of the files of ProgramSource $source under GraphId $root} GraphDocu
     entry $item → file.
     (counts at position) match [$none {NaturalNumber of 0}, $some {_}] → count.
     (file $imports) map {files at _} → imported.
-    (file $imports) keep {
-      _ → target.
-      not (link from position in (file $cycle) to target in ((files at target) $cycle) is drawn)
-    } → loops.
+    (file $imports) keep {not (import of _ in the file position of source is drawn)} → loops.
     GraphNode [
       $id (node of file),
       $description ((short path of file in source) cut to (longest description)),
@@ -147,7 +159,7 @@ core {graph of the files of ProgramSource $source under GraphId $root} GraphDocu
       $tags (flattened [
         "program" when (position equals 0) or nothing,
         "library" when (file $isLibrary) or nothing,
-        "loop" when ((file $cycle) exists) or nothing
+        "loop" when ((file $cycle) has a value) or nothing
       ]),
       $subgraph ((graph of (node of file) under root) when (count greater than 0))
     ]
@@ -156,10 +168,7 @@ core {graph of the files of ProgramSource $source under GraphId $root} GraphDocu
     _ → entry.
     entry $index → position.
     entry $item → file.
-    (file $imports) keep {
-      _ → target.
-      link from position in (file $cycle) to target in ((files at target) $cycle) is drawn
-    }; map {plain edge from (node of file) to (node of (files at _))}
+    (file $imports) keep {import of _ in the file position of source is drawn}; map {plain edge from (node of file) to (node of (files at _))}
   }) → edges.
   GraphDocument [$nodes nodes, $edges edges, $categories []]
 }.
@@ -191,10 +200,7 @@ core {graph of the file NaturalNumber $file of ProgramSource $source under Graph
     functions at position → function.
     ((functions at position) $calls) keep {(((functions at _) $file) equals file)} → near.
     (function $calls) keep {not (((functions at _) $file) equals file)} → far.
-    near keep {
-      _ → target.
-      not (link from position in (function $cycle) to target in ((functions at target) $cycle) is drawn)
-    } → loops.
+    near keep {not (call of _ in the function position of source is drawn)} → loops.
     GraphNode [
       $id (node of function),
       $description ((function $key) cut to (longest description)),
@@ -211,7 +217,7 @@ core {graph of the file NaturalNumber $file of ProgramSource $source under Graph
       $tags (flattened [
         [function $layer],
         "generic" when (function $isGeneric) or nothing,
-        "recursive" when ((function $cycle) exists) or nothing
+        "recursive" when ((function $cycle) has a value) or nothing
       ]),
       $subgraph ((graph of (node of function) under root) when (function position of source has a graph))
     ]
@@ -220,9 +226,7 @@ core {graph of the file NaturalNumber $file of ProgramSource $source under Graph
     _ → position.
     functions at position → function.
     (function $calls) keep {
-      _ → target.
-      functions at target → called.
-      ((called $file) equals file) and (link from position in (function $cycle) to target in (called $cycle) is drawn)
+      ((((functions at _) $file) equals file)) and (call of _ in the function position of source is drawn)
     }; map {plain edge from (node of function) to (node of (functions at _))}
   }) → edges.
   GraphDocument [$nodes nodes, $edges edges, $categories []]
@@ -288,11 +292,11 @@ core {facts of FunctionGraph $graph} ValueFacts {
     _ → entry.
     entry $index → position.
     entry $item → value.
-    ((results at position) exists) and (not ((value $type) equals "Nothing")) → isResult.
+    ((results at position) has a value) and (not ((value $type) equals "Nothing")) → isResult.
     (value $kind) equals "constant" → isConstant.
     [
       not ((value $kind) equals "conversion"),
-      (not isConstant) or (((names at position) exists) or isResult)
+      (not isConstant) or (((names at position) has a value) or isResult)
     ] contains false; not _
   } → shown.
   ValueFacts [$real real, $names names, $owners owners, $shown shown]
@@ -382,10 +386,10 @@ core {card of the value NaturalNumber $position in FunctionGraph $graph with Val
   ((facts $names) at position) match [$none {(List of U8String) of []}, $some {_}] → names.
   (((graph $blocks) at (value $block)) $label) match [$none {""}, $some {"$" joined with _}] → label.
   (value $function) match [$none {nothing}, $some {functions at _}] → (SourceFunction?) called.
-  (value $function) holds owner → isItself.
+  (value $function) equals owner → isItself.
   called match [
     $none {false},
-    $some {((function $cycle) exists) and ((_ $cycle) equals (function $cycle))}
+    $some {((function $cycle) has a value) and ((_ $cycle) equals (function $cycle))}
   ] → isLoop.
   (((graph $blocks) at 0) $result) → last.
   isBody and (((facts $real) at last) equals position) → isResult.
@@ -448,7 +452,7 @@ core {graph of the function NaturalNumber $function of ProgramSource $source und
         $edges edges,
         $categories ([into a block, result of a block, order of effects] keep {
           _ $id → category.
-          edges any {(_ $category) holds category}
+          edges any {(_ $category) equals category}
         })
       ]
     }

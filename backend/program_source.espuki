@@ -4,6 +4,7 @@
 import "json".
 import "json_fields.espuki".
 import "types.espuki".
+import "optionals" only [{_ has a value}].
 
 #   $path: As the compiler got it, so it starts with the path of the program. A file of the standard library has a path
 #     that starts with `(standard library)/`.
@@ -65,7 +66,7 @@ core {file in Json $value} SourceFile? {
   text "path" in value → path.
   truth "standardLibrary" in value → isLibrary.
   counts "imports" in value → imports.
-  ([path exists, isLibrary exists, imports exists] contains false) match [
+  ([path has a value, isLibrary has a value, imports has a value] contains false) match [
     $true {nothing},
     $false {SourceFile [$path path!, $isLibrary isLibrary!, $imports imports!, $cycle (count "cycle" in value)]}
   ]
@@ -81,8 +82,8 @@ core {function in Json $value} SourceFunction? {
   counts "calls" in value → calls.
   texts "types" in value → types.
   [
-    key exists, heading exists, documentation exists, layer exists, isGeneric exists, file exists, line exists, calls exists,
-    types exists
+    key has a value, heading has a value, documentation has a value, layer has a value, isGeneric has a value, file has a value, line has a value, calls has a value,
+    types has a value
   ] → parts.
   (parts contains false) match [
     $true {nothing},
@@ -113,7 +114,7 @@ core {value in Json $value} SourceValue? {
   count "line" in value → line.
   count "column" in value → column.
   [
-    kind exists, code exists, names exists, type exists, inputs exists, blocks exists, block exists, line exists, column exists
+    kind has a value, code has a value, names has a value, type has a value, inputs has a value, blocks has a value, block has a value, line has a value, column has a value
   ] → parts.
   (parts contains false) match [
     $true {nothing},
@@ -151,7 +152,7 @@ core {function graph in U8String $line} FunctionGraph? {
       _ → value.
       list "nodes" in value reading SourceValue with {value in _} → values.
       list "blocks" in value reading SourceBlock with {block in _} → blocks.
-      ((values exists) and (blocks exists)) match [
+      ((values has a value) and (blocks has a value)) match [
         $false {nothing},
         $true {
           FunctionGraph [$values values!, $blocks blocks!] → graph.
@@ -206,7 +207,7 @@ core {program in U8String $text} (Result of ProgramSource) {
           _ → summary.
           list "files" in summary reading SourceFile with {file in _} → files.
           list "functions" in summary reading SourceFunction with {function in _} → functions.
-          ((files exists) and (functions exists)) match [
+          ((files has a value) and (functions has a value)) match [
             $false {unreadable program},
             $true {
               ProgramSource [$files files!, $functions functions!, $graphs (lines without first 1)] → source.
