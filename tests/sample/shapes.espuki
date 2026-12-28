@@ -3,7 +3,7 @@
 # How many letters the words have.
 core {total of (Result of (List of U8String)) $words} NaturalNumber {
   words match [
-    $failed {0},
+    $failed {0 because "words that are not there have no letters"},
     $succeeded {_ fold from 0 {((_ $accumulated) plus (length of (_ $item)))!}}
   ]
 }.

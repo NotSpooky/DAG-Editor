@@ -236,7 +236,7 @@ core {Editor $editor with OpenProgram $program following ProgramSource $source o
       $none {(List of GraphState) of []},
       $some {
         (graph for _ in source under root) match [
-          $failed {(List of GraphState) of []},
+          $failed {((List of GraphState) of []) because "a function that the program does not have any more has no graph"},
           $succeeded {
             GraphState [
               $id (state $id),

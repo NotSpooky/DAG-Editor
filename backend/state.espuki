@@ -273,7 +273,7 @@ core {empty workspace of the session U8String $session} Workspace {
 # An editor that opens some graphs, or none and tells the user why they could not be read.
 core {editor of (Result of (Workspace?)) $saved in the session U8String $session} Editor {
   empty workspace of the session session → empty.
-  (saved match [$failed {empty}, $succeeded {_ match [$none {empty}, $some {_}]}]) → workspace.
+  (saved match [$failed {empty because "`unreadable` has the problem for the user"}, $succeeded {_ match [$none {empty}, $some {_}]}]) → workspace.
   saved match [$failed {_ $message}, $succeeded {nothing}] → (U8String?) unreadable.
   Editor [
     $session session,

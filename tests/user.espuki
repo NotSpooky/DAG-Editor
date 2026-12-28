@@ -19,8 +19,8 @@ core {request of U8String $name with the value U8String $value at Float64 $now} 
 # One second goes by before each event, so the motion of the one before has ended. It gives nothing when the event cannot
 # use the value.
 core {Editor $editor trying U8String $name with U8String $value} Editor? {
-  (request of name with the value value at ((editor $now) add 1000.0)) match [$failed {nothing}, $succeeded {_}] → (Json?) request.
-  (editor after the request request!) match [$failed {nothing}, $succeeded {_}] → (Editor?) after.
+  (request of name with the value value at ((editor $now) add 1000.0)) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (Json?) request.
+  (editor after the request request!) match [$failed {nothing because "the tests only need to know that it cannot use the value"}, $succeeded {_}] → (Editor?) after.
   after
 }.
 core {Editor $editor doing U8String $name (with U8String $value or "null")} Editor {(editor trying name with value)!}.
@@ -92,7 +92,7 @@ core {with the example} Editor {start doing "loadExample"; _ measured}.
 # ---- what a user sees ---------------------------------------------------------------------------
 
 core {shown Editor $editor} Json {
-  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing}, $succeeded {_}] → (Json?) answer.
+  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (Json?) answer.
   (field "changes" of answer!)!
 }.
 # The part of the view with a name, or a field of it as a text.

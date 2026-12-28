@@ -220,7 +220,7 @@ core {window message (Result of TauriMessage) $message} AppMessage {AppMessage [
 core {read message ProgramReading $reading} AppMessage {AppMessage [$read reading]}.
 core {chosen message ChosenFile $file} AppMessage {AppMessage [$chosen file]}.
 core {(Result of TauriMessage) $message goes on} Boolean {
-  message match [$failed {false}, $succeeded {_ match [$request {true}, $closed {false}]}]
+  message match [$failed {false because "the code that takes the message says the problem"}, $succeeded {_ match [$request {true}, $closed {false}]}]
 }.
 # Puts every line of the window in the queue, up to the last one.
 shell {pass the window on to (Queue of AppMessage) $messages} Nothing {

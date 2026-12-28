@@ -117,7 +117,7 @@ core {downloads in ProgramResult $result or U8String $usual} U8String {
 shell {downloads of UserFolders $user} U8String {
   folder of the downloads; match [
     $succeeded {downloads in _ or (usual downloads of user)},
-    $failed {usual downloads of user}
+    $failed {(usual downloads of user) because "a system without `xdg-user-dir` has the usual folder"}
   ]
 }.
 core {usual downloads of UserFolders $user} U8String {(user $home) slash "Downloads"}.

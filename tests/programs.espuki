@@ -19,7 +19,7 @@ import "optionals" only [{_ has a value}].
 
 core {path} U8String {"/home/ana/sample/main.espuki"}.
 core {source in U8String $text} ProgramSource {
-  (program in text) match [$failed {nothing}, $succeeded {_}] → (ProgramSource?) source.
+  (program in text) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (ProgramSource?) source.
   source!
 }.
 core {reading ProgramOutcome $outcome} ProgramReading {ProgramReading [$path path, $texts (no texts), $outcome outcome]}.
@@ -94,7 +94,7 @@ core {opening tests U8String $text} (List of TestResult) {
     ),
     test "should_refuse_what_is_not_an_answer_of_the_compiler" holds (
       ["", "{}", "null\n{}", text joined with "\nnull", text with "\"imports\":[7]" for "\"imports\":[1]"] all {
-        (program in _) match [$failed {true}, $succeeded {false}]
+        (program in _) match [$failed {true because "the test only asks if the app refuses it"}, $succeeded {false}]
       }
     )
   ]

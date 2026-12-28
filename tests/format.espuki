@@ -95,7 +95,7 @@ core {results} (List of TestResult) {
     test "should open a file of version 1 as one graph when the first releases wrote it" expects
       "Launch a/Start.//free/ b/Finish./Longer text./10.5,-20.0/ a>b:plain | graph | graph" and finds (answer to first),
     test "should give the same graphs when a file of them is read" holds (
-      (workspace from (text of (full workspace))) match [$failed {false}, $succeeded {_ equals (full workspace)}]
+      (workspace from (text of (full workspace))) match [$failed {false because "the test fails then"}, $succeeded {_ equals (full workspace)}]
     ),
     test "should write a file as the web app does when the graphs are small" expects
       "{\n  \"format\": \"visualizador-dags\",\n  \"version\": 4,\n  \"graphs\": [\n    {\n      \"id\": \"g\",\n      \"name\": \"One\\ttwo\",\n      \"nodes\": [],\n      \"edges\": [],\n      \"categories\": []\n    }\n  ],\n  \"tabs\": [\n    \"g\"\n  ],\n  \"activeTab\": \"g\"\n}"

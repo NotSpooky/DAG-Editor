@@ -33,7 +33,7 @@ core {parts of the view} (List of U8String) {
   WorkspaceGraph [$id id, $name "Example", $document (example document)] → graph.
   Workspace [$graphs [graph], $tabs [id], $activeTab id] → workspace.
   editor of ([$succeeded workspace]) in the session "s" → editor.
-  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing}, $succeeded {_}] → (Json?) answer.
+  (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (Json?) answer.
   (members of (field "changes" of answer!)!)! → changes.
   (entries of changes) map {_ $key}
 }.

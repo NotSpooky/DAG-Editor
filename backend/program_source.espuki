@@ -147,7 +147,7 @@ core {block in Json $value} SourceBlock? {
 # The graph in a line. It is nothing when this app cannot read the line, or when it points to values that are not there.
 core {function graph in U8String $line} FunctionGraph? {
   (json value of line) match [
-    $failed {nothing},
+    $failed {nothing because "a line that is no JSON has no graph"},
     $succeeded {
       _ → value.
       list "nodes" in value reading SourceValue with {value in _} → values.
@@ -202,7 +202,7 @@ core {program in U8String $text} (Result of ProgramSource) {
     $true {unreadable program},
     $false {
       (json value of (lines at 0)) match [
-        $failed {unreadable program},
+        $failed {(unreadable program) because "its message says that the answer of the compiler cannot be read"},
         $succeeded {
           _ → summary.
           list "files" in summary reading SourceFile with {file in _} → files.

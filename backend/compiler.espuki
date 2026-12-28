@@ -62,7 +62,7 @@ shell {texts of (List of U8String) $paths after FileTexts $found} FileTexts {
     $none {found},
     $some {
       _ → path.
-      (text of the file path) match [$succeeded {found with _ at path}, $failed {found}] → more.
+      (text of the file path) match [$succeeded {found with _ at path}, $failed {found because "the compiler tells about a file that it cannot read"}] → more.
       texts of (rest of paths) after more
     }
   ]
