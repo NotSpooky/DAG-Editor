@@ -66,7 +66,7 @@ We made this app with `espuki-tauri`. To update its library, run this command, a
 They must be from the same version.
 
 ```sh
-espuki library add . tauri <path or address of espuki-tauri> <commit>
+espuki library add . tauri https://github.com/NotSpooky/Espuki-Tauri.git <commit>
 ```
 
 The library is listed in `libraries.espuki`, with a copy in `.espuki/libraries`.

@@ -12,7 +12,7 @@ The app is a translation of VisualizadorDAGs, a web app in Svelte and TypeScript
 
 ## Getting started
 
-You will need Rust, clang, the `espuki` compiler in your PATH and the [system libraries of
+You will need Rust, clang, the [`espuki` compiler](https://github.com/NotSpooky/Espuki) in your PATH and the [system libraries of
 Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
