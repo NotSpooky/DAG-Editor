@@ -93,7 +93,7 @@ core {opening tests U8String $text} (List of TestResult) {
       ((asking that opened ["/b", "/home/ana/sample/main.espuki", "/a"]) receiving (read text)) $programs; _ $recent; separated by ", "
     ),
     test "should_refuse_what_is_not_an_answer_of_the_compiler" holds (
-      ["", "{}", "null\n{}", text joined with "\nnull", text with "\"imports\":[7]" for "\"imports\":[1]"] all {
+      ["", "{}", "null\n{}", text joined with "\nnull", text with "\"imports\":[7]" for "\"imports\":[2]"] all {
         (program in _) match [$failed {true because "the test only asks if the app refuses it"}, $succeeded {false}]
       }
     )

@@ -31,7 +31,6 @@ own, and run `cargo tauri build`.
 Click on "Open program", or press Ctrl+O, and choose the file with the `main` function. You will need:
 
 * the `espuki` compiler, in your PATH or in the variable `ESPUKI`
-* `espuki-analysis`, in the same folder. You can build it with `./build_analysis.sh` in the Espuki repository
 * `zenity`, if you want to use the "Browse…" button. You can also type the path
 
 The program is opened in its own tab, with three levels. To go into a card, double-click on it or press O. To go back, press U.
@@ -74,7 +73,7 @@ The list of programs that you opened recently is in `programs.txt`, in the same 
 
 See [docs/how-it-works.md](docs/how-it-works.md) for the design of the app and the contents of each file.
 
-To run the tests, you will also need the analysis tool:
+To run the tests, give them the compiler:
 
 ```sh
 tests/run.sh /path/to/espuki

@@ -136,7 +136,10 @@ core {
 core {graph of the files of ProgramSource $source under GraphId $root} GraphDocument {
   source $files → files.
   count of the functions of each file in source → counts.
-  files numbered; map {
+  # Every program has the module `base` of the library without an import, so its card would say nothing about this one.
+  flattened (files map {_ $imports}) → importedFiles.
+  (files numbered) keep {(not ((_ $item) $isLibrary)) or (importedFiles contains (_ $index))} → shown.
+  shown map {
     _ → entry.
     entry $index → position.
     entry $item → file.
@@ -164,7 +167,7 @@ core {graph of the files of ProgramSource $source under GraphId $root} GraphDocu
       $subgraph ((graph of (node of file) under root) when (count greater than 0))
     ]
   } → nodes.
-  flattened (files numbered; map {
+  flattened (shown map {
     _ → entry.
     entry $index → position.
     entry $item → file.
