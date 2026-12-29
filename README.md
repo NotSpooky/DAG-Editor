@@ -1,20 +1,19 @@
 # DAG editor
 
-A desktop app to draw and edit directed acyclic graphs: steps as cards, with connections that never form a
-cycle. The app arranges the cards in rows, and you can pin the ones that you want in a certain place. Nodes
-can have details, tags and a graph of their own, and connections can have categories with different lines and
+This is a desktop app for drawing directed acyclic graphs: cards with connections between them, and no cycles. The cards are placed in rows
+automatically, and you can pin any card where you want it.
+
+You can add details and tags to a card, or even a whole graph inside it. For connections, there are categories with different lines and
 arrowheads.
 
-It also shows Espuki programs as graphs: the files, the functions of each file, and the values and calls of
-each function.
+You can also use it to explore Espuki programs. You will see the files, the functions in each file, and the values and calls in each function.
 
-This is a translation of the web app VisualizadorDAGs (Svelte and TypeScript) to
-Espuki, with its window in [Tauri](https://v2.tauri.app).
+The app is a translation of VisualizadorDAGs, a web app in Svelte and TypeScript, to Espuki and [Tauri](https://v2.tauri.app).
 
-## Open the app
+## Getting started
 
-You need Rust, the `espuki` compiler in the PATH, clang, and the
-[system libraries of Tauri](https://v2.tauri.app/start/prerequisites/).
+You will need Rust, clang, the `espuki` compiler in your PATH and the [system libraries of
+Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
 espuki library fetch .
@@ -22,133 +21,64 @@ cd src-tauri
 cargo run
 ```
 
-The first command copies the libraries of the app. Run it once in each clone.
+If you get the error "made of more than 16384 types", update your compiler.
 
-To make installers, change the identifier `com.example.visualizador-dags` in `src-tauri/tauri.conf.json` to
-your own and run `cargo tauri build`. You need the Tauri CLI for it.
+To make installers, you will need the Tauri CLI. Change the identifier `com.example.visualizador-dags` in `src-tauri/tauri.conf.json` to your
+own, and run `cargo tauri build`.
 
-If the build stops with the message "made of more than 16384 types", your compiler is too old, so update it.
+## Exploring an Espuki program
 
-## Graphs of Espuki programs
+Click on "Open program", or press Ctrl+O, and choose the file with the `main` function. You will need:
 
-Press "Open program" or Ctrl+O and choose the file that has the function `main`. The app needs two programs of
-the Espuki repository while it runs:
+* the `espuki` compiler, in your PATH or in the variable `ESPUKI`
+* `espuki-analysis`, in the same folder. You can build it with `./build_analysis.sh` in the Espuki repository
+* `zenity`, if you want to use the "Browse…" button. You can also type the path
 
-- the compiler `espuki`, from the PATH or from the path in the variable `ESPUKI`;
-- the analysis tool `espuki-analysis`, in the same folder as the compiler. `./build_analysis.sh` builds it.
+The program is opened in its own tab, with three levels. To go into a card, double-click on it or press O. To go back, press U.
 
-The button "Browse…" also needs `zenity`. Without it you can write the path.
-
-A program opens in a tab of its own with three levels. Double-click a card, or press O, to go in, and press U
-to go back up.
-
-| Level | A card is | A line goes |
+| Level | Cards | Lines |
 | --- | --- | --- |
-| Program | A file | From a file to one that it imports |
-| File | A function | From a function to one that it calls in the same file |
-| Function | A value or a call | From a value to the call that uses it |
+| Program | files | from a file to the files that it imports |
+| File | functions | from a function to the functions that it calls in the same file |
+| Function | values and calls | from a value to the call where it's used |
 
-- The card of a call opens the function that it calls, also when that function is in another file.
-- Select a card to read its details: the whole code, the type, the value when the compiler already knows it,
-  the calls to other files and the callers.
-- Dashed and dotted lines show what goes into a block, what comes out of it, and the order of the effects. The
-  legend explains each kind of line.
-- Tags mark the layer of a function (`core`, `shell` or `input`), whether it is recursive, and the case of a
-  `match` that a value belongs to. You can filter by them over the canvas.
-- A graph here has no cycles, so it leaves out the call that closes a loop of calls. You can see which one it
-  is in the details of the card.
+* From the card of a call, you can go into the function, even if it's in another file.
+* Select a card to see its code, its type, its callers and the calls to other files. If the value is already known at compile time, you will
+  see it too.
+* Dashed and dotted lines are used for blocks and for the order of effects. See the legend for the meaning of each one.
+* There are tags for the layer of a function (`core`, `shell` or `input`), for recursive functions and for the case of a `match`. Use them in
+  the filter above the canvas.
+* There can't be cycles in a graph. For functions that call each other in a loop, one of the calls is left out. You can see which one in the
+  details of the card.
 
-You can move the cards of these graphs but not edit them, and the app does not save them with your graphs.
-When you come back to the window, the app checks the files and reads the program again if one is different. If
-the program has errors then, you keep the graphs as they were and see a message with the first error. The
-compiler takes about 3 seconds for a program with 900 functions and half a minute for one with 5000. Meanwhile
-you can work on other graphs.
+You can move these cards, but not edit them, and they aren't saved with your graphs. If you change the program, just come back to the app and it
+will be loaded again. If there are errors in it, you will keep the previous graphs and see the first error.
+
+Opening a program with 900 functions takes about 3 seconds. With 5000, it takes about half a minute. You can use the rest of the app in the
+meantime.
 
 ## Your graphs
 
-The app saves every change to `workspace.json`, in the folder `visualizador-dags` of your data folder, which
-is `~/.local/share` on most Linux systems. You can have two windows of the app open: when you switch to one,
-it loads the graphs that you saved in the other.
+All your changes are saved automatically in `workspace.json`, in the folder `visualizador-dags` of your data folder. On most Linux systems, that
+is `~/.local/share`. You can also open two windows and switch between them.
 
-The web app has the same file format. To move your graphs, use "Export all" there and "Import" here. You can
-also open the files of all earlier versions.
+If you have graphs in the web app, use "Export all" there and "Import" here. The file format is the same, and files from all previous versions
+are supported.
 
-The file `programs.txt` of the same folder has the paths of the last programs that you opened.
+If `workspace.json` is ever damaged, you will be asked before starting again with a new graph. The damaged file is kept next to the new one, with
+`.unreadable-` and a number in its name.
 
-If the saved file cannot be read, the app asks before it starts with a new graph. It keeps the old file
-next to the new one, with `.unreadable-` and a number at the end of its name.
+The list of programs that you opened recently is in `programs.txt`, in the same folder.
 
-## Tests
+## Development
+
+See [docs/how-it-works.md](docs/how-it-works.md) for the design of the app and the contents of each file.
+
+To run the tests, you will also need the analysis tool:
 
 ```sh
 tests/run.sh /path/to/espuki
 ```
 
-This builds each test program of the folder `tests` and runs them side by side. In `editor.espuki`, the editor
-gets the same events that the page sends for a user, and `programs.espuki` does the same with the graphs of
-the program in `tests/sample`. `program.sh` runs the finished backend with the real compiler and checks the
-files that it writes, so you also need the analysis tool. The tests do not open the window, because that needs
-a display. After you change the page or the window, open the app and try it.
-
-## How it works
-
-The whole editor is in the backend, an Espuki program. The page only draws and reports what the user does, and
-the window passes the messages between them.
-
-1. The page puts what happens in a queue: a key, a press, a move of the pointer, a typed text. It sends the
-   events in a request, with the time, and waits for the answer before it sends more.
-2. The backend changes its state with each event, and makes the view from the state again.
-3. The answer has only the parts of the view that changed. The page keeps all the parts and draws the new
-   ones.
-
-The compiler and the dialog to choose a file take a while, so the backend runs them in async blocks and goes on
-with other requests. When one of them ends, the backend sends the event `changed`, and the page asks for the
-new parts of the view.
-
-While something moves, the page asks for the next step at every frame. The text fields keep their own text,
-so typing never waits for the backend.
-
-| Files of `backend` | What they have |
-| --- | --- |
-| `main` | The requests of the window, and the work with files |
-| `events` | The names and the values of the events of the page |
-| `view` | The parts of the view |
-| `state` | The state of the editor, and what happens after every event |
-| `commands`, `graph_commands`, `gestures` | What each event does: to one graph, to all the graphs, with the pointer |
-| `compiler` | Runs the Espuki compiler and the dialog to choose a file |
-| `program_source`, `program_graphs`, `programs` | Espuki programs: the output of the compiler, the graphs that show it, and opening, following and closing a program |
-| `document`, `workspace`, `history`, `order` | Operations on a graph, on all of them, undo, and cycles |
-| `layout`, `edge_routes`, `viewport`, `navigation` | Places of the cards, lines between them, zoom, arrow keys |
-| `node_text`, `tags`, `names`, `unicode`, `unicode_tables` | Texts: where a long one splits, tags, names of graphs |
-| `format`, `storage`, `saving` | The files: their text, where they are, and when to save |
-| `configuration`, `shortcuts`, `looks`, `example`, `types` | Limits and sizes, keys, looks of the categories, the example, the data |
-| `json_fields` | Fields of JSON objects with their types |
-
-| Files of `ui` | What they have |
-| --- | --- |
-| `main.js` | Which function draws each part of the view |
-| `session.js`, `espuki.js` | The queue of events, and the requests |
-| `dom.js` | Changes elements until they match a description |
-| `canvas.js`, `keyboard.js`, `editor.js` | The pointer and the files, the shortcuts, the fields of a node |
-| `cards.js`, `edges.js`, `window.js`, `dialogs.js`, `icons.js` | What each one draws |
-
-Some files must agree on names that no compiler checks. They have the same tag in their comments, so you can
-find all the files that you have to change together with `grep -rn "@contract page-events" backend ui`:
-
-- `@contract page-events`: the names of the events and their values. `backend/events.espuki` defines them.
-- `@contract page-view`: the parts of the view and their fields. `backend/view.espuki` defines them.
-
-`backend/program_source.espuki` reads the text of `espuki graph --json`. That text is described in
-`COMMANDS.md` of the Espuki repository, so a change there needs one here.
-
-`scripts/generate_unicode_tables.pl` writes `backend/unicode_tables.espuki` from the tables of Perl.
-
-## The library for the backend
-
-We created the app with `espuki-tauri`. Its library is listed in `libraries.espuki` and copied to
-`.espuki/libraries`, and `src-tauri/src/backend.rs` comes from its template. Both use the same messages, so
-update them together:
-
-```sh
-espuki library add . tauri <path or address of espuki-tauri> <commit>
-```
+They use the finished backend and the real compiler, but not the window, because it needs a display. If you change the window or the page, open
+the app and try it.
