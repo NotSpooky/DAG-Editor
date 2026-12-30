@@ -15,7 +15,7 @@ Struct [
   $shift (Boolean?)
 ] → Shortcut.
 
-core {
+The {
   shortcut U8String $name shown as (List of U8String) $shown with the keys (List of U8String) $keys to
     U8String $description
 } Shortcut {
@@ -29,7 +29,7 @@ core {
   ]
 }.
 
-core {shortcuts} (List of Shortcut) {
+The {shortcuts} (List of Shortcut) {
   [
     shortcut "addNode" shown as ["N"] with the keys ["n"] to "Add a node",
     (
@@ -91,12 +91,12 @@ core {shortcuts} (List of Shortcut) {
 }.
 
 # A combination of keys as the page writes it: the modifiers and the key in lowercase, such as `ctrl+shift+z`.
-core {combination of U8String $key with control Boolean $control and shift Boolean $shift} U8String {
+The {combination of U8String $key with control Boolean $control and shift Boolean $shift} U8String {
   [control match [$true {"ctrl+"}, $false {""}], shift match [$true {"shift+"}, $false {""}], key] separated by ""
 }.
 
 # Every combination that starts a shortcut, with the name of its command.
-core {combinations} (Map [$key U8String, $value U8String]) {
+The {combinations} (Map [$key U8String, $value U8String]) {
   shortcuts fold from ((Map [$key U8String, $value U8String]) of []) {
     _ → step.
     step $item → shortcut.

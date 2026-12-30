@@ -8,12 +8,12 @@ import "streams" only [{message of _}].
 import "configuration.espuki" only [{folder name}, {recent programs file name}, {workspace file name}].
 import "optionals" only [{_ has a value}].
 
-core {file system} CLibrary {CLibrary [$name "c", $headers ["sys/stat.h"]]}.
+The {file system} CLibrary {CLibrary [$name "c", $headers ["sys/stat.h"]]}.
 
 # ---- paths --------------------------------------------------------------------------------------
 
-core {U8String $folder slash U8String $name} U8String {[folder, name] separated by "/"}.
-core {file path U8String $path} FilePath {FilePath of path}.
+The {U8String $folder slash U8String $name} U8String {[folder, name] separated by "/"}.
+The {file path U8String $path} FilePath {FilePath of path}.
 
 # The folders of the user: the home, and the one for the data of programs when the system has another than the usual one.
 Struct [$home U8String, $data (U8String?)] → UserFolders.
@@ -22,7 +22,7 @@ input {folders of the user} (Result of UserFolders) {
   environment variable "XDG_DATA_HOME" → data.
   user folders from home and data
 }.
-core {user folders from (U8String?) $home and (U8String?) $data} (Result of UserFolders) {
+The {user folders from (U8String?) $home and (U8String?) $data} (Result of UserFolders) {
   home match [
     $none {[$failed (ValidationError [$message "The variable HOME must have the folder of the user."])]},
     $some {
@@ -33,11 +33,11 @@ core {user folders from (U8String?) $home and (U8String?) $data} (Result of User
     }
   ]
 }.
-core {U8String $path when absolute} U8String? {
+The {U8String $path when absolute} U8String? {
   ((first of ((List of Char) of path)) equals (Char? of (Char of "/"))) match [$true {path}, $false {nothing}]
 }.
 # The folder of the app, with every folder above it that the app may have to make, the outermost one first.
-core {folders of the app for UserFolders $user} (List of U8String) {
+The {folders of the app for UserFolders $user} (List of U8String) {
   (user $data) match [
     $some {[_, _ slash (folder name)]},
     $none {
@@ -47,9 +47,9 @@ core {folders of the app for UserFolders $user} (List of U8String) {
     }
   ]
 }.
-core {workspace path in (List of U8String) $folders} U8String {(last of folders)! slash (workspace file name)}.
+The {workspace path in (List of U8String) $folders} U8String {(last of folders)! slash (workspace file name)}.
 # The file with the paths of the last programs that the user opened, one in each line.
-core {recent programs path of UserFolders $user} U8String {
+The {recent programs path of UserFolders $user} U8String {
   (last of (folders of the app for user))! slash (recent programs file name)
 }.
 
@@ -59,12 +59,12 @@ input {made folder U8String $path} (Result of integer32) {
   succeeded with (call "mkdir" of (file system) with [bytes of terminated text path, private folder] giving integer32)
 }.
 # The permissions 0700.
-core {private folder} natural32 {448}.
+The {private folder} natural32 {448}.
 
-shell {Type $value from (Result of value) $given} value {given match [$succeeded {_}, $failed {throw (_ $message)}]}.
+To {Type $value from (Result of value) $given} value {given match [$succeeded {_}, $failed {throw (_ $message)}]}.
 
 # Makes the folders that do not exist. When the system refuses one, the save that needs it tells why.
-shell {make the folders (List of U8String) $folders} Nothing {
+To {make the folders (List of U8String) $folders} Nothing {
   (first of folders) match [
     $none {},
     $some {
@@ -74,8 +74,8 @@ shell {make the folders (List of U8String) $folders} Nothing {
     }
   ].
 }.
-core {rest of (List of U8String) $folders} (List of U8String) {folders without first 1}.
-shell {rename U8String $path as U8String $newPath} Nothing {
+The {rest of (List of U8String) $folders} (List of U8String) {folders without first 1}.
+To {rename U8String $path as U8String $newPath} Nothing {
   move file (file path path) over (file path newPath); match [$succeeded {}, $failed {throw (message of _)}].
 }.
 
@@ -83,9 +83,9 @@ shell {rename U8String $path as U8String $newPath} Nothing {
 
 # What a file has: nothing when it does not exist, a text, or why the app cannot read it.
 Sum [$missing Nothing, $text U8String, $problem U8String] → FileContent.
-core {lines of (List of U8String) $lines} U8String {lines separated by "\n"}.
+The {lines of (List of U8String) $lines} U8String {lines separated by "\n"}.
 
-core {content (Result of U8String or SystemError) $read} FileContent {
+The {content (Result of U8String or SystemError) $read} FileContent {
   read match [
     $succeeded {FileContent [$text _]},
     $failed {
@@ -97,10 +97,10 @@ core {content (Result of U8String or SystemError) $read} FileContent {
     }
   ]
 }.
-shell {content of U8String $path} FileContent {read file (file path path); content _}.
+To {content of U8String $path} FileContent {read file (file path path); content _}.
 
 # Puts a text in a file as one step.
-shell {save U8String $text to U8String $path} Nothing {
+To {save U8String $text to U8String $path} Nothing {
   replace file (file path path) with text; match [$succeeded {}, $failed {throw (message of _)}].
 }.
 
@@ -110,33 +110,33 @@ input {folder of the downloads} (Result of ProgramResult or SystemError) {
   run (file path "xdg-user-dir") with arguments ["DOWNLOAD"] and input ""
 }.
 # The folder that the system has for downloads. A system without that program has them in the usual one.
-core {downloads in ProgramResult $result or U8String $usual} U8String {
+The {downloads in ProgramResult $result or U8String $usual} U8String {
   (first of ((result $output) split by "\n")) match [$none {""}, $some {_}] → folder.
   ((folder when absolute) has a value) match [$true {folder}, $false {usual}]
 }.
-shell {downloads of UserFolders $user} U8String {
+To {downloads of UserFolders $user} U8String {
   folder of the downloads; match [
     $succeeded {downloads in _ or (usual downloads of user)},
     $failed {(usual downloads of user) because "a system without `xdg-user-dir` has the usual folder"}
   ]
 }.
-core {usual downloads of UserFolders $user} U8String {(user $home) slash "Downloads"}.
+The {usual downloads of UserFolders $user} U8String {(user $home) slash "Downloads"}.
 
 # The path number `number` for a file, such as `graph (2).json` for the second one.
-core {path NaturalNumber $number for U8String $name in U8String $folder} U8String {
+The {path NaturalNumber $number for U8String $name in U8String $folder} U8String {
   (number equals 1) match [$true {""}, $false {[" (", U8String of number, ")"] separated by ""}] → mark.
   folder slash ([name, mark, ".json"] separated by "")
 }.
 # Writes a new file to the downloads and gives its path. It never writes over another file.
-shell {download U8String $text as U8String $name of UserFolders $user} U8String {
+To {download U8String $text as U8String $name of UserFolders $user} U8String {
   downloads of user → folder.
   make the folders (only folder).
   free path for name in folder from 1 → path.
   save text to path.
   path
 }.
-core {only U8String $folder} (List of U8String) {[folder]}.
-shell {free path for U8String $name in U8String $folder from NaturalNumber $number} U8String {
+The {only U8String $folder} (List of U8String) {[folder]}.
+To {free path for U8String $name in U8String $folder from NaturalNumber $number} U8String {
   path number for name in folder → path.
   (content of path) match [
     $missing {path},
@@ -144,14 +144,14 @@ shell {free path for U8String $name in U8String $folder from NaturalNumber $numb
     $problem {free path for name in folder from (after number)}
   ]
 }.
-core {after NaturalNumber $number} NaturalNumber {(number plus 1)!}.
+The {after NaturalNumber $number} NaturalNumber {(number plus 1)!}.
 
 # ---- time ---------------------------------------------------------------------------------------
 
 input {time in nanoseconds} (Result of Integer) {succeeded with (current time in nanoseconds)}.
 # The date of a time in the calendar of Greenwich, such as `2026-01-31`. The years of the computation start in March, so
 # that the day that some years add is their last one, and 719468 is the days from March 1 of the year 0 to 1970.
-core {date of Integer $nanoseconds} U8String {
+The {date of Integer $nanoseconds} U8String {
   ((nanoseconds divided by 86400000000000)! plus 719468)! → days.
   (days divided by 146097)! → era.
   (days minus (era times 146097)!)! → day.
@@ -163,6 +163,6 @@ core {date of Integer $nanoseconds} U8String {
   ((year plus (era times 400)!)! plus ((civilMonth at most 2) match [$true {1}, $false {0}]))! → civilYear.
   [U8String of civilYear, two digits of civilMonth, two digits of dayOfMonth] separated by "-"
 }.
-core {two digits of Integer $number} U8String {
+The {two digits of Integer $number} U8String {
   (number less than 10) match [$true {"0" joined with (U8String of number)}, $false {U8String of number}]
 }.

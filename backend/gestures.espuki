@@ -19,22 +19,22 @@ Sum [
   $edge EdgeEnds
 ] → PressedThing.
 
-core {distance between Point $first and Point $second} Float64 {
+The {distance between Point $first and Point $second} Float64 {
   distance across ((second $x) sub (first $x)) and ((second $y) sub (first $y))
 }.
-core {middle between Point $first and Point $second} Point {
+The {middle between Point $first and Point $second} Point {
   point (half of ((first $x) add (second $x))) (half of ((first $y) add (second $y)))
 }.
 
-core {(List of PressedPointer) $pressed without the pointer Integer $pointer} (List of PressedPointer) {
+The {(List of PressedPointer) $pressed without the pointer Integer $pointer} (List of PressedPointer) {
   pressed keep {not ((_ $pointer) equals pointer)}
 }.
-core {drawn node at Point $place of Editor $editor} NodeId? {
+The {drawn node at Point $place of Editor $editor} NodeId? {
   node at place among ((document of editor) $nodes) with (drawn cards of editor)
 }.
 
 # The dots of a card make edges, which the graphs of programs do not let. There they are a part of the card.
-core {PressedThing $thing in Editor $editor} PressedThing {
+The {PressedThing $thing in Editor $editor} PressedThing {
   thing match [
     $background {thing},
     $edge {thing},
@@ -48,7 +48,7 @@ core {PressedThing $thing in Editor $editor} PressedThing {
     }
   ]
 }.
-core {
+The {
   Editor $given pressed by Integer $pointer at Point $place on PressedThing $thing
 } Editor {
   ((given $pressed) without the pointer pointer) followed by [PressedPointer [$pointer pointer, $place place]] → pressed.
@@ -95,7 +95,7 @@ core {
   ]
 }.
 # Two pointers zoom the view. A card that one of them dragged goes back to its place.
-core {Editor $editor starting to pinch} Editor {
+The {Editor $editor starting to pinch} Editor {
   ((editor $pressed) at 0) $place → first.
   ((editor $pressed) at 1) $place → second.
   editor with [
@@ -108,7 +108,7 @@ core {Editor $editor starting to pinch} Editor {
   ]
 }.
 
-core {Editor $given with Integer $pointer moved to Point $place} Editor {
+The {Editor $given with Integer $pointer moved to Point $place} Editor {
   given with [$pressed ((given $pressed) map {
     _ → other.
     ((other $pointer) equals pointer) match [$true {other with [$place place]}, $false {other}]
@@ -178,11 +178,11 @@ core {Editor $given with Integer $pointer moved to Point $place} Editor {
     }
   ]
 }.
-core {Point $place is a drag from Point $origin} Boolean {(distance between origin and place) greater than (drag threshold)}.
+The {Point $place is a drag from Point $origin} Boolean {(distance between origin and place) greater than (drag threshold)}.
 
 # The end of a press. `under` is the card that the page has at the place, with the details that hang from it, which the
 # rectangles of the cards do not have.
-core {Editor $given released by Integer $pointer at Point $place over (NodeId?) $under} Editor {
+The {Editor $given released by Integer $pointer at Point $place over (NodeId?) $under} Editor {
   given without the pointer pointer → editor.
   editor with [$gesture nothing, $held nothing] → free.
   (editor $gesture) match [
@@ -241,7 +241,7 @@ core {Editor $given released by Integer $pointer at Point $place over (NodeId?) 
   ]
 }.
 # In connect mode, a click on empty space adds the node to connect there.
-core {Editor $editor clicked on the background at Point $place} Editor {
+The {Editor $editor clicked on the background at Point $place} Editor {
   (anchor of editor) match [
     $none {editor pressing the background},
     $some {
@@ -254,7 +254,7 @@ core {Editor $editor clicked on the background at Point $place} Editor {
   ]
 }.
 # The system took the pointer. A card goes back to its place.
-core {Editor $editor losing Integer $pointer} Editor {
+The {Editor $editor losing Integer $pointer} Editor {
   editor without the pointer pointer → left.
   (editor $gesture) match [
     $none {left},
@@ -270,7 +270,7 @@ core {Editor $editor losing Integer $pointer} Editor {
   ]
 }.
 
-core {Editor $editor double clicked at Point $place on PressedThing $thing} Editor {
+The {Editor $editor double clicked at Point $place on PressedThing $thing} Editor {
   (editor shows a program) match [
     $true {
       (thing in editor) match [
@@ -293,13 +293,13 @@ core {Editor $editor double clicked at Point $place on PressedThing $thing} Edit
 
 # The wheel moves the view, and zooms it with Ctrl or ⌘, which is also what touchpads send for two fingers.
 #   $across, $down: How far the wheel went, in pixels of the canvas.
-core {Editor $editor zoomed by the wheel at Point $place by Float64 $down} Editor {
+The {Editor $editor zoomed by the wheel at Point $place by Float64 $down} Editor {
   exponential of (negative of ((down clamped from -25.0 to 25.0) div 100.0)) → factor.
   editor with [$viewport ((editor $viewport) zoomed by factor at place)]
 }.
-core {Editor $editor scrolled by Float64 $across and Float64 $down} Editor {
+The {Editor $editor scrolled by Float64 $across and Float64 $down} Editor {
   editor $viewport → view.
   editor with [$viewport (view with [$x ((view $x) sub across), $y ((view $y) sub down)])]
 }.
 
-core {Editor $editor without the pointer Integer $pointer} Editor {editor with [$pressed ((editor $pressed) without the pointer pointer)]}.
+The {Editor $editor without the pointer Integer $pointer} Editor {editor with [$pressed ((editor $pressed) without the pointer pointer)]}.

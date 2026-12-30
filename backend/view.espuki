@@ -32,24 +32,24 @@ import "optionals" only [{_ has a value}].
 
 (Map [$key U8String, $value JsonText]) → Parts.
 Struct [$key U8String, $value JsonText] → Part.
-core {part U8String $key is JsonText $value} Part {Part [$key key, $value value]}.
-core {part U8String $key is U8String $value} Part {Part [$key key, $value (json of value)]}.
-core {part U8String $key is Boolean $value} Part {Part [$key key, $value (json of value)]}.
-core {part U8String $key is NaturalNumber $value} Part {Part [$key key, $value (json of value)]}.
-core {part U8String $key is (U8String?) $value} Part {
+The {part U8String $key is JsonText $value} Part {Part [$key key, $value value]}.
+The {part U8String $key is U8String $value} Part {Part [$key key, $value (json of value)]}.
+The {part U8String $key is Boolean $value} Part {Part [$key key, $value (json of value)]}.
+The {part U8String $key is NaturalNumber $value} Part {Part [$key key, $value (json of value)]}.
+The {part U8String $key is (U8String?) $value} Part {
   Part [$key key, $value (value match [$none {json null}, $some {json of _}])]
 }.
 # A distance with two decimals, which is all that a screen can show.
-core {part U8String $key is Float64 $value} Part {Part [$key key, $value (json of (in cents value))]}.
-core {in cents Float64 $value} Float64 {(whole number closest to (value mul 100.0)) div 100.0}.
+The {part U8String $key is Float64 $value} Part {Part [$key key, $value (json of (in cents value))]}.
+The {in cents Float64 $value} Float64 {(whole number closest to (value mul 100.0)) div 100.0}.
 
-core {parts (List of Part) $parts} Parts {
+The {parts (List of Part) $parts} Parts {
   parts fold from ((Map [$key U8String, $value JsonText]) of []) {
     (_ $accumulated) with ((_ $item) $key) as ((_ $item) $value)
   }; Parts of _
 }.
-core {object (List of Part) $parts} JsonText {json of ((Map [$key U8String, $value JsonText]) of (parts parts))}.
-core {texts (List of U8String) $texts} JsonText {json of (texts map {json of _})}.
+The {object (List of Part) $parts} JsonText {json of ((Map [$key U8String, $value JsonText]) of (parts parts))}.
+The {texts (List of U8String) $texts} JsonText {json of (texts map {json of _})}.
 
 # ---- cards and edges ----------------------------------------------------------------------------
 
@@ -66,7 +66,7 @@ Struct [
   $problem (ConnectionProblem?)
 ] → Connecting.
 
-core {connecting in Editor $editor over CardRects $cards} Connecting? {
+The {connecting in Editor $editor over CardRects $cards} Connecting? {
   document of editor → document.
   (editor $gesture) match [
     $none {nothing},
@@ -124,7 +124,7 @@ core {connecting in Editor $editor over CardRects $cards} Connecting? {
   ]
 }.
 # Connect mode ends when the user chooses its anchor, so that is no problem.
-core {problem of the edge NewEdge $edge with (NodeId?) $candidate in GraphDocument $document} ConnectionProblem? {
+The {problem of the edge NewEdge $edge with (NodeId?) $candidate in GraphDocument $document} ConnectionProblem? {
   document has a node (edge $anchor) → exists.
   candidate match [
     $none {nothing},
@@ -152,7 +152,7 @@ Struct [
 ] → Content.
 (Map [$key GraphId, $value U8String]) → GraphNames.
 # The names of the graphs that the nodes of the graph that shows can open.
-core {graph names of Editor $editor} GraphNames {
+The {graph names of Editor $editor} GraphNames {
   (shown program of editor) match [
     $some {GraphNames of ((_ $places) $names)},
     $none {
@@ -162,7 +162,7 @@ core {graph names of Editor $editor} GraphNames {
     }
   ]
 }.
-core {content of Editor $editor with (Connecting?) $connecting} Content {
+The {content of Editor $editor with (Connecting?) $connecting} Content {
   (editor $editing) match [$none {nothing}, $some {_ $id}] → (NodeId?) edited.
   connecting match [$none {nothing}, $some {(_ $edge) $anchor}] → (NodeId?) anchor.
   Content [
@@ -178,13 +178,13 @@ core {content of Editor $editor with (Connecting?) $connecting} Content {
   ]
 }.
 # The filter without the tags that no node has any more.
-core {TagFilter $filter among (List of TagUse) $uses} TagFilter {
+The {TagFilter $filter among (List of TagUse) $uses} TagFilter {
   filter with [$keys ((filter $keys) keep {_ → key. uses any {(_ $key) equals key}})]
 }.
 
 (Map [$key NodeId, $value (List of U8String)]) → Relations.
 # The labels of the parents of each node, or of its children.
-core {labels of the nodes that lead (Boolean) $up in GraphDocument $document} Relations {
+The {labels of the nodes that lead (Boolean) $up in GraphDocument $document} Relations {
   (Map [$key NodeId, $value U8String]) of (
     (document $nodes) map {(Struct [$key NodeId, $value U8String]) [$key (_ $id), $value (label of _)]}
   ) → labels.
@@ -199,14 +199,14 @@ core {labels of the nodes that lead (Boolean) $up in GraphDocument $document} Re
     ]
   }; Relations of _
 }.
-core {relations (Relations) $relations of NodeId $id or U8String $alone after U8String $start} U8String {
+The {relations (Relations) $relations of NodeId $id or U8String $alone after U8String $start} U8String {
   (relations at id) match [$none {alone}, $some {[start, _ separated by ", ", "."] separated by ""}]
 }.
 
-core {tag json U8String $tag} JsonText {object [part "tag" is tag, part "hue" is (hue of the tag tag)]}.
+The {tag json U8String $tag} JsonText {object [part "tag" is tag, part "hue" is (hue of the tag tag)]}.
 
 # The data of a card: what it shows, and `information` for screen readers.
-core {
+The {
   card of GraphNode $node in Content $content after (Relations) $parents before (Relations) $children focused Boolean $focused
   dimmed Boolean $dimmed
 } JsonText {
@@ -261,7 +261,7 @@ core {
 }.
 
 # The parts that show the content of the graph: its cards, its edges, its tags and its categories.
-core {parts of Content $content} Parts {
+The {parts of Content $content} Parts {
   content $document → document.
   document $nodes → nodes.
   document $edges → edges.
@@ -339,7 +339,7 @@ core {parts of Content $content} Parts {
   ] → others.
   parts ((others followed by cards) followed by drawnEdges)
 }.
-core {counted NaturalNumber $count U8String $thing} U8String {
+The {counted NaturalNumber $count U8String $thing} U8String {
   [U8String of count, " ", thing, (count equals 1) match [$true {""}, $false {"s"}]] separated by ""
 }.
 
@@ -347,7 +347,7 @@ core {counted NaturalNumber $count U8String $thing} U8String {
 
 # Where the cards and the edges are.
 Struct [$edges (List of EdgeEnds), $cards CardRects, $waypoints EdgeWaypoints] → Places.
-core {places in Editor $editor of CardRects $cards} Places {
+The {places in Editor $editor of CardRects $cards} Places {
   (document of editor) $edges; map {ends of _} → edges.
   ((editor $drawing) $shown) $waypoints → waypoints.
   # The edges of a card that the user drags follow it and leave their old ways.
@@ -368,10 +368,10 @@ core {places in Editor $editor of CardRects $cards} Places {
   Places [$edges edges, $cards cards, $waypoints free]
 }.
 
-core {number text Float64 $number} U8String {U8String of (in cents number)}.
-core {place text Point $place} U8String {[number text (place $x), number text (place $y)] separated by " "}.
+The {number text Float64 $number} U8String {U8String of (in cents number)}.
+The {place text Point $place} U8String {[number text (place $x), number text (place $y)] separated by " "}.
 # The way of an edge as SVG writes it.
-core {path of (List of Curve) $curves} U8String {
+The {path of (List of Curve) $curves} U8String {
   (["M", place text ((curves at 0) $from)] separated by " ") → start.
   curves map {["C", place text (_ $first), place text (_ $second), place text (_ $to)] separated by " "} → steps.
   ([start] followed by steps) separated by " "
@@ -379,7 +379,7 @@ core {path of (List of Curve) $curves} U8String {
 
 #   $middles: The middle of each edge, where its toolbar goes.
 Struct [$parts Parts, $middles (Map [$key U8String, $value Point])] → DrawnPlaces.
-core {drawn Places $places} DrawnPlaces {
+The {drawn Places $places} DrawnPlaces {
   routes of (places $edges) between (places $cards) through (places $waypoints) → routes.
   (entries of (places $cards)) map {
     part ("place:" joined with (U8String of (_ $key))) is (
@@ -398,7 +398,7 @@ core {drawn Places $places} DrawnPlaces {
 # ---- the rest of the window ---------------------------------------------------------------------
 
 # What never changes.
-core {app part} JsonText {
+The {app part} JsonText {
   object [
     part "limits" is (object [
       part "description" is (longest description),
@@ -427,7 +427,7 @@ core {app part} JsonText {
   ]
 }.
 
-core {hint of Editor $editor} U8String {
+The {hint of Editor $editor} U8String {
   document of editor → document.
   [
     (anchor of editor) match [$none {""}, $some {(request to connect _ in document) joined with " Esc cancels."}],
@@ -457,7 +457,7 @@ core {hint of Editor $editor} U8String {
   (first of hints where {not (_ equals "")})!
 }.
 
-core {save state of Saving $saving} Part {
+The {save state of Saving $saving} Part {
   [
     ((saving $unreadable) has a value) match [$true {["paused", "Saving paused until the saved graph is resolved"]}, $false {[]}],
     (saving $disabled) match [$true {["disabled", "Saving disabled"]}, $false {[]}],
@@ -468,7 +468,7 @@ core {save state of Saving $saving} Part {
   part "save" is (object [part "state" is (state at 0), part "text" is (state at 1)])
 }.
 
-core {naming part of Editor $editor} Part {
+The {naming part of Editor $editor} Part {
   part "naming" is ((editor $naming) match [
     $none {json null},
     $some {
@@ -484,7 +484,7 @@ core {naming part of Editor $editor} Part {
 }.
 
 # The tools of the selected card, over it.
-core {node tools of Editor $editor over CardRects $cards} JsonText {
+The {node tools of Editor $editor over CardRects $cards} JsonText {
   document of editor → document.
   ((editor $editing) has a value) or ((editor $held) has a value) → busy.
   (selected node of editor) match [
@@ -515,7 +515,7 @@ core {node tools of Editor $editor over CardRects $cards} JsonText {
   ]
 }.
 # The tools of the selected edge, under its middle. They only change it, so the edges of a program have none.
-core {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $middles} JsonText {
+The {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $middles} JsonText {
   document of editor → document.
   ((editor shows a program) match [$true {nothing}, $false {selected edge of editor}]) match [
     $none {json null},
@@ -534,7 +534,7 @@ core {edge tools of Editor $editor with (Map [$key U8String, $value Point]) $mid
 }.
 
 # The arrow that the user draws, and why its edge is refused.
-core {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
+The {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
   optional match [
     $none {json null},
     $some {
@@ -562,10 +562,10 @@ core {arrow of (Connecting?) $optional over CardRects $cards} JsonText {
     }
   ]
 }.
-core {port of Rect $card on Side $side} Point {
+The {port of Rect $card on Side $side} Point {
   point ((center of card) $x) (side match [$output {(card $y) add (card $height)}, $input {card $y}])
 }.
-core {refusal part of (Connecting?) $optional in Editor $editor over CardRects $cards} JsonText {
+The {refusal part of (Connecting?) $optional in Editor $editor over CardRects $cards} JsonText {
   optional match [
     $none {json null},
     $some {
@@ -588,7 +588,7 @@ core {refusal part of (Connecting?) $optional in Editor $editor over CardRects $
 }.
 
 # The field of the text of a node. The page has the text, and takes this one only when `forced` changes.
-core {text editor of Editor $editor} JsonText {
+The {text editor of Editor $editor} JsonText {
   (editor $editing) match [
     $none {json null},
     $some {
@@ -614,12 +614,12 @@ core {text editor of Editor $editor} JsonText {
 }.
 
 # How many nodes of any graph open into a graph.
-core {links to GraphId $graph in Editor $editor} NaturalNumber {
+The {links to GraphId $graph in Editor $editor} NaturalNumber {
   length of (flattened ((editor $graphs) map {
     (((_ $history) $present) $nodes) keep {(_ $subgraph) equals graph}
   }))
 }.
-core {summary of GraphState $graph in Editor $editor} JsonText {
+The {summary of GraphState $graph in Editor $editor} JsonText {
   (((graph $history) $present) $nodes) → nodes.
   object [
     part "id" is (U8String of (graph $id)),
@@ -629,7 +629,7 @@ core {summary of GraphState $graph in Editor $editor} JsonText {
     part "links" is (links to (graph $id) in editor)
   ]
 }.
-core {dialogs of Editor $editor} (List of Part) {
+The {dialogs of Editor $editor} (List of Part) {
   [
     part "help" is (editor $helps),
     part "list" is ((editor $listsGraphs) match [
@@ -693,7 +693,7 @@ core {dialogs of Editor $editor} (List of Part) {
 }.
 
 # The small parts, which come from the whole editor.
-core {
+The {
   window of Editor $editor with (Connecting?) $connecting over CardRects $cards with (Map [$key U8String, $value Point]) $middles
 } Parts {
   document of editor → document.
@@ -792,7 +792,7 @@ Struct [
   $drawn DrawnPlaces,
   $window Parts
 ] → View.
-core {empty view} View {
+The {empty view} View {
   View [
     $content nothing,
     $contentParts (parts []),
@@ -801,7 +801,7 @@ core {empty view} View {
     $window (parts [])
   ]
 }.
-core {View $last updated to Editor $editor} View {
+The {View $last updated to Editor $editor} View {
   drawn cards of editor → cards.
   connecting in editor over cards → connecting.
   content of editor with connecting → content.
@@ -817,17 +817,17 @@ core {View $last updated to Editor $editor} View {
   ]
 }.
 
-core {changes from Parts $before to Parts $after} (List of Part) {
+The {changes from Parts $before to Parts $after} (List of Part) {
   ((entries of after) keep {_ → entry. not ((before at (entry $key)) equals (entry $value))}) map {
     part (_ $key) is (_ $value)
   }
 }.
-core {names gone from Parts $before to Parts $after} (List of U8String) {
+The {names gone from Parts $before to Parts $after} (List of U8String) {
   (entries of before) map {_ $key}; keep {not ((after at _) has a value)}
 }.
 # The answer to a request: the parts that changed since the last one, the names of the ones that are gone, and whether
 # the page must ask for the next step of a motion.
-core {answer from View $before to View $after of Editor $editor} JsonText {
+The {answer from View $before to View $after of Editor $editor} JsonText {
   [
     ViewChange [$before (before $contentParts), $after (after $contentParts)],
     ViewChange [$before ((before $drawn) $parts), $after ((after $drawn) $parts)],

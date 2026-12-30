@@ -15,17 +15,17 @@ Struct [$from Point, $first Point, $second Point, $to Point] → Curve.
 #   $midpoint: The point halfway along the edge, for the buttons of the edge.
 Struct [$edge EdgeEnds, $curves (List of Curve), $midpoint Point] → EdgeRoute.
 
-core {point Float64 $x Float64 $y} Point {Point [$x x, $y y]}.
-core {half of Float64 $number} Float64 {number mul 0.5}.
+The {point Float64 $x Float64 $y} Point {Point [$x x, $y y]}.
+The {half of Float64 $number} Float64 {number mul 0.5}.
 
 # How far down an edge goes at least when its target starts above the bottom of its source, as fixed nodes can make.
-core {least bend of a loop} Float64 {24.0}.
+The {least bend of a loop} Float64 {24.0}.
 # How much an edge keeps of its sideways direction where it goes through a layer, from 0 to 1.
-core {lean at waypoints} Float64 {0.6}.
+The {lean at waypoints} Float64 {0.6}.
 # How many parts of a curve the layout looks at to find a card in its way.
-core {parts of a curve to check} NaturalNumber {48}.
+The {parts of a curve to check} NaturalNumber {48}.
 
-core {curve from Point $from to Point $to} Curve {
+The {curve from Point $from to Point $to} Curve {
   (to $y) sub (from $y) → drop.
   # A target above the bottom of its source makes a loop, larger the higher the target is.
   (drop greater than 0.0) match [
@@ -36,7 +36,7 @@ core {curve from Point $from to Point $to} Curve {
 }.
 
 # The point of a curve at a part of its way, from 0 to 1.
-core {point of Curve $curve at Float64 $part} Point {
+The {point of Curve $curve at Float64 $part} Point {
   1.0 sub part → rest.
   (square of rest) mul rest → first.
   ((square of rest) mul part) mul 3.0 → second.
@@ -49,19 +49,19 @@ core {point of Curve $curve at Float64 $part} Point {
   )
 }.
 
-core {least of (List of Float64) $numbers} Float64 {(minimum of numbers)!}.
-core {greatest of (List of Float64) $numbers} Float64 {(maximum of numbers)!}.
+The {least of (List of Float64) $numbers} Float64 {(minimum of numbers)!}.
+The {greatest of (List of Float64) $numbers} Float64 {(maximum of numbers)!}.
 
 # Whether two rectangles share some part, and whether a point is inside one.
-core {Rect $first overlaps Rect $second} Boolean {
+The {Rect $first overlaps Rect $second} Boolean {
   (((first $x) less than ((second $x) add (second $width))) and ((second $x) less than ((first $x) add (first $width)))) and
     (((first $y) less than ((second $y) add (second $height))) and ((second $y) less than ((first $y) add (first $height))))
 }.
-core {Point $place is inside Rect $rect} Boolean {
+The {Point $place is inside Rect $rect} Boolean {
   (((place $x) greater than (rect $x)) and ((place $x) less than ((rect $x) add (rect $width)))) and
     (((place $y) greater than (rect $y)) and ((place $y) less than ((rect $y) add (rect $height))))
 }.
-core {Rect $rect with Float64 $margin around} Rect {
+The {Rect $rect with Float64 $margin around} Rect {
   Rect [
     $x ((rect $x) sub margin),
     $y ((rect $y) sub margin),
@@ -69,14 +69,14 @@ core {Rect $rect with Float64 $margin around} Rect {
     $height ((rect $height) add (margin mul 2.0))
   ]
 }.
-core {rect from (List of Float64) $across and (List of Float64) $down} Rect {
+The {rect from (List of Float64) $across and (List of Float64) $down} Rect {
   least of across → left.
   least of down → top.
   Rect [$x left, $y top, $width ((greatest of across) sub left), $height ((greatest of down) sub top)]
 }.
 
 # Whether the curve between two points stays away from some cards.
-core {curve from Point $from to Point $to stays Float64 $clearance away from (List of Rect) $cards} Boolean {
+The {curve from Point $from to Point $to stays Float64 $clearance away from (List of Rect) $cards} Boolean {
   curve from from to to → curve.
   rect from [from $x, to $x] and [from $y, (curve $first) $y, (curve $second) $y, to $y] → bounds.
   cards map {_ with clearance around}; keep {_ overlaps bounds} → near.
@@ -89,7 +89,7 @@ core {curve from Point $from to Point $to stays Float64 $clearance away from (Li
 
 # A smooth line through some points. It leaves the first one down and enters the last one from above. At each other one
 # it has the direction between its neighbors, more vertical, so that it goes between the cards of the layer.
-core {smooth curves through (List of Point) $points} (List of Curve) {
+The {smooth curves through (List of Point) $points} (List of Curve) {
   points numbered; map {
     _ $index → index.
     points at index → here.
@@ -131,19 +131,19 @@ Struct [$edge EdgeEnds, $key U8String, $source Rect, $target Rect, $waypoints (L
 # that the edge goes to or comes from.
 Struct [$key U8String, $node NodeId, $middle Float64, $width Float64, $heading Float64] → EdgeSide.
 
-core {middle of Rect $rect} Float64 {(rect $x) add (half of (rect $width))}.
+The {middle of Rect $rect} Float64 {(rect $x) add (half of (rect $width))}.
 
-core {side of RoutedEdge $route at its source} EdgeSide {
+The {side of RoutedEdge $route at its source} EdgeSide {
   (first of (route $waypoints)) match [$none {middle of (route $target)}, $some {_ $x}] → heading.
   side of route at ((route $edge) $source) with the card (route $source) towards heading
 }.
-core {side of RoutedEdge $route at its target} EdgeSide {
+The {side of RoutedEdge $route at its target} EdgeSide {
   (last of (route $waypoints)) match [$none {middle of (route $source)}, $some {_ $x}] → heading.
   side of route at ((route $edge) $target) with the card (route $target) towards heading
 }.
 
 # The horizontal place of the port of each edge, by the key of the edge.
-core {ports of (List of EdgeSide) $sides} (Map [$key U8String, $value Float64]) {
+The {ports of (List of EdgeSide) $sides} (Map [$key U8String, $value Float64]) {
   sides fold from ((Map [$key NodeId, $value NaturalNumber]) of []) {
     _ → step.
     step $accumulated → counts.
@@ -177,7 +177,7 @@ Struct [$places (Map [$key U8String, $value Float64]), $used (Map [$key NodeId, 
 (Map [$key NodeId, $value Rect]) → CardRects.
 
 # The way of every edge between the cards. An edge without waypoints is one curve.
-core {routes of (List of EdgeEnds) $edges between CardRects $cards through EdgeWaypoints $waypoints} (List of EdgeRoute) {
+The {routes of (List of EdgeEnds) $edges between CardRects $cards through EdgeWaypoints $waypoints} (List of EdgeRoute) {
   edges map {
     _ → edge.
     key of edge → key.
@@ -213,10 +213,10 @@ core {routes of (List of EdgeEnds) $edges between CardRects $cards through EdgeW
   }
 }.
 
-core {Point $end minus the place Point $start} Point {point ((end $x) sub (start $x)) ((end $y) sub (start $y))}.
+The {Point $end minus the place Point $start} Point {point ((end $x) sub (start $x)) ((end $y) sub (start $y))}.
 
 # Where a route touches the card of a node, going to or coming from a horizontal place.
-core {
+The {
   side of RoutedEdge $route at NodeId $node with the card Rect $card towards Float64 $heading
 } EdgeSide {
   EdgeSide [

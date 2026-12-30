@@ -21,7 +21,7 @@ import "optionals" only [{_ has a value}].
 
 # ---- tests --------------------------------------------------------------------------------------
 
-core {connection tests} (List of TestResult) {
+The {connection tests} (List of TestResult) {
   with the example → example.
   length of ((document of example) $edges) → edges.
   example connecting the "output" of "tests" to "idea" → cyclic.
@@ -83,7 +83,7 @@ core {connection tests} (List of TestResult) {
   ]
 }.
 
-core {category tests} (List of TestResult) {
+The {category tests} (List of TestResult) {
   with the example → example.
   example pressing (edge thing "idea" to "research") at (point 0.0 0.0) → selected.
   selected doing "nameNewCategory"; _ telling "name" about "Funds" → created.
@@ -115,7 +115,7 @@ core {category tests} (List of TestResult) {
   ]
 }.
 
-core {navigation tests} (List of TestResult) {
+The {navigation tests} (List of TestResult) {
   with the example → example.
   example clicking "card" of "idea"; _ doing "moveDown" → down.
   example clicking "card" of "prototype"; _ doing "delete" → deleted.
@@ -158,7 +158,7 @@ core {navigation tests} (List of TestResult) {
   ]
 }.
 
-core {layout tests} (List of TestResult) {
+The {layout tests} (List of TestResult) {
   with the example → example.
   card "stack" of example → natural.
   example moving "stack" by 280.0 and 100.0 → moved.
@@ -201,7 +201,7 @@ core {layout tests} (List of TestResult) {
     test "should_keep_what_is_under_the_pointer_when_the_wheel_zooms" with (wheel tests example)
   ]
 }.
-core {wheel tests Editor $example} (List of TestResult) {
+The {wheel tests Editor $example} (List of TestResult) {
   middle of "beta" in example → place.
   example doing "wheel" with ((["{\"x\": ", U8String of (place $x), ", \"y\": ", U8String of (place $y),
     ", \"across\": 0, \"down\": -20, \"zooms\": true}"] separated by "")) → zoomed.
@@ -213,7 +213,7 @@ core {wheel tests Editor $example} (List of TestResult) {
   ]
 }.
 
-core {text tests} (List of TestResult) {
+The {text tests} (List of TestResult) {
   "It covers the welcome screen, the creation of accounts with a check of the email, the step that invites a team, and a short tour of the product that shows the three features that people ask for the most." → U8String rest.
   start doing "addNode" → opened.
   opened typing (["Ship the onboarding flow.", rest] separated by " ") → split.
@@ -259,7 +259,7 @@ core {text tests} (List of TestResult) {
   ]
 }.
 
-core {tag tests} (List of TestResult) {
+The {tag tests} (List of TestResult) {
   with the example → example.
   example clicking "card" of "idea"; _ doing "editText" → editing.
   editing telling "addTags" about "#Urgent"; _ telling "addTags" about "q3, urgent"; _ doing "doneEditing" → tagged.
@@ -285,12 +285,12 @@ core {tag tests} (List of TestResult) {
 }.
 
 # The example whose prototype opens into a new graph with a node, which shows.
-core {with a subgraph} Editor {
+The {with a subgraph} Editor {
   (with the example) clicking "card" of "prototype"; _ doing "openSubgraph"; _ telling "expandIntoNewGraph" about "Build it"; _ adding "Wireframe the flows."
 }.
-core {id of U8String $name in Editor $editor} U8String {U8String of ((first of (editor $graphs) where {(_ $name) equals name})! $id)}.
+The {id of U8String $name in Editor $editor} U8String {U8String of ((first of (editor $graphs) where {(_ $name) equals name})! $id)}.
 
-core {workspace tests} (List of TestResult) {
+The {workspace tests} (List of TestResult) {
   with the example → example.
   example doing "newGraph" → second.
   second telling "focusTab" about (id of "Untitled graph" in second) → back.
@@ -341,13 +341,13 @@ core {workspace tests} (List of TestResult) {
   ]
 }.
 
-core {old file} U8String {
+The {old file} U8String {
   "{\"format\": \"visualizador-dags\", \"version\": 1, \"nodes\": [{\"id\": \"a\", \"description\": \"Old.\", \"details\": \"\", \"pinnedPosition\": null}], \"edges\": []}"
 }.
-core {cyclic file} U8String {
+The {cyclic file} U8String {
   "{\"format\": \"visualizador-dags\", \"version\": 1, \"nodes\": [{\"id\": \"a\", \"description\": \"a\", \"details\": \"\", \"pinnedPosition\": null}, {\"id\": \"b\", \"description\": \"b\", \"details\": \"\", \"pinnedPosition\": null}], \"edges\": [{\"source\": \"a\", \"target\": \"b\"}, {\"source\": \"b\", \"target\": \"a\"}]}"
 }.
-core {exported by Editor $editor} U8String {
+The {exported by Editor $editor} U8String {
   (first of (editor $work))! match [
     $export {text of (_ $workspace)},
     $keepUnreadable {""},
@@ -357,9 +357,9 @@ core {exported by Editor $editor} U8String {
     $keepRecent {""}
   ]
 }.
-core {reopened Editor $editor} Editor {editor of (graphs in (FileContent [$text (text to save of editor)!])) in the session "r"; _ doing "resize" with "{\"x\": 1200, \"y\": 800}"; _ measured}.
+The {reopened Editor $editor} Editor {editor of (graphs in (FileContent [$text (text to save of editor)!])) in the session "r"; _ doing "resize" with "{\"x\": 1200, \"y\": 800}"; _ measured}.
 
-core {file tests} (List of TestResult) {
+The {file tests} (List of TestResult) {
   with the example → example.
   with a subgraph → inside.
   inside doing "leaveSubgraph"; _ doing "newGraph" → several.
@@ -413,10 +413,10 @@ core {file tests} (List of TestResult) {
   ]
 }.
 
-core {results} (List of TestResult) {
+The {results} (List of TestResult) {
   flattened [
     connection tests, category tests, navigation tests, layout tests, text tests, tag tests, workspace tests, file tests
   ]
 }.
 
-shell {main} Nothing {report results}.
+To {main} Nothing {report results}.

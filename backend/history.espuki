@@ -4,28 +4,28 @@ import "configuration.espuki" only [{most undo steps}].
 
 #   $past: The values before this one, oldest first.
 #   $future: The values that an undo left behind. The last one is the next to redo.
-core {History of Type $valueType} Type {
+The {History of Type $valueType} Type {
   Struct [$past (List of valueType), $present valueType, $future (List of valueType)]
 }.
 
-core {history of Type $valueType from (valueType) $present} (History of valueType) {
+The {history of Type $valueType from (valueType) $present} (History of valueType) {
   (History of valueType) [$past [], $present present, $future []]
 }.
 
 # Makes an undo return to `before`, and drops the steps to redo and the oldest ones.
-core {(History of (Type $valueType)) $history recording (valueType) $before} (History of valueType) {
+The {(History of (Type $valueType)) $history recording (valueType) $before} (History of valueType) {
   history with [$past (last (most undo steps) of ((history $past) followed by [before])), $future []]
 }.
 
 # One change as one step. A present that does not change adds none.
-core {(History of (Type $valueType)) $history to (valueType) $next} (History of valueType) {
+The {(History of (Type $valueType)) $history to (valueType) $next} (History of valueType) {
   (next equals (history $present)) match [
     $true {history},
     $false {(history with [$present next]) recording (history $present)}
   ]
 }.
 
-core {undo in (History of (Type $valueType)) $history} (History of valueType) {
+The {undo in (History of (Type $valueType)) $history} (History of valueType) {
   (last of (history $past)) match [
     $none {history},
     $some {
@@ -37,10 +37,10 @@ core {undo in (History of (Type $valueType)) $history} (History of valueType) {
     }
   ]
 }.
-core {redo in (History of (Type $valueType)) $history} (History of valueType) {(undo in (history backwards)) backwards}.
+The {redo in (History of (Type $valueType)) $history} (History of valueType) {(undo in (history backwards)) backwards}.
 
 # Changes every value of a history, such as a link that all of them must lose.
-core {
+The {
   (History of (Type $valueType)) $history changed by (Block [$input valueType, $result valueType]) $change
 } (History of valueType) {
   (History of valueType) [
@@ -51,4 +51,4 @@ core {
 }.
 
 # The same history with the past and the future in the place of each other, so that a step forward is a step back.
-core {(History of (Type $valueType)) $history backwards} (History of valueType) {history with [$past (history $future), $future (history $past)]}.
+The {(History of (Type $valueType)) $history backwards} (History of valueType) {history with [$past (history $future), $future (history $past)]}.

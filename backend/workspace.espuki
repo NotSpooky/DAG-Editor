@@ -11,10 +11,10 @@ import "unicode.espuki".
 import "optionals" only [{_ has a value}].
 
 # The name of a graph that nobody named, and of the graph of a file from before graphs had names.
-core {name of a new graph} U8String {"Untitled graph"}.
+The {name of a new graph} U8String {"Untitled graph"}.
 
 (Map [$key GraphId, $value GraphDocument]) → GraphDocuments.
-core {documents of Workspace $workspace} GraphDocuments {
+The {documents of Workspace $workspace} GraphDocuments {
   (workspace $graphs) fold from ((Map [$key GraphId, $value GraphDocument]) of []) {
     (_ $accumulated) with ((_ $item) $id) as ((_ $item) $document)
   }; GraphDocuments of _
@@ -23,7 +23,7 @@ core {documents of Workspace $workspace} GraphDocuments {
 # ---- links --------------------------------------------------------------------------------------
 
 # The graphs that the nodes of a graph open into, once each, in the order of the nodes.
-core {graphs linked from GraphDocument $document} (List of GraphId) {
+The {graphs linked from GraphDocument $document} (List of GraphId) {
   (document $nodes) fold from ((List of GraphId) of []) {
     _ → step.
     step $accumulated → found.
@@ -35,7 +35,7 @@ core {graphs linked from GraphDocument $document} (List of GraphId) {
 }.
 
 # Some graphs and all of the ones that their nodes lead to.
-core {graphs from (List of GraphId) $graphs through GraphDocuments $documents} (List of GraphId) {
+The {graphs from (List of GraphId) $graphs through GraphDocuments $documents} (List of GraphId) {
   graphs fold from graphs {
     _ → step.
     (documents at (step $item)) match [
@@ -56,7 +56,7 @@ core {graphs from (List of GraphId) $graphs through GraphDocuments $documents} (
 
 # Why a node of a graph cannot open into another one: it is the same graph, or one that leads back to it.
 Sum [$itself Nothing, $cycle Nothing] → LinkProblem.
-core {problem of linking GraphId $from to GraphId $to in GraphDocuments $documents} LinkProblem? {
+The {problem of linking GraphId $from to GraphId $to in GraphDocuments $documents} LinkProblem? {
   (from equals to) match [
     $true {LinkProblem [$itself nothing]},
     $false {
@@ -66,7 +66,7 @@ core {problem of linking GraphId $from to GraphId $to in GraphDocuments $documen
 }.
 
 # The graphs on a loop of links or after one, in the order of the graphs. Every link must lead to a graph of the list.
-core {graphs in a loop of (List of WorkspaceGraph) $graphs} (List of WorkspaceGraph) {
+The {graphs in a loop of (List of WorkspaceGraph) $graphs} (List of WorkspaceGraph) {
   (Map [$key GraphId, $value NaturalNumber]) of (
     graphs numbered; map {(Struct [$key GraphId, $value NaturalNumber]) [$key ((_ $item) $id), $value (_ $index)]}
   ) → places.
@@ -78,7 +78,7 @@ core {graphs in a loop of (List of WorkspaceGraph) $graphs} (List of WorkspaceGr
 }.
 
 # A graph whose nodes do not open into another one any more.
-core {GraphDocument $document without links to GraphId $graph} GraphDocument {
+The {GraphDocument $document without links to GraphId $graph} GraphDocument {
   ((document $nodes) any {(_ $subgraph) equals graph}) match [
     $false {document},
     $true {
@@ -100,7 +100,7 @@ Struct [$graph GraphId, $via (NodeId?)] → ViewLevel.
 
 # The steps of a tab from its own graph to the one that it shows. They end before the first node that does not exist any
 # more or opens into no graph, such as after an undo.
-core {levels of TabView $view in GraphDocuments $documents} (List of ViewLevel) {
+The {levels of TabView $view in GraphDocuments $documents} (List of ViewLevel) {
   (view $path) fold from (ViewWalk [$levels [ViewLevel [$graph (view $root), $via nothing]], $ended false]) {
     _ → step.
     step $accumulated → walk.
@@ -115,7 +115,7 @@ core {levels of TabView $view in GraphDocuments $documents} (List of ViewLevel) 
   }; _ $levels
 }.
 Struct [$levels (List of ViewLevel), $ended Boolean] → ViewWalk.
-core {opened by NodeId $id in GraphId $graph of GraphDocuments $documents} GraphId? {
+The {opened by NodeId $id in GraphId $graph of GraphDocuments $documents} GraphId? {
   (documents at graph) match [
     $none {nothing},
     $some {
@@ -131,20 +131,20 @@ core {opened by NodeId $id in GraphId $graph of GraphDocuments $documents} Graph
     }
   ]
 }.
-core {TabView $view cut to GraphDocuments $documents} TabView {
+The {TabView $view cut to GraphDocuments $documents} TabView {
   (levels of view in documents) without first 1 → levels.
   view with [$path (levels map {(_ $via)!})]
 }.
 
 # ---- names --------------------------------------------------------------------------------------
 
-core {graph name in U8String $text} U8String? {name in text up to (longest graph name)}.
+The {graph name in U8String $text} U8String? {name in text up to (longest graph name)}.
 
 # A graph with its name, without its nodes.
 Struct [$id GraphId, $name U8String] → GraphLabel.
 
 # Why a graph cannot have a name, as a sentence for the user. `renamed` is the graph that has another name now.
-core {problem of naming a graph U8String $text among (List of GraphLabel) $graphs (instead of (GraphId?) $renamed or nothing)} U8String? {
+The {problem of naming a graph U8String $text among (List of GraphLabel) $graphs (instead of (GraphId?) $renamed or nothing)} U8String? {
   (graph name in text) match [
     $none {["A graph name needs 1 to ", U8String of (longest graph name), " characters."] separated by ""},
     $some {
@@ -158,16 +158,16 @@ core {problem of naming a graph U8String $text among (List of GraphLabel) $graph
 }.
 
 # The first units of a name, without spaces at the end. It never leaves half of a character.
-core {U8String $name shortened to NaturalNumber $limit} U8String {
+The {U8String $name shortened to NaturalNumber $limit} U8String {
   (List of Char) of name → characters.
   U8String of ((first (characters of characters within limit units) of characters) without spaces after)
 }.
 
 # A name that no graph has: the wanted one, or the one with ` (2)`, ` (3)` and so on after it.
-core {free name for U8String $wanted among (List of U8String) $names} U8String {
+The {free name for U8String $wanted among (List of U8String) $names} U8String {
   (names any {_ names the same as wanted}) match [$false {wanted}, $true {numbered name for wanted among names from 2}]
 }.
-core {numbered name for U8String $wanted among (List of U8String) $names from NaturalNumber $number} U8String {
+The {numbered name for U8String $wanted among (List of U8String) $names from NaturalNumber $number} U8String {
   [" (", U8String of number, ")"] separated by "" → ending.
   (wanted shortened to ((longest graph name) minus (length of ending))!) joined with ending → name.
   (names any {_ names the same as name}) match [
@@ -177,7 +177,7 @@ core {numbered name for U8String $wanted among (List of U8String) $names from Na
 }.
 
 # A name for the graph of a node from the text of the node, with `…` at the end when it is too long.
-core {graph name from U8String $text} U8String {
+The {graph name from U8String $text} U8String {
   single line of text → line.
   (line equals "") match [
     $true {name of a new graph},
@@ -191,7 +191,7 @@ core {graph name from U8String $text} U8String {
 }.
 
 # The name of a file for a graph: the letters and digits of its name in lowercase, with `-` in the place of the rest.
-core {file name for the graph U8String $name} U8String {
+The {file name for the graph U8String $name} U8String {
   (List of Char) of (lowercase of name); map {
     _ → character.
     (character is a letter or number) match [$true {U8String of character}, $false {" "}]
@@ -203,13 +203,13 @@ core {file name for the graph U8String $name} U8String {
 # ---- files --------------------------------------------------------------------------------------
 
 # The part of the graphs that a file of one graph takes: that graph, in the only tab, and all the ones that it leads to.
-core {export of GraphId $root from Workspace $workspace} Workspace {
+The {export of GraphId $root from Workspace $workspace} Workspace {
   graphs from [root] through (documents of workspace) → included.
   Workspace [$graphs ((workspace $graphs) keep {included contains (_ $id)}), $tabs [root], $activeTab root]
 }.
 
 # The graphs of a file with new identifiers, one for each, and names that no graph has yet.
-core {
+The {
   import of Workspace $incoming as (List of GraphId) $ids among (List of U8String) $names
 } Workspace {
   assert ((length of ids) equals (length of (incoming $graphs))) because "Each imported graph needs one new identifier.".

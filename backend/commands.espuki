@@ -25,7 +25,7 @@ import "optionals" only [{_ has a value}].
 # ---- texts and tags -----------------------------------------------------------------------------
 
 # Opens a node in the editor of texts. The view zooms in when the text is too small to read.
-core {Editor $editor editing NodeId $id since GraphDocument $base as a new node Boolean $isNew} Editor {
+The {Editor $editor editing NodeId $id since GraphDocument $base as a new node Boolean $isNew} Editor {
   editor arranged → arranged.
   arranged $viewport → view.
   ((view $scale) less than (least zoom to edit)) match [
@@ -56,7 +56,7 @@ core {Editor $editor editing NodeId $id since GraphDocument $base as a new node 
     $viewport closer
   ]; _ to show id with 140.0 more below
 }.
-core {Editor $given editing NodeId $id} Editor {
+The {Editor $given editing NodeId $id} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (document has a node id) match [$true {editor editing id since document as a new node false}, $false {editor}]
@@ -67,7 +67,7 @@ core {Editor $given editing NodeId $id} Editor {
 #   $caret: Its place in the description, in units of UTF-16.
 #   $number: The number that the page gave to this text. The page only takes the fields that the editor writes when it
 #     sent no later text.
-core {Editor $editor typing NodeText $typed with the caret at NaturalNumber $caret as the input NaturalNumber $number} Editor {
+The {Editor $editor typing NodeText $typed with the caret at NaturalNumber $caret as the input NaturalNumber $number} Editor {
   (editor $editing) match [
     $none {editor},
     $some {
@@ -97,34 +97,34 @@ core {Editor $editor typing NodeText $typed with the caret at NaturalNumber $car
   ]
 }.
 
-core {NaturalNumber $place past NaturalNumber $start} NaturalNumber {
+The {NaturalNumber $place past NaturalNumber $start} NaturalNumber {
   (place at least start) match [$true {(place minus start)!}, $false {0}]
 }.
 
-core {Editor $editor with the edited tags (List of U8String) $tags} Editor {
+The {Editor $editor with the edited tags (List of U8String) $tags} Editor {
   (editor $editing) match [
     $none {editor},
     $some {editor showing ((document of editor) with (_ $id) tagged (first (most tags of a node) of tags))}
   ]
 }.
-core {edited tags of Editor $editor} (List of U8String) {
+The {edited tags of Editor $editor} (List of U8String) {
   (editor $editing) match [$none {[]}, $some {(existing node (_ $id) in (document of editor)) $tags}]
 }.
 # Adds the tags of a text, which commas separate.
-core {Editor $editor tagging U8String $text} Editor {
+The {Editor $editor tagging U8String $text} Editor {
   editor with the edited tags ((tags in text) fold from (edited tags of editor) {(_ $accumulated) with the tag (_ $item)})
 }.
-core {Editor $editor without the tag U8String $tag} Editor {
+The {Editor $editor without the tag U8String $tag} Editor {
   editor with the edited tags ((edited tags of editor) keep {not (_ equals tag)})
 }.
-core {Editor $editor without its last tag} Editor {
+The {Editor $editor without its last tag} Editor {
   edited tags of editor → tags.
   ((length of tags) equals 0) match [$true {editor}, $false {editor with the edited tags (tags without last 1)}]
 }.
 
 # Ends the edit as one step to undo, with the text in its final form. A new node that stayed empty goes away as if it
 # had never existed.
-core {Editor $editor finishing its edit} Editor {
+The {Editor $editor finishing its edit} Editor {
   (editor $editing) match [
     $none {editor},
     $some {
@@ -153,7 +153,7 @@ core {Editor $editor finishing its edit} Editor {
   ]
 }.
 # Ends the edit with the keyboard, which goes back to the card.
-core {Editor $editor done with its edit} Editor {
+The {Editor $editor done with its edit} Editor {
   (editor $editing) match [
     $none {editor},
     $some {
@@ -169,7 +169,7 @@ core {Editor $editor done with its edit} Editor {
 
 # ---- new nodes ----------------------------------------------------------------------------------
 
-core {edge of NewEdge $new to NodeId $chosen} EdgeEnds {
+The {edge of NewEdge $new to NodeId $chosen} EdgeEnds {
   (new $side) match [
     $output {EdgeEnds [$source (new $anchor), $target chosen]},
     $input {EdgeEnds [$source chosen, $target (new $anchor)]}
@@ -177,13 +177,13 @@ core {edge of NewEdge $new to NodeId $chosen} EdgeEnds {
 }.
 # The side of a card for a new edge in connect mode, which follows the drawing: what is above the middle of the card
 # becomes a parent, and the rest children.
-core {side of Rect $card toward Point $place} Side {
+The {side of Rect $card toward Point $place} Side {
   ((place $y) less than ((center of card) $y)) match [$true {Side [$input nothing]}, $false {Side [$output nothing]}]
 }.
 
 # The place where a card that the user puts somewhere is fixed: in whole pixels, within the limits, and on the row of a
 # layer when it is close to one.
-core {fixed place for Point $place in Editor $editor} Point {
+The {fixed place for Point $place in Editor $editor} Point {
   (((editor arranged) $drawing) $target) $pitch → pitch.
   point (whole within limits (place $x)) (whole within limits (place $y)) → corner.
   (exact Float64 of (closest integer to ((corner $y) div pitch))) mul pitch → row.
@@ -192,13 +192,13 @@ core {fixed place for Point $place in Editor $editor} Point {
     $false {corner}
   ]
 }.
-core {whole within limits Float64 $number} Float64 {
+The {whole within limits Float64 $number} Float64 {
   exact Float64 of (closest integer to (number clamped from (negative of (coordinate limit)) to (coordinate limit)))
 }.
 
 # Adds an empty node and opens its text. It can come with an edge, or with a place for the middle of its card, where it
 # stays fixed because the layout would take it away.
-core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (Point?) $place or nothing)} Editor {
+The {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (Point?) $place or nothing)} Editor {
   (given finishing its edit) with [$connecting nothing] → editor.
   document of editor → base.
   link match [$none {true}, $some {base has a node (_ $anchor)}] → possible.
@@ -254,9 +254,9 @@ core {Editor $given adding a node (linked by (NewEdge?) $link or nothing) (at (P
 
 # ---- edges --------------------------------------------------------------------------------------
 
-core {limit of edges reached} U8String {"The graph has reached its maximum number of connections."}.
+The {limit of edges reached} U8String {"The graph has reached its maximum number of connections."}.
 # Why a new edge is refused, as a sentence for the user.
-core {refusal of EdgeEnds $edge in GraphDocument $document because ConnectionProblem $problem} U8String {
+The {refusal of EdgeEnds $edge in GraphDocument $document because ConnectionProblem $problem} U8String {
   quoted label of (edge $source) in document → source.
   quoted label of (edge $target) in document → target.
   problem match [
@@ -266,11 +266,11 @@ core {refusal of EdgeEnds $edge in GraphDocument $document because ConnectionPro
     $edgeLimit {limit of edges reached}
   ]
 }.
-core {names of EdgeEnds $edge in GraphDocument $document} U8String {
+The {names of EdgeEnds $edge in GraphDocument $document} U8String {
   [quoted label of (edge $source) in document, " to ", quoted label of (edge $target) in document] separated by ""
 }.
 
-core {Editor $given connecting EdgeEnds $edge} Editor {
+The {Editor $given connecting EdgeEnds $edge} Editor {
   (given finishing its edit) with [$connecting nothing] → editor.
   document of editor → document.
   (document has the nodes of edge) match [
@@ -287,20 +287,20 @@ core {Editor $given connecting EdgeEnds $edge} Editor {
     }
   ]
 }.
-core {Editor $editor disconnecting EdgeEnds $edge then selecting NodeId $next} Editor {
+The {Editor $editor disconnecting EdgeEnds $edge then selecting NodeId $next} Editor {
   document of editor → document.
   editor changed to (document without the edge edge) because
     (["Removed the connection from ", names of edge in document, "."] separated by "");
   _ selecting (selection of next)
 }.
-core {edge between NodeId $first and NodeId $second in GraphDocument $document} EdgeEnds? {
+The {edge between NodeId $first and NodeId $second in GraphDocument $document} EdgeEnds? {
   EdgeEnds [$source first, $target second] → down.
   EdgeEnds [$source second, $target first] → up.
   first of [down, up] where {document has an edge _}
 }.
 
 # Ends connect mode with the chosen card: it loses its edge with the anchor when they have one, and gets one otherwise.
-core {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
+The {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
   (edge between anchor and chosen in (document of editor)) match [
     $some {((editor finishing its edit) with [$connecting nothing]) disconnecting _ then selecting chosen},
     $none {
@@ -317,7 +317,7 @@ core {Editor $editor connecting NodeId $anchor and NodeId $chosen} Editor {
   ]
 }.
 
-core {request to connect NodeId $anchor in GraphDocument $document} U8String {
+The {request to connect NodeId $anchor in GraphDocument $document} U8String {
   [
     "Connect ",
     quoted label of anchor in document,
@@ -325,7 +325,7 @@ core {request to connect NodeId $anchor in GraphDocument $document} U8String {
   ] separated by ""
 }.
 # Starts connect mode, or ends it when the node is its anchor already.
-core {Editor $given connecting from NodeId $anchor} Editor {
+The {Editor $given connecting from NodeId $anchor} Editor {
   given finishing its edit → editor.
   document of editor → document.
   ((anchor of editor) equals anchor) match [
@@ -345,7 +345,7 @@ core {Editor $given connecting from NodeId $anchor} Editor {
 }.
 
 # Selects the next edge of a node, so that the keyboard can reach the edges. The first time, it is the selected node.
-core {Editor $given stepping through connections} Editor {
+The {Editor $given stepping through connections} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (selected node of editor) match [$some {_}, $none {editor $stepNode}] → (NodeId?) wanted.
@@ -385,7 +385,7 @@ core {Editor $given stepping through connections} Editor {
 # ---- categories ---------------------------------------------------------------------------------
 
 # Puts the selected edge in a category, or in none.
-core {Editor $given with the selected edge in (CategoryId?) $category} Editor {
+The {Editor $given with the selected edge in (CategoryId?) $category} Editor {
   given finishing its edit → editor.
   document of editor → document.
   category match [$none {"no category"}, $some {["the category ", quoted ((category _ in document)! $name)] separated by ""}] → name.
@@ -397,11 +397,11 @@ core {Editor $given with the selected edge in (CategoryId?) $category} Editor {
   ]; _ with [$naming nothing]
 }.
 # Refuses a name that the user typed. The field stays open with the reason.
-core {Editor $editor refusing the name because U8String $problem} Editor {
+The {Editor $editor refusing the name because U8String $problem} Editor {
   (editor $naming) match [$none {editor}, $some {editor with [$naming (_ with [$problem problem])]}]
 }.
 # Makes a category and puts the selected edge in it, as one step.
-core {Editor $given with a new category U8String $text} Editor {
+The {Editor $given with a new category U8String $text} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (selected edge of editor) match [
@@ -424,7 +424,7 @@ core {Editor $given with a new category U8String $text} Editor {
     }
   ]
 }.
-core {Editor $given with the category CategoryId $id renamed to U8String $text} Editor {
+The {Editor $given with the category CategoryId $id renamed to U8String $text} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (document has a category id) match [
@@ -441,7 +441,7 @@ core {Editor $given with the category CategoryId $id renamed to U8String $text} 
     }
   ]
 }.
-core {Editor $given without the category CategoryId $id} Editor {
+The {Editor $given without the category CategoryId $id} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (category id in document) match [
@@ -456,7 +456,7 @@ core {Editor $given without the category CategoryId $id} Editor {
 # ---- places -------------------------------------------------------------------------------------
 
 # Fixes a node where the layout has it, or gives it back to the layout.
-core {Editor $given pinning or freeing NodeId $id} Editor {
+The {Editor $given pinning or freeing NodeId $id} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (node id in document) match [
@@ -478,13 +478,13 @@ core {Editor $given pinning or freeing NodeId $id} Editor {
     }
   ]
 }.
-core {Editor $given freeing every node} Editor {
+The {Editor $given freeing every node} Editor {
   given finishing its edit → editor.
   editor changed to ((document of editor) with no fixed node) because
     "Unpinned every node; the layout arranges them all again."
 }.
 # Fixes a card where the user left it after a drag. The motion to the new layout starts there.
-core {Editor $given dropping NodeId $id at Point $place} Editor {
+The {Editor $given dropping NodeId $id at Point $place} Editor {
   (given finishing its edit) with [$held (nothing)] → editor.
   document of editor → document.
   fixed place for place in editor → corner.
@@ -509,7 +509,7 @@ core {Editor $given dropping NodeId $id at Point $place} Editor {
 # ---- selection ----------------------------------------------------------------------------------
 
 # Removes the selected node with its edges, or the selected edge, and selects a node next to it.
-core {Editor $given deleting its selection} Editor {
+The {Editor $given deleting its selection} Editor {
   given finishing its edit → editor.
   document of editor → document.
   (selection of editor) match [
@@ -527,7 +527,7 @@ core {Editor $given deleting its selection} Editor {
   ]
 }.
 # Goes to the next node in a direction, or to the one nearest the middle of the view when none is selected.
-core {Editor $given going Direction $direction} Editor {
+The {Editor $given going Direction $direction} Editor {
   given finishing its edit → editor.
   cards of editor → cards.
   (selected node of editor) match [
@@ -537,7 +537,7 @@ core {Editor $given going Direction $direction} Editor {
   next match [$none {editor}, $some {_ → id. (editor selecting (selection of id)) to show id with 0.0 more below}]
 }.
 # A click on a card: it is the choice of connect mode, whose anchor ends it, or the new selection.
-core {Editor $given pressing NodeId $id} Editor {
+The {Editor $given pressing NodeId $id} Editor {
   given finishing its edit → editor.
   ((document of editor) has a node id) match [
     $false {editor},
@@ -555,15 +555,15 @@ core {Editor $given pressing NodeId $id} Editor {
     }
   ]
 }.
-core {Editor $editor pressing the edge EdgeEnds $edge} Editor {
+The {Editor $editor pressing the edge EdgeEnds $edge} Editor {
   (editor finishing its edit) with [$connecting nothing, $stepNode nothing];
   _ selecting (Selection [$edge edge])
 }.
-core {Editor $editor pressing the background} Editor {
+The {Editor $editor pressing the background} Editor {
   (editor finishing its edit) with [$connecting nothing]; _ selecting (no selection)
 }.
 # Esc: it ends connect mode, or clears the selection.
-core {Editor $editor cancelling} Editor {
+The {Editor $editor cancelling} Editor {
   ((anchor of editor) has a value) match [
     $true {(editor with [$connecting nothing]) announcing "Connecting cancelled."},
     $false {editor selecting (no selection)}
@@ -574,7 +574,7 @@ core {Editor $editor cancelling} Editor {
 
 # Moves in the steps to undo of the graph that shows. Each graph has its own ones, so a step can bring back a link that
 # would now close a loop through other graphs. That step is refused.
-core {Editor $editor moving to the history (History of GraphDocument) $next because U8String $message} Editor {
+The {Editor $editor moving to the history (History of GraphDocument) $next because U8String $message} Editor {
   (next equals (history of editor)) match [
     $true {editor},
     $false {
@@ -593,16 +593,16 @@ core {Editor $editor moving to the history (History of GraphDocument) $next beca
     }
   ]
 }.
-core {Editor $given undoing} Editor {
+The {Editor $given undoing} Editor {
   given finishing its edit → editor.
   editor moving to the history (undo in (history of editor)) because "Undone."
 }.
-core {Editor $given redoing} Editor {
+The {Editor $given redoing} Editor {
   given finishing its edit → editor.
   editor moving to the history (redo in (history of editor)) because "Redone."
 }.
 # Puts another graph in the place of the one that shows, as one step, and fits it in the view.
-core {Editor $given replaced by GraphDocument $document because U8String $message} Editor {
+The {Editor $given replaced by GraphDocument $document because U8String $message} Editor {
   (given finishing its edit) with [$connecting nothing] → editor.
   (editor changed to document because message) selecting (no selection);
   _ with [$fitsWhenMeasured true]

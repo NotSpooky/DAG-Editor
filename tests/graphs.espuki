@@ -10,14 +10,14 @@ import "../backend/workspace.espuki".
 import "checks.espuki".
 import "optionals" only [{_ has a value}].
 
-core {edge U8String $source to U8String $target} EdgeEnds {EdgeEnds [$source (NodeId of source), $target (NodeId of target)]}.
-core {graph of U8String $names} GraphDocument {
+The {edge U8String $source to U8String $target} EdgeEnds {EdgeEnds [$source (NodeId of source), $target (NodeId of target)]}.
+The {graph of U8String $names} GraphDocument {
   names split by " "; fold from (empty document) {
     (_ $accumulated) with a node (NodeId of (_ $item)) saying (NodeText [$description (_ $item), $details ""])
   }
 }.
-core {chain} GraphDocument {(((graph of "a b c d") with an edge (edge "a" to "b")) with an edge (edge "b" to "c")) with an edge (edge "c" to "d")}.
-core {order U8String $links} U8String {
+The {chain} GraphDocument {(((graph of "a b c d") with an edge (edge "a" to "b")) with an edge (edge "b" to "c")) with an edge (edge "c" to "d")}.
+The {order U8String $links} U8String {
   links split by " "; map {
     (_ split by ">") map {(NaturalNumber from _)!} → ends.
     Link [$source (ends at 0), $target (ends at 1)]
@@ -25,60 +25,60 @@ core {order U8String $links} U8String {
   order of list among 4 → order.
   [(order $order) map {U8String of _}; separated by " ", (order $cyclic) map {U8String of _}; separated by " "] separated by "|"
 }.
-core {problem (ConnectionProblem?) $problem} U8String {
+The {problem (ConnectionProblem?) $problem} U8String {
   problem match [$none {"none"}, $some {_ match [$selfLoop {"itself"}, $duplicate {"duplicate"}, $cycle {"cycle"}, $edgeLimit {"limit"}]}]
 }.
-core {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
+The {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
 
-core {categories U8String $names} GraphDocument {
+The {categories U8String $names} GraphDocument {
   names split by "," → list.
   (list numbered) fold from ((graph of "a b") with an edge (edge "a" to "b")) {
     (_ $accumulated) with a category (CategoryId of ("c" joined with (U8String of ((_ $item) $index)))) called ((_ $item) $item)
   }
 }.
-core {looks of GraphDocument $document} U8String {(document $categories) map {U8String of (_ $style)}; separated by " "}.
+The {looks of GraphDocument $document} U8String {(document $categories) map {U8String of (_ $style)}; separated by " "}.
 
 # ---- several graphs -----------------------------------------------------------------------------
 
 # A graph with the node `n`, which opens into another graph unless its name is empty.
-core {named U8String $name opening U8String $subgraph} WorkspaceGraph {
+The {named U8String $name opening U8String $subgraph} WorkspaceGraph {
   (GraphId of subgraph) when (not (subgraph equals "")) → link.
   WorkspaceGraph [$id (GraphId of name), $name name, $document ((graph of "n") with (NodeId of "n") opening link)]
 }.
 # Alpha leads to Beta, and Beta to Gamma. Delta is alone.
-core {linked workspace} Workspace {
+The {linked workspace} Workspace {
   Workspace [
     $graphs [named "Alpha" opening "Beta", named "Beta" opening "Gamma", named "Gamma" opening "", named "Delta" opening ""],
     $tabs [GraphId of "Alpha", GraphId of "Delta"],
     $activeTab (GraphId of "Delta")
   ]
 }.
-core {link U8String $from to U8String $to} U8String {
+The {link U8String $from to U8String $to} U8String {
   problem of linking (GraphId of from) to (GraphId of to) in (documents of (linked workspace)); _ match [
     $none {"none"},
     $some {_ match [$itself {"itself"}, $cycle {"cycle"}]}
   ]
 }.
-core {shown (List of ViewLevel) $levels} U8String {
+The {shown (List of ViewLevel) $levels} U8String {
   levels map {
     _ → level.
     [U8String of (level $graph), (level $via) match [$none {""}, $some {" by " joined with (U8String of _)}]] separated by ""
   }; separated by ", "
 }.
-core {imported} Workspace {
+The {imported} Workspace {
   import of (linked workspace) as [GraphId of "f1", GraphId of "f2", GraphId of "f3", GraphId of "f4"] among ["alpha", "Beta", "Beta (2)"]
 }.
-core {names of Workspace $workspace} U8String {
+The {names of Workspace $workspace} U8String {
   (workspace $graphs) map {[U8String of (_ $id), _ $name] separated by ":"}; separated by ", "
 }.
-core {links of Workspace $workspace} U8String {
+The {links of Workspace $workspace} U8String {
   (workspace $graphs) map {(((_ $document) $nodes) at 0) $subgraph; _ match [$none {"-"}, $some {U8String of _}]}; separated by " "
 }.
-core {reused looks} U8String {
+The {reused looks} U8String {
   (categories "Blocks,Informs,Funds") without the category (CategoryId of "c1") → left.
   [looks of left, looks of (left with a category (CategoryId of "c9") called "Reviews")] separated by ", "
 }.
-core {unlinked} U8String {
+The {unlinked} U8String {
   (named "Beta" opening "Gamma") $document → document.
   ((document without links to (GraphId of "Gamma")) $nodes) at 0 → node.
   [
@@ -86,9 +86,9 @@ core {unlinked} U8String {
     (node $subgraph) match [$none {"-"}, $some {U8String of _}]
   ] separated by " "
 }.
-core {x NaturalNumber $count} U8String {("x" repeated count) separated by ""}.
+The {x NaturalNumber $count} U8String {("x" repeated count) separated by ""}.
 
-core {results} (List of TestResult) {
+The {results} (List of TestResult) {
   documents of (linked workspace) → documents.
   TabView [$root (GraphId of "Alpha"), $path [NodeId of "n", NodeId of "n"]] → view.
   GraphDocuments of (documents with (GraphId of "Beta") as ((named "Beta" opening "") $document)) → cut.
@@ -155,4 +155,4 @@ core {results} (List of TestResult) {
       ([U8String of (length of (counted $past)), U8String of ((counted $past) at 0)] separated by " ")
   ]
 }.
-shell {main} Nothing {report results}.
+To {main} Nothing {report results}.

@@ -1,71 +1,71 @@
 # Constants of the whole app. The page gets the ones that it needs in its first view (backend/view.espuki).
 
 # Lengths of texts count units of UTF-16, as the graph files of the web app do (backend/unicode.espuki).
-core {longest description} NaturalNumber {180}.
-core {longest details} NaturalNumber {20000}.
+The {longest description} NaturalNumber {180}.
+The {longest details} NaturalNumber {20000}.
 # The largest graph of the editor, which keeps the layout and the drawing fast.
-core {most nodes} NaturalNumber {2000}.
-core {most edges} NaturalNumber {8000}.
+The {most nodes} NaturalNumber {2000}.
+The {most edges} NaturalNumber {8000}.
 # One category for each distinct look (backend/looks.espuki).
-core {most categories} NaturalNumber {8}.
-core {longest category name} NaturalNumber {40}.
-core {longest tag} NaturalNumber {40}.
-core {most tags of a node} NaturalNumber {20}.
-core {most graphs} NaturalNumber {100}.
-core {longest graph name} NaturalNumber {60}.
+The {most categories} NaturalNumber {8}.
+The {longest category name} NaturalNumber {40}.
+The {longest tag} NaturalNumber {40}.
+The {most tags of a node} NaturalNumber {20}.
+The {most graphs} NaturalNumber {100}.
+The {longest graph name} NaturalNumber {60}.
 # The largest distance from the origin at which a file can fix a node.
-core {coordinate limit} Float64 {1000000.0}.
-core {largest import in bytes} NaturalNumber {8388608}.
+The {coordinate limit} Float64 {1000000.0}.
+The {largest import in bytes} NaturalNumber {8388608}.
 # The code of a value of a program that its card shows, in units of UTF-16.
-core {longest code of a card} NaturalNumber {100}.
+The {longest code of a card} NaturalNumber {100}.
 # The programs that the dialog to open one remembers.
-core {most recent programs} NaturalNumber {8}.
+The {most recent programs} NaturalNumber {8}.
 
 # Sizes of the drawing, in pixels of the graph.
-core {node width} Float64 {240.0}.
+The {node width} Float64 {240.0}.
 # The height of a card until the page measures it.
-core {default node height} Float64 {44.0}.
-core {horizontal gap} Float64 {40.0}.
+The {default node height} Float64 {44.0}.
+The {horizontal gap} Float64 {40.0}.
 # The space between the tallest card of a layer and the next layer.
-core {vertical gap} Float64 {72.0}.
+The {vertical gap} Float64 {72.0}.
 # The horizontal space between edges that go through the same layer.
-core {edge gap} Float64 {18.0}.
+The {edge gap} Float64 {18.0}.
 # The space above and below a fixed card that the layers around it keep free.
-core {pinned clearance} Float64 {16.0}.
+The {pinned clearance} Float64 {16.0}.
 # Passes that look for an order with fewer crossings, and passes that then straighten the edges.
-core {ordering sweeps} NaturalNumber {16}.
-core {straightening passes} NaturalNumber {8}.
+The {ordering sweeps} NaturalNumber {16}.
+The {straightening passes} NaturalNumber {8}.
 # How much a free node is drawn to the place that it would have without fixed nodes, in times the pull of one
 # neighbor: a fixed node bends the graph around it and does not drag all of it.
-core {layout inertia} Float64 {2.0}.
+The {layout inertia} Float64 {2.0}.
 # An edge that crosses more layers than this one goes straight, without a way between the cards.
-core {most routed layers} Integer {64}.
+The {most routed layers} Integer {64}.
 # The largest distance between two edges on the same side of a card.
-core {port spacing} Float64 {14.0}.
+The {port spacing} Float64 {14.0}.
 
-core {least zoom} Float64 {0.2}.
-core {most zoom} Float64 {2.5}.
-core {zoom step} Float64 {1.25}.
+The {least zoom} Float64 {0.2}.
+The {most zoom} Float64 {2.5}.
+The {zoom step} Float64 {1.25}.
 # Fitting the view does not zoom in more than this, so small graphs keep their size.
-core {most zoom to fit} Float64 {1.0}.
+The {most zoom to fit} Float64 {1.0}.
 # The space of the screen that stays free around the graph when the view fits it, and around a node that it shows.
-core {view padding} Float64 {48.0}.
+The {view padding} Float64 {48.0}.
 # Editing a node with a smaller zoom zooms in first, so its text can be read.
-core {least zoom to edit} Float64 {0.8}.
+The {least zoom to edit} Float64 {0.8}.
 
 # How far the pointer moves, in pixels of the screen, before a press is a drag.
-core {drag threshold} Float64 {4.0}.
+The {drag threshold} Float64 {4.0}.
 # A node that a drag leaves this close to a row goes to it.
-core {row snap distance} Float64 {18.0}.
+The {row snap distance} Float64 {18.0}.
 # Milliseconds of the animation between two layouts.
-core {layout animation} Float64 {220.0}.
+The {layout animation} Float64 {220.0}.
 
-core {most undo steps} NaturalNumber {200}.
+The {most undo steps} NaturalNumber {200}.
 # Milliseconds from the last change to the save, and that a notice stays on the screen.
-core {autosave delay} NaturalNumber {400}.
-core {notice duration} NaturalNumber {5000}.
+The {autosave delay} NaturalNumber {400}.
+The {notice duration} NaturalNumber {5000}.
 
 # The files of the app, in its folder of the user's data (backend/storage.espuki).
-core {folder name} U8String {"visualizador-dags"}.
-core {workspace file name} U8String {"workspace.json"}.
-core {recent programs file name} U8String {"programs.txt"}.
+The {folder name} U8String {"visualizador-dags"}.
+The {workspace file name} U8String {"workspace.json"}.
+The {recent programs file name} U8String {"programs.txt"}.

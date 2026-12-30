@@ -23,17 +23,17 @@ import "optionals" only [{_ has a value}].
 
 # ---- values -------------------------------------------------------------------------------------
 
-core {node in Json $value} NodeId? {(text "id" in value) match [$none {nothing}, $some {NodeId of _}]}.
-core {pair of (Float64?) $first and (Float64?) $second} Point? {
+The {node in Json $value} NodeId? {(text "id" in value) match [$none {nothing}, $some {NodeId of _}]}.
+The {pair of (Float64?) $first and (Float64?) $second} Point? {
   first match [
     $none {nothing},
     $some {_ → x. second match [$none {nothing}, $some {Point [$x x, $y _]}]}
   ]
 }.
-core {place in Json $value} Point? {pair of (number "x" in value) and (number "y" in value)}.
+The {place in Json $value} Point? {pair of (number "x" in value) and (number "y" in value)}.
 
 # What a press was on: its `kind`, with the identifier `id` of a card, or the `source` and the `target` of an edge.
-core {pressed thing in Json $value} PressedThing? {
+The {pressed thing in Json $value} PressedThing? {
   node in value → id.
   id match [$none {NodeId of ""}, $some {_}] → card.
   text "source" in value → source.
@@ -55,13 +55,13 @@ core {pressed thing in Json $value} PressedThing? {
   (first of kinds where {((_ $kind) equals kind) and (_ $complete)}) match [$none {nothing}, $some {_ $thing}]
 }.
 Struct [$kind U8String, $complete Boolean, $thing PressedThing] → PressedKind.
-core {thing U8String $kind when Boolean $complete is PressedThing $thing} PressedKind {
+The {thing U8String $kind when Boolean $complete is PressedThing $thing} PressedKind {
   PressedKind [$kind kind, $complete complete, $thing thing]
 }.
 
 # A card with the height that it has on the screen.
 Struct [$id NodeId, $height Float64] → MeasuredCard.
-core {measured cards in Json $value} (List of MeasuredCard)? {
+The {measured cards in Json $value} (List of MeasuredCard)? {
   (members of value) match [
     $none {nothing},
     $some {
@@ -79,7 +79,7 @@ core {measured cards in Json $value} (List of MeasuredCard)? {
 # A pointer at a place, on a thing, which is the background for the events that do not need one. `under` is the card at
 # the place of a release.
 Struct [$pointer Integer, $place Point, $thing PressedThing, $under (NodeId?)] → Press.
-core {press in Json $value} Press? {
+The {press in Json $value} Press? {
   (field "pointer" of value) match [$none {nothing}, $some {integer of _}] → (Integer?) pointer.
   place in value → place.
   ((field "thing" of value) match [
@@ -95,7 +95,7 @@ core {press in Json $value} Press? {
 
 # The texts of the fields, with the caret in the description.
 Struct [$text NodeText, $caret NaturalNumber, $number NaturalNumber] → Typing.
-core {typing in Json $value} Typing? {
+The {typing in Json $value} Typing? {
   text "description" in value → description.
   text "details" in value → details.
   count "caret" in value → caret.
@@ -109,7 +109,7 @@ core {typing in Json $value} Typing? {
 
 #   $distance: How far the wheel went, in pixels of the canvas.
 Struct [$place Point, $distance Point, $zooms Boolean] → Wheel.
-core {wheel in Json $value} Wheel? {
+The {wheel in Json $value} Wheel? {
   place in value → place.
   pair of (number "across" in value) and (number "down" in value) → distance.
   truth "zooms" in value → zooms.
@@ -122,7 +122,7 @@ core {wheel in Json $value} Wheel? {
 
 # A file that the user chose, without its text when the page did not read it because it is too large.
 Struct [$name U8String, $bytes NaturalNumber, $text (U8String?)] → ImportedFile.
-core {imported file in Json $value} ImportedFile? {
+The {imported file in Json $value} ImportedFile? {
   text "name" in value → name.
   count "bytes" in value → bytes.
   ((name has a value) and (bytes has a value)) match [
@@ -134,16 +134,16 @@ core {imported file in Json $value} ImportedFile? {
 # ---- commands -----------------------------------------------------------------------------------
 
 # An editor with what a command got from the page.
-core {with the value of Type $valueType} Type {Struct [$editor Editor, $value valueType]}.
+The {with the value of Type $valueType} Type {Struct [$editor Editor, $value valueType]}.
 #   $work: What the command does. It gives nothing when it cannot use the value of the event.
 #   $edits: Whether it changes the nodes or the edges of the graph that shows, which the graphs of programs do not let.
 Struct [$name U8String, $edits Boolean, $work (Block [$input (with the value of (Json?)), $result (Editor?)])] → Command.
 
-core {command U8String $name does (Block [$input Editor, $result Editor]) $work} Command {
+The {command U8String $name does (Block [$input Editor, $result Editor]) $work} Command {
   Command [$name name, $edits false, $work {work of (_ $editor)}]
 }.
 # A command that takes a value of a type, which `read` finds in the value of the event.
-core {
+The {
   command U8String $name reading Type $valueType with (Block [$input Json, $result (valueType?)]) $read does
     (Block [$input (with the value of valueType), $result Editor]) $work
 } Command {
@@ -164,21 +164,21 @@ core {
     }
   ]
 }.
-core {command U8String $name with a text does (Block [$input (with the value of U8String), $result Editor]) $work} Command {
+The {command U8String $name with a text does (Block [$input (with the value of U8String), $result Editor]) $work} Command {
   command name reading U8String with {text of _} does work
 }.
-core {editing Command $command} Command {command with [$edits true]}.
+The {editing Command $command} Command {command with [$edits true]}.
 
 # Does something with the selected node, if there is one.
-core {Editor $editor with its selected node (Block [$input NodeId, $result Editor]) $change} Editor {
+The {Editor $editor with its selected node (Block [$input NodeId, $result Editor]) $change} Editor {
   (selected node of editor) match [$none {editor}, $some {change of _}]
 }.
-core {Editor $editor adding a node on Side $side of the selected one} Editor {
+The {Editor $editor adding a node on Side $side of the selected one} Editor {
   editor with its selected node {editor adding a node linked by (NewEdge [$anchor _, $side side])}
 }.
 # Enter: in connect mode it chooses the selected node, and otherwise it opens the text of the node. The nodes of a program
 # open what they lead to.
-core {Editor $editor entering its selected node} Editor {
+The {Editor $editor entering its selected node} Editor {
   editor with its selected node {
     _ → id.
     (anchor of editor) match [
@@ -191,7 +191,7 @@ core {Editor $editor entering its selected node} Editor {
 }.
 
 # The commands of the shortcuts (backend/shortcuts.espuki) and of the buttons, menus and dialogs.
-core {commands without a value} (List of Command) {
+The {commands without a value} (List of Command) {
   [
     editing (command "addNode" does {_ adding a node}),
     editing (command "addChild" does {_ adding a node on (Side [$output nothing]) of the selected one}),
@@ -253,7 +253,7 @@ core {commands without a value} (List of Command) {
   ]
 }.
 # The commands that take the identifier of something, or a text of the user.
-core {commands with a text} (List of Command) {
+The {commands with a text} (List of Command) {
   [
     command "focusNode" with a text does {
       _ → given.
@@ -302,7 +302,7 @@ core {commands with a text} (List of Command) {
   ]
 }.
 # Gives the typed name to what waits for one.
-core {Editor $editor naming it U8String $text} Editor {
+The {Editor $editor naming it U8String $text} Editor {
   (editor $naming) match [
     $none {editor},
     $some {
@@ -314,14 +314,14 @@ core {Editor $editor naming it U8String $text} Editor {
     }
   ]
 }.
-core {Editor $editor with the tag U8String $key in or out of the filter} Editor {
+The {Editor $editor with the tag U8String $key in or out of the filter} Editor {
   editor $tagFilter → filter.
   filter $keys → keys.
   (keys contains key) match [$true {keys keep {not (_ equals key)}}, $false {keys followed by [key]}] → next.
   editor with [$tagFilter (filter with [$keys next])]
 }.
 
-core {commands with other values} (List of Command) {
+The {commands with other values} (List of Command) {
   [
     command "goToLevel" reading NaturalNumber with {natural number of _} does {(_ $editor) going up to the level (_ $value)},
     command "closeNotice" reading NaturalNumber with {natural number of _} does {(_ $editor) without the notice (_ $value)},
@@ -382,17 +382,17 @@ core {commands with other values} (List of Command) {
   ]
 }.
 
-core {commands} (Map [$key U8String, $value Command]) {
+The {commands} (Map [$key U8String, $value Command]) {
   (((commands without a value) followed by (commands with a text)) followed by (commands with other values)) fold from
     ((Map [$key U8String, $value Command]) of []) {(_ $accumulated) with ((_ $item) $name) as (_ $item)}
 }.
 
 # ---- requests -----------------------------------------------------------------------------------
 
-core {invalid event because U8String $reason} (Result of Editor) {
+The {invalid event because U8String $reason} (Result of Editor) {
   [$failed (ValidationError [$message reason])]
 }.
-core {Editor $editor after the event Json $event} (Result of Editor) {
+The {Editor $editor after the event Json $event} (Result of Editor) {
   (text "name" in event) match [$none {""}, $some {_}] → name.
   (commands at name) match [
     $none {invalid event because (["There is no event `", name, "`."] separated by "")},
@@ -418,7 +418,7 @@ core {Editor $editor after the event Json $event} (Result of Editor) {
 
 # The editor after the events of a request, `{"now": milliseconds, "events": [{"name": text, "value": any}, ...]}`. When
 # one of them is not valid, none of them happens.
-core {Editor $editor after the request Json $request} (Result of Editor) {
+The {Editor $editor after the request Json $request} (Result of Editor) {
   number "now" in request → now.
   (field "events" of request) match [$none {nothing}, $some {items of _}] → ((List of Json)?) events.
   ((now has a value) and (events has a value)) match [

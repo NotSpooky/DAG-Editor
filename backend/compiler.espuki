@@ -17,11 +17,11 @@ import "unicode.espuki" only [{trimmed _}].
 # ---- the compiler -------------------------------------------------------------------------------
 
 # The variable of the environment that has the path of the compiler, for one that is not in the PATH.
-core {compiler variable} U8String {"ESPUKI"}.
+The {compiler variable} U8String {"ESPUKI"}.
 input {given compiler} (Result of (U8String?)) {succeeded with (environment variable (compiler variable))}.
-core {compiler (U8String?) $given} U8String {given match [$none {"espuki"}, $some {_}]}.
+The {compiler (U8String?) $given} U8String {given match [$none {"espuki"}, $some {_}]}.
 
-core {full path of U8String $path for UserFolders $user} U8String {
+The {full path of U8String $path for UserFolders $user} U8String {
   (path starts with "~/") match [
     $true {(user $home) slash (path split by "~/"; without first 1; separated by "~/")},
     $false {path}
@@ -30,11 +30,11 @@ core {full path of U8String $path for UserFolders $user} U8String {
 input {answer of U8String $program with (List of U8String) $arguments} (Result of ProgramResult or SystemError) {
   run (file path program) with arguments arguments and input ""
 }.
-core {ProgramResult $result ended with NaturalNumber $status} Boolean {
+The {ProgramResult $result ended with NaturalNumber $status} Boolean {
   (result $end) match [$exited {_ equals status}, $stopped {false}]
 }.
-core {arguments to read U8String $path} (List of U8String) {["graph", "--json", path]}.
-core {outcome of ProgramResult $result} ProgramOutcome {
+The {arguments to read U8String $path} (List of U8String) {["graph", "--json", path]}.
+The {outcome of ProgramResult $result} ProgramOutcome {
   (result ended with 0) match [
     $true {
       (program in (result $output)) match [$succeeded {ProgramOutcome [$read _]}, $failed {ProgramOutcome [$failed (_ $message)]}]
@@ -48,7 +48,7 @@ core {outcome of ProgramResult $result} ProgramOutcome {
     }
   ]
 }.
-core {missing compiler U8String $compiler because U8String $reason} ProgramOutcome {
+The {missing compiler U8String $compiler because U8String $reason} ProgramOutcome {
   ProgramOutcome [$failed ([
     "The compiler `", compiler, "` did not run. Install Espuki, or start the app with the variable ", compiler variable,
     " set to the path of the compiler. The reason: ", reason
@@ -57,7 +57,7 @@ core {missing compiler U8String $compiler because U8String $reason} ProgramOutco
 
 input {text of the file U8String $path} (Result of U8String or SystemError) {read file (file path path)}.
 # The texts of some files after the ones of others. A file that cannot be read has none, and the compiler tells about it.
-shell {texts of (List of U8String) $paths after FileTexts $found} FileTexts {
+To {texts of (List of U8String) $paths after FileTexts $found} FileTexts {
   (first of paths) match [
     $none {found},
     $some {
@@ -67,18 +67,18 @@ shell {texts of (List of U8String) $paths after FileTexts $found} FileTexts {
     }
   ]
 }.
-core {FileTexts $found with U8String $text at U8String $path} FileTexts {FileTexts of (found with path as text)}.
-core {(List of U8String) $files are still FileTexts $known as FileTexts $current} Boolean {
+The {FileTexts $found with U8String $text at U8String $path} FileTexts {FileTexts of (found with path as text)}.
+The {(List of U8String) $files are still FileTexts $known as FileTexts $current} Boolean {
   ((length of files) greater than 0) and (((length of (entries of current)) equals (length of files)) and (current equals known))
 }.
-core {unchanged} ProgramOutcome {ProgramOutcome [$unchanged nothing]}.
-core {reading of U8String $path with FileTexts $texts giving ProgramOutcome $outcome} ProgramReading {
+The {unchanged} ProgramOutcome {ProgramOutcome [$unchanged nothing]}.
+The {reading of U8String $path with FileTexts $texts giving ProgramOutcome $outcome} ProgramReading {
   ProgramReading [$path path, $texts texts, $outcome outcome]
 }.
 
 # Reads a program, unless its files still have the texts that the last reading knew.
 #   $files: The files of the program at the last reading, or none for the first one.
-shell {
+To {
   reading of the program U8String $path with (List of U8String) $files known as FileTexts $known for UserFolders $user
 } ProgramReading {
   # The files that change while the compiler works are other ones for the next reading.
@@ -97,10 +97,10 @@ shell {
 
 # ---- the dialog of the system -------------------------------------------------------------------
 
-core {dialog arguments} (List of U8String) {
+The {dialog arguments} (List of U8String) {
   ["--file-selection", "--title=Open an Espuki program", "--file-filter=Espuki programs | *.espuki", "--file-filter=All files | *"]
 }.
-core {file chosen in ProgramResult $result} ChosenFile {
+The {file chosen in ProgramResult $result} ChosenFile {
   (result $output) split by "\n"; _ at 0 → path.
   result ended with 0 → succeeded.
   # zenity gives 1 when the user cancels its dialog.
@@ -114,10 +114,10 @@ core {file chosen in ProgramResult $result} ChosenFile {
     }
   ]
 }.
-core {missing dialog because U8String $reason} ChosenFile {
+The {missing dialog because U8String $reason} ChosenFile {
   ChosenFile [$failed ("The button Browse needs the program zenity. Install it, or write the path here. The reason: " joined with reason)]
 }.
-shell {file that the user chooses} ChosenFile {
+To {file that the user chooses} ChosenFile {
   answer of "zenity" with (dialog arguments); match [
     $succeeded {file chosen in _},
     $failed {missing dialog because (message of _)}
@@ -126,7 +126,7 @@ shell {file that the user chooses} ChosenFile {
 
 # ---- the end ------------------------------------------------------------------------------------
 
-core {system} CLibrary {CLibrary [$name "c", $headers ["stdlib.h"]]}.
+The {system} CLibrary {CLibrary [$name "c", $headers ["stdlib.h"]]}.
 # Ends the app at once. The end of `main` would wait for a compiler or a dialog that still runs.
-shell {end the app} Nothing {call "exit" of system with [success]}.
-core {success} integer32 {0}.
+To {end the app} Nothing {call "exit" of system with [success]}.
+The {success} integer32 {0}.

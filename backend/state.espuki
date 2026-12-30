@@ -28,8 +28,8 @@ import "optionals" only [{_ has a value}].
 Struct [$id GraphId, $name U8String, $history (History of GraphDocument)] → GraphState.
 
 Sum [$empty Nothing, $node NodeId, $edge EdgeEnds] → Selection.
-core {no selection} Selection {Selection [$empty nothing]}.
-core {selection of NodeId $id} Selection {Selection [$node id]}.
+The {no selection} Selection {Selection [$empty nothing]}.
+The {selection of NodeId $id} Selection {Selection [$node id]}.
 
 # A node whose text the user edits. All of the edit is one step to undo.
 #   $base: The graph before the edit, which does not have a new node yet.
@@ -151,7 +151,7 @@ Struct [
   $problem (U8String?)
 ] → OpenProgram.
 (Map [$key U8String, $value U8String]) → FileTexts.
-core {no texts} FileTexts {FileTexts of ((Map [$key U8String, $value U8String]) of [])}.
+The {no texts} FileTexts {FileTexts of ((Map [$key U8String, $value U8String]) of [])}.
 
 # The dialog where the user tells which program to open.
 #   $browses: Whether the dialog of the system to choose a file is open.
@@ -237,9 +237,9 @@ Struct [
 
 # ---- start --------------------------------------------------------------------------------------
 
-core {no views} (Map [$key GraphId, $value Viewport]) {(Map [$key GraphId, $value Viewport]) of []}.
-core {no heights} (Map [$key NodeId, $value Float64]) {(Map [$key NodeId, $value Float64]) of []}.
-core {empty drawing} Drawing {
+The {no views} (Map [$key GraphId, $value Viewport]) {(Map [$key GraphId, $value Viewport]) of []}.
+The {no heights} (Map [$key NodeId, $value Float64]) {(Map [$key NodeId, $value Float64]) of []}.
+The {empty drawing} Drawing {
   layout with pitch 1.0 → layout.
   Drawing [
     $nodes [],
@@ -255,13 +255,13 @@ core {empty drawing} Drawing {
   ]
 }.
 
-core {state of WorkspaceGraph $graph} GraphState {
+The {state of WorkspaceGraph $graph} GraphState {
   GraphState [$id (graph $id), $name (graph $name), $history (history of GraphDocument from (graph $document))]
 }.
-core {tab of GraphId $graph} TabView {TabView [$root graph, $path []]}.
+The {tab of GraphId $graph} TabView {TabView [$root graph, $path []]}.
 
 # The graphs of a user who has none yet.
-core {empty workspace of the session U8String $session} Workspace {
+The {empty workspace of the session U8String $session} Workspace {
   GraphId of (session joined with "-0") → id.
   Workspace [
     $graphs [WorkspaceGraph [$id id, $name (name of a new graph), $document (empty document)]],
@@ -271,7 +271,7 @@ core {empty workspace of the session U8String $session} Workspace {
 }.
 
 # An editor that opens some graphs, or none and tells the user why they could not be read.
-core {editor of (Result of (Workspace?)) $saved in the session U8String $session} Editor {
+The {editor of (Result of (Workspace?)) $saved in the session U8String $session} Editor {
   empty workspace of the session session → empty.
   (saved match [$failed {empty because "`unreadable` has the problem for the user"}, $succeeded {_ match [$none {empty}, $some {_}]}]) → workspace.
   saved match [$failed {_ $message}, $succeeded {nothing}] → (U8String?) unreadable.
@@ -327,48 +327,48 @@ core {editor of (Result of (Workspace?)) $saved in the session U8String $session
 # ---- the graph that shows -----------------------------------------------------------------------
 
 # The program with this graph of its files, and the one that shows.
-core {program GraphId $root of Editor $editor} OpenProgram? {first of ((editor $programs) $open) where {(_ $root) equals root}}.
-core {shown program of Editor $editor} OpenProgram? {program (editor $activeTab) of editor}.
+The {program GraphId $root of Editor $editor} OpenProgram? {first of ((editor $programs) $open) where {(_ $root) equals root}}.
+The {shown program of Editor $editor} OpenProgram? {program (editor $activeTab) of editor}.
 # Whether the graph that shows is one of a program, whose nodes and edges the user cannot change.
-core {Editor $editor shows a program} Boolean {(shown program of editor) has a value}.
+The {Editor $editor shows a program} Boolean {(shown program of editor) has a value}.
 
 # The graphs that the user draws and the ones of the programs.
-core {every graph of Editor $editor} (List of GraphState) {
+The {every graph of Editor $editor} (List of GraphState) {
   (editor $graphs) followed by (flattened (((editor $programs) $open) map {_ $graphs}))
 }.
-core {documents of Editor $editor} GraphDocuments {
+The {documents of Editor $editor} GraphDocuments {
   (every graph of editor) fold from ((Map [$key GraphId, $value GraphDocument]) of []) {
     (_ $accumulated) with ((_ $item) $id) as (((_ $item) $history) $present)
   }; GraphDocuments of _
 }.
-core {active tab of Editor $editor} TabView {(first of (editor $tabs) where {(_ $root) equals (editor $activeTab)})!}.
-core {levels of Editor $editor} (List of ViewLevel) {levels of (active tab of editor) in (documents of editor)}.
+The {active tab of Editor $editor} TabView {(first of (editor $tabs) where {(_ $root) equals (editor $activeTab)})!}.
+The {levels of Editor $editor} (List of ViewLevel) {levels of (active tab of editor) in (documents of editor)}.
 # The graph that shows, which is the last one of the way of the active tab.
-core {shown graph of Editor $editor} GraphId {(last of (levels of editor))! $graph}.
+The {shown graph of Editor $editor} GraphId {(last of (levels of editor))! $graph}.
 
-core {graph GraphId $id of Editor $editor} GraphState {
+The {graph GraphId $id of Editor $editor} GraphState {
   first of (every graph of editor) where {(_ $id) equals id} → state.
   assert (state has a value) because "The graph must be one of the editor.".
   state!
 }.
-core {history of Editor $editor} (History of GraphDocument) {(graph (shown graph of editor) of editor) $history}.
-core {document of Editor $editor} GraphDocument {(history of editor) $present}.
+The {history of Editor $editor} (History of GraphDocument) {(graph (shown graph of editor) of editor) $history}.
+The {document of Editor $editor} GraphDocument {(history of editor) $present}.
 
-core {Editor $editor with the history (History of GraphDocument) $history} Editor {
+The {Editor $editor with the history (History of GraphDocument) $history} Editor {
   shown graph of editor → shown.
   (shown program of editor) match [
     $none {editor with [$graphs ((editor $graphs) with the history history of shown)]},
     $some {editor with the program (_ with [$graphs ((_ $graphs) with the history history of shown)])}
   ]
 }.
-core {(List of GraphState) $graphs with the history (History of GraphDocument) $history of GraphId $graph} (List of GraphState) {
+The {(List of GraphState) $graphs with the history (History of GraphDocument) $history of GraphId $graph} (List of GraphState) {
   graphs map {
     _ → state.
     ((state $id) equals graph) match [$true {state with [$history history]}, $false {state}]
   }
 }.
 # Puts a program in the place of the one with the same root.
-core {Editor $editor with the program OpenProgram $program} Editor {
+The {Editor $editor with the program OpenProgram $program} Editor {
   editor $programs → programs.
   editor with [$programs (programs with [$open ((programs $open) map {
     _ → other.
@@ -376,16 +376,16 @@ core {Editor $editor with the program OpenProgram $program} Editor {
   })])]
 }.
 # Changes the graph that shows without a step to undo, which the end of the edit makes.
-core {Editor $editor showing GraphDocument $document} Editor {
+The {Editor $editor showing GraphDocument $document} Editor {
   editor with the history ((history of editor) with [$present document])
 }.
 # Changes the graph that shows as one step to undo, and tells it.
-core {Editor $editor changed to GraphDocument $document because U8String $message} Editor {
+The {Editor $editor changed to GraphDocument $document because U8String $message} Editor {
   editor with the history ((history of editor) to document); _ announcing message
 }.
 
 # The selection and the anchor of connect mode, unless an undo or another window removed them.
-core {selection of Editor $editor} Selection {
+The {selection of Editor $editor} Selection {
   document of editor → document.
   (editor $selection) match [
     $empty {true},
@@ -394,43 +394,43 @@ core {selection of Editor $editor} Selection {
   ] → exists.
   exists match [$true {editor $selection}, $false {no selection}]
 }.
-core {selected node of Editor $editor} NodeId? {(selection of editor) match [$empty {nothing}, $node {_}, $edge {nothing}]}.
-core {selected edge of Editor $editor} EdgeEnds? {(selection of editor) match [$empty {nothing}, $node {nothing}, $edge {_}]}.
-core {anchor of Editor $editor} NodeId? {
+The {selected node of Editor $editor} NodeId? {(selection of editor) match [$empty {nothing}, $node {_}, $edge {nothing}]}.
+The {selected edge of Editor $editor} EdgeEnds? {(selection of editor) match [$empty {nothing}, $node {nothing}, $edge {_}]}.
+The {anchor of Editor $editor} NodeId? {
   (editor $connecting) match [$none {nothing}, $some {_ when ((document of editor) has a node _)}]
 }.
 
 # A new identifier. `_ after a new identifier` counts it, so the next one is another.
-core {new identifier of Editor $editor} U8String {
+The {new identifier of Editor $editor} U8String {
   [editor $session, U8String of (editor $identifiers)] separated by "-"
 }.
-core {Editor $editor after a new identifier} Editor {editor with [$identifiers ((editor $identifiers) plus 1)!]}.
+The {Editor $editor after a new identifier} Editor {editor with [$identifiers ((editor $identifiers) plus 1)!]}.
 
 # ---- what the user hears ------------------------------------------------------------------------
 
-core {Editor $editor announcing U8String $text} Editor {
+The {Editor $editor announcing U8String $text} Editor {
   editor with [$announcement (Announcement [$number (((editor $announcement) $number) plus 1)!, $text text])]
 }.
-core {Editor $editor with a notice U8String $message as an error Boolean $isError} Editor {
+The {Editor $editor with a notice U8String $message as an error Boolean $isError} Editor {
   ((editor $noticeCount) plus 1)! → number.
   editor with [
     $noticeCount number,
     $notices ((last 3 of (editor $notices)) followed by [Notice [$number number, $isError isError, $message message]])
   ]
 }.
-core {Editor $editor informing U8String $message} Editor {editor with a notice message as an error false}.
-core {Editor $editor complaining U8String $message} Editor {editor with a notice message as an error true}.
-core {Editor $editor without the notice NaturalNumber $number} Editor {
+The {Editor $editor informing U8String $message} Editor {editor with a notice message as an error false}.
+The {Editor $editor complaining U8String $message} Editor {editor with a notice message as an error true}.
+The {Editor $editor without the notice NaturalNumber $number} Editor {
   editor with [$notices ((editor $notices) keep {not ((_ $number) equals number)})]
 }.
-core {Editor $editor focusing FocusPlace $place} Editor {
+The {Editor $editor focusing FocusPlace $place} Editor {
   editor with [$focus (FocusRequest [$number (((editor $focus) $number) plus 1)!, $place place])]
 }.
 
 # The text in quotes, for messages.
-core {quoted U8String $text} U8String {["“", text, "”"] separated by ""}.
+The {quoted U8String $text} U8String {["“", text, "”"] separated by ""}.
 # The name of a node in messages: its text, cut when it is long.
-core {label of GraphNode $node} U8String {
+The {label of GraphNode $node} U8String {
   (List of Char) of (node $description) → characters.
   (length of characters) equals 0 → empty.
   empty match [
@@ -446,24 +446,24 @@ core {label of GraphNode $node} U8String {
     }
   ]
 }.
-core {quoted label of NodeId $id in GraphDocument $document} U8String {quoted (label of (existing node id in document))}.
+The {quoted label of NodeId $id in GraphDocument $document} U8String {quoted (label of (existing node id in document))}.
 
 # ---- selection ----------------------------------------------------------------------------------
 
-core {Editor $editor selecting Selection $selection} Editor {
+The {Editor $editor selecting Selection $selection} Editor {
   editor with [$selection selection, $naming nothing] → selecting.
   selection match [$empty {selecting}, $node {selecting focusing (FocusPlace [$card _])}, $edge {selecting}]
 }.
 
 # ---- layout -------------------------------------------------------------------------------------
 
-core {height of NodeId $id in (Map [$key NodeId, $value Float64]) $heights} Float64 {
+The {height of NodeId $id in (Map [$key NodeId, $value Float64]) $heights} Float64 {
   (heights at id) match [$none {default node height}, $some {_}]
 }.
 
 # The editor with the layout of the graph that shows. It computes nothing when the last layout is still right, which is
 # so while the user types a text that needs no more lines.
-core {Editor $editor arranged} Editor {
+The {Editor $editor arranged} Editor {
   document of editor → document.
   editor $heights → heights.
   (document $nodes) map {
@@ -479,7 +479,7 @@ core {Editor $editor arranged} Editor {
   ]
 }.
 
-core {rects of (List of GraphNode) $nodes at Layout $layout with heights (Map [$key NodeId, $value Float64]) $heights} CardRects {
+The {rects of (List of GraphNode) $nodes at Layout $layout with heights (Map [$key NodeId, $value Float64]) $heights} CardRects {
   nodes fold from ((Map [$key NodeId, $value Rect]) of []) {
     _ → step.
     (step $item) $id → id.
@@ -490,12 +490,12 @@ core {rects of (List of GraphNode) $nodes at Layout $layout with heights (Map [$
   }; CardRects of _
 }.
 # Where the cards end up, which commands use.
-core {cards of Editor $editor} CardRects {
+The {cards of Editor $editor} CardRects {
   editor arranged → arranged.
   rects of ((document of editor) $nodes) at ((arranged $drawing) $target) with heights (editor $heights)
 }.
 # Where the cards are on the screen, with the one that the user drags under the pointer. The editor must be settled.
-core {drawn cards of Editor $editor} CardRects {
+The {drawn cards of Editor $editor} CardRects {
   rects of ((document of editor) $nodes) at ((editor $drawing) $shown) with heights (editor $heights) → cards.
   (editor $held) match [
     $none {cards},
@@ -515,7 +515,7 @@ core {drawn cards of Editor $editor} CardRects {
 # Without fixed nodes nothing gives the drawing a place, so the view moves with it and the node that the user works on
 # stays still on the screen. A fixed node gives it one, also in the layout before, where a node that the user freed must
 # go back to its place in sight of the user.
-core {Editor $editor moving to its layout} Editor {
+The {Editor $editor moving to its layout} Editor {
   editor $drawing → drawing.
   shown graph of editor → graph.
   (drawing $nodes) any {(_ $pinnedPosition) has a value} → anchored.
@@ -542,7 +542,7 @@ core {Editor $editor moving to its layout} Editor {
   ]
 }.
 # The drawing at a time. It starts fast and ends slowly.
-core {Drawing $drawing at Float64 $now} Drawing {
+The {Drawing $drawing at Float64 $now} Drawing {
   (drawing $moves) match [
     $false {drawing},
     $true {
@@ -560,11 +560,11 @@ core {Drawing $drawing at Float64 $now} Drawing {
 
 # ---- view ---------------------------------------------------------------------------------------
 
-core {middle of the canvas of Editor $editor} Point {point (half of ((editor $canvas) $width)) (half of ((editor $canvas) $height))}.
-core {Editor $editor zoomed by Float64 $factor} Editor {
+The {middle of the canvas of Editor $editor} Point {point (half of ((editor $canvas) $width)) (half of ((editor $canvas) $height))}.
+The {Editor $editor zoomed by Float64 $factor} Editor {
   editor with [$viewport ((editor $viewport) zoomed by factor at (middle of the canvas of editor))]
 }.
-core {Editor $editor fitting its graph} Editor {
+The {Editor $editor fitting its graph} Editor {
   (bounds of ((entries of (cards of editor)) map {_ $value})) match [
     $none {editor},
     $some {
@@ -576,10 +576,10 @@ core {Editor $editor fitting its graph} Editor {
     }
   ]
 }.
-core {Editor $editor to show NodeId $id with Float64 $extraHeight more below} Editor {
+The {Editor $editor to show NodeId $id with Float64 $extraHeight more below} Editor {
   editor with [$showing (Showing [$card [$id id, $extraHeight extraHeight]])]
 }.
-core {Editor $editor with its showing done} Editor {
+The {Editor $editor with its showing done} Editor {
   editor with [$showing nothing] → done.
   (editor $showing) match [
     $none {editor},
@@ -610,7 +610,7 @@ core {Editor $editor with its showing done} Editor {
 # ---- the end of each event ----------------------------------------------------------------------
 
 # What the file gets from the graph that shows: a new node counts only once it has some text.
-core {saved document of Editor $editor} GraphDocument {
+The {saved document of Editor $editor} GraphDocument {
   document of editor → document.
   (editor $editing) match [
     $none {document},
@@ -627,7 +627,7 @@ core {saved document of Editor $editor} GraphDocument {
   ]
 }.
 # The programs are not part of the file: their graphs come from the files of the programs.
-core {workspace of Editor $editor} Workspace {
+The {workspace of Editor $editor} Workspace {
   shown graph of editor → shown.
   (editor $tabs) map {_ $root}; keep {not ((program _ of editor) has a value)} → tabs.
   [editor $activeTab, ((editor $saving) $latest) $activeTab] → actives.
@@ -643,7 +643,7 @@ core {workspace of Editor $editor} Workspace {
     $activeTab activeTab
   ]
 }.
-core {Editor $editor noting its changes} Editor {
+The {Editor $editor noting its changes} Editor {
   editor $saving → saving.
   ((saving $disabled) or ((saving $unreadable) has a value)) match [
     $true {editor},
@@ -661,7 +661,7 @@ core {Editor $editor noting its changes} Editor {
 
 # Ends the gesture on a card that is gone, which happens when the user undoes something or opens another graph in the
 # middle of a drag. The card that a new edge would join can also be gone.
-core {Editor $editor without gestures on lost cards} Editor {
+The {Editor $editor without gestures on lost cards} Editor {
   document of editor → document.
   (editor $gesture) match [
     $none {nothing},
@@ -684,7 +684,7 @@ core {Editor $editor without gestures on lost cards} Editor {
 
 # Does what a change of the state leads to: the layout and its motion, the parts of the view that wait for them, and the
 # note that there is something to save. backend/events.espuki does it after the events of each request.
-core {Editor $editor settled} Editor {
+The {Editor $editor settled} Editor {
   editor without gestures on lost cards; _ arranged → arranged.
   ((arranged $drawing) $isNew) match [$true {arranged moving to its layout}, $false {arranged}] → moving.
   (moving with [$drawing ((moving $drawing) at (moving $now))]) with its showing done → shown.

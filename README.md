@@ -16,7 +16,6 @@ You will need Rust, clang, the [`espuki` compiler](https://github.com/NotSpooky/
 Tauri](https://v2.tauri.app/start/prerequisites/).
 
 ```sh
-espuki library fetch .
 cd src-tauri
 cargo run
 ```

@@ -64,7 +64,7 @@ sub table {
     $line .= ($line eq '' ? '' : ',') . $entry;
   }
   push @lines, $line;
-  print "\n# $documentation\ncore {$name} (List of U8String) {\n  [\n", join(",\n", map { "    \"$_\"" } @lines), "\n  ]\n}.\n";
+  print "\n# $documentation\nThe {$name} (List of U8String) {\n  [\n", join(",\n", map { "    \"$_\"" } @lines), "\n  ]\n}.\n";
 }
 
 my $version = Unicode::UCD::UnicodeVersion();

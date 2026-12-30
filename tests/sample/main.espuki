@@ -2,11 +2,11 @@
 # in an order, cases, blocks, constants, loops of calls and a file that it imports.
 import "shapes.espuki".
 
-core {line NaturalNumber $total} TerminalText {TerminalText of (U8String of total)}.
+The {line NaturalNumber $total} TerminalText {TerminalText of (U8String of total)}.
 input {given arguments} (Result of (List of U8String)) {program arguments; accepted _}.
-core {accepted (List of U8String) $words} (Result of (List of U8String)) {[$succeeded words]}.
+The {accepted (List of U8String) $words} (Result of (List of U8String)) {[$succeeded words]}.
 
-shell {main} Nothing {
+To {main} Nothing {
   given arguments → words.
   print (line (total of words)).
   print (line (rounds before 9)).

@@ -60,13 +60,8 @@ To generate `backend/unicode_tables.espuki` from the tables of Perl, use `script
 | `programs.espuki` | the graphs of the program in `tests/sample` |
 | `program.sh` | the finished backend with the real compiler, and the files that it saves |
 
-## Updating the library
+## The messages with the window
 
-We made this app with `espuki-tauri`. To update its library, run this command, and also copy the new `src-tauri/src/backend.rs` from the template.
-They must be from the same version.
-
-```sh
-espuki library add . tauri https://github.com/NotSpooky/Espuki-Tauri.git <commit>
-```
-
-The library is listed in `libraries.espuki`, with a copy in `.espuki/libraries`.
+`backend/tauri.espuki` and `src-tauri/src/backend.rs` come from [`espuki-tauri`](https://github.com/NotSpooky/Espuki-Tauri), from the version
+that runs the backend and the window as two processes. They must be from the same version, so if you change the format of the messages in one,
+change the other one too.

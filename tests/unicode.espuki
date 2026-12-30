@@ -6,10 +6,10 @@ import "checks.espuki".
 
 Struct [$text (List of Char), $graphemes (List of NaturalNumber), $words (List of NaturalNumber), $sentences (List of NaturalNumber)] → Sample.
 
-core {numbers in U8String $text} (List of NaturalNumber) {
+The {numbers in U8String $text} (List of NaturalNumber) {
   text split by " "; keep {not (_ equals "")}; map {(NaturalNumber from _)!}
 }.
-core {samples in U8String $file} (List of Sample) {
+The {samples in U8String $file} (List of Sample) {
   file split by "\n"; keep {not (_ equals "")}; map {
     _ split by "\t" → parts.
     Sample [
@@ -20,14 +20,14 @@ core {samples in U8String $file} (List of Sample) {
     ]
   }
 }.
-core {last of (List of NaturalNumber) $boundaries within NaturalNumber $limit} NaturalNumber {
+The {last of (List of NaturalNumber) $boundaries within NaturalNumber $limit} NaturalNumber {
   (last of (boundaries keep {_ at most limit})) match [$none {0}, $some {_}]
 }.
-core {shown (List of Char) $text at NaturalNumber $limit} U8String {
+The {shown (List of Char) $text at NaturalNumber $limit} U8String {
   [(text map {U8String of (NaturalNumber of _)}; separated by " "), " within ", U8String of limit] separated by ""
 }.
 # A check at every position inside each sample.
-core {
+The {
   compare U8String $name of (List of Sample) $samples from (Block [$input Sample, $result (List of NaturalNumber)]) $expected to
     (Block [$input (Struct [$text (List of Char), $limit NaturalNumber]), $result NaturalNumber]) $found
 } TestResult {
@@ -40,11 +40,11 @@ core {
     }
   }))
 }.
-core {units of the lowercase U8String $text} U8String {
+The {units of the lowercase U8String $text} U8String {
   lowercase of text → small.
   [small, " ", U8String of (units of small)] separated by ""
 }.
-core {results for U8String $file} (List of TestResult) {
+The {results for U8String $file} (List of TestResult) {
   samples in file → samples.
   [
     compare "should find the graphemes that Perl finds when a text is cut at any place" of samples from {_ $graphemes} to {
@@ -69,6 +69,6 @@ core {results for U8String $file} (List of TestResult) {
   ]
 }.
 input {samples file} (Result of U8String or SystemError) {read file (FilePath of "tests/fixtures/unicode_samples.txt")}.
-shell {main} Nothing {
+To {main} Nothing {
   (samples file) match [$failed {throw (message of _)}, $succeeded {report (results for _)}]
 }.

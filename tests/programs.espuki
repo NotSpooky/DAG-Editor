@@ -17,27 +17,27 @@ import "checks.espuki".
 import "user.espuki".
 import "optionals" only [{_ has a value}].
 
-core {path} U8String {"/home/ana/sample/main.espuki"}.
-core {source in U8String $text} ProgramSource {
+The {path} U8String {"/home/ana/sample/main.espuki"}.
+The {source in U8String $text} ProgramSource {
   (program in text) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (ProgramSource?) source.
   source!
 }.
-core {reading ProgramOutcome $outcome} ProgramReading {ProgramReading [$path path, $texts (no texts), $outcome outcome]}.
-core {read U8String $text} ProgramReading {reading (ProgramOutcome [$read (source in text)])}.
-core {failed U8String $message} ProgramReading {reading (ProgramOutcome [$failed message])}.
-core {Editor $editor receiving ProgramReading $reading} Editor {(editor after reading) settled; _ measured}.
-core {asking} Editor {start doing "askForProgram"; _ telling "openProgram" about path}.
-core {opened U8String $text} Editor {asking receiving (read text)}.
+The {reading ProgramOutcome $outcome} ProgramReading {ProgramReading [$path path, $texts (no texts), $outcome outcome]}.
+The {read U8String $text} ProgramReading {reading (ProgramOutcome [$read (source in text)])}.
+The {failed U8String $message} ProgramReading {reading (ProgramOutcome [$failed message])}.
+The {Editor $editor receiving ProgramReading $reading} Editor {(editor after reading) settled; _ measured}.
+The {asking} Editor {start doing "askForProgram"; _ telling "openProgram" about path}.
+The {opened U8String $text} Editor {asking receiving (read text)}.
 
-core {Editor $editor entering U8String $card} Editor {
+The {Editor $editor entering U8String $card} Editor {
   editor doing "doubleClick" with (pointer at (middle of (named card in editor) in editor) on (part "card" of (named card in editor)) over "");
   _ measured
 }.
-core {way of Editor $editor} U8String {
+The {way of Editor $editor} U8String {
   (levels of editor) map {(graph (_ $graph) of editor) $name}; separated by " > "
 }.
-core {cards in Editor $editor} U8String {((document of editor) $nodes) map {_ $description}; separated by " | "}.
-core {edges in Editor $editor} U8String {
+The {cards in Editor $editor} U8String {((document of editor) $nodes) map {_ $description}; separated by " | "}.
+The {edges in Editor $editor} U8String {
   document of editor → document.
   (document $edges) map {
     _ → edge.
@@ -45,19 +45,19 @@ core {edges in Editor $editor} U8String {
     [ends separated by " > ", (edge $category) match [$none {""}, $some {" as " joined with (U8String of _)}]] separated by ""
   }; separated by " | "
 }.
-core {tags of U8String $card in Editor $editor} U8String {
+The {tags of U8String $card in Editor $editor} U8String {
   ((node (named card in editor) of editor) $tags) separated by ", "
 }.
-core {details of U8String $card in Editor $editor} U8String {(node (named card in editor) of editor) $details}.
-core {U8String $text with U8String $new for U8String $old} U8String {text split by old; separated by new}.
+The {details of U8String $card in Editor $editor} U8String {(node (named card in editor) of editor) $details}.
+The {U8String $text with U8String $new for U8String $old} U8String {text split by old; separated by new}.
 # What the graphs of the programs have, without the places of the cards.
-core {contents of Editor $editor} (List of U8String) {
+The {contents of Editor $editor} (List of U8String) {
   flattened (((editor $programs) $open) map {_ $graphs}); map {
     (((_ $history) $present) $nodes) map {[_ $description, _ $details, (_ $tags) separated by ","] separated by "\t"}; separated by "\n"
   }
 }.
 
-core {opening tests U8String $text} (List of TestResult) {
+The {opening tests U8String $text} (List of TestResult) {
   opened text → editor.
   asking → waiting.
   waiting receiving (failed "main.espuki:1:1: error: No.") → refused.
@@ -99,12 +99,12 @@ core {opening tests U8String $text} (List of TestResult) {
     )
   ]
 }.
-core {U8String $text starts U8String $start} Boolean {((text split by start) at 0) equals ""}.
-core {U8String $name of Editor $editor as text} U8String {
+The {U8String $text starts U8String $start} Boolean {((text split by start) at 0) equals ""}.
+The {U8String $name of Editor $editor as text} U8String {
   (text of (part name of editor)) match [$none {"none"}, $some {_}]
 }.
 
-core {graph tests U8String $text} (List of TestResult) {
+The {graph tests U8String $text} (List of TestResult) {
   opened text; _ entering "main.espuki" → functions.
   functions entering "main" → body.
   opened text; _ entering "shapes.espuki" → shapes.
@@ -149,7 +149,7 @@ core {graph tests U8String $text} (List of TestResult) {
   ]
 }.
 
-core {reading tests U8String $text} (List of TestResult) {
+The {reading tests U8String $text} (List of TestResult) {
   opened text; _ entering "main.espuki"; _ entering "main" → body.
   contents of body → before.
   body moving (named "total of words" in body) by 300.0 and 200.0 → moved.
@@ -211,9 +211,9 @@ core {reading tests U8String $text} (List of TestResult) {
     )
   ]
 }.
-core {(List of U8String) $texts first NaturalNumber $count items} (List of U8String) {first count of texts}.
+The {(List of U8String) $texts first NaturalNumber $count items} (List of U8String) {first count of texts}.
 
-core {choice tests} (List of TestResult) {
+The {choice tests} (List of TestResult) {
   start doing "askForProgram"; _ doing "browseProgram" → browsing.
   [
     test "should_open_one_dialog_of_the_system_at_a_time" holds ((length of ((browsing doing "browseProgram") $work)) equals 1),
@@ -232,20 +232,20 @@ core {choice tests} (List of TestResult) {
   ]
 }.
 
-core {given path (U8String?) $value} (Result of U8String) {
+The {given path (U8String?) $value} (Result of U8String) {
   value match [
     $some {[$succeeded _]},
     $none {[$failed (ValidationError [$message "SAMPLE_GRAPHS needs the path of the graphs of the sample."])]}
   ]
 }.
 input {sample path} (Result of U8String) {given path (environment variable "SAMPLE_GRAPHS")}.
-core {file U8String $name} FilePath {FilePath of name}.
+The {file U8String $name} FilePath {FilePath of name}.
 input {text of U8String $name} (Result of U8String or SystemError) {read file (file name)}.
-shell {checked (Result of U8String) $value} U8String {value match [$succeeded {_}, $failed {throw (_ $message)}]}.
-core {results for U8String $text} (List of TestResult) {
+To {checked (Result of U8String) $value} U8String {value match [$succeeded {_}, $failed {throw (_ $message)}]}.
+The {results for U8String $text} (List of TestResult) {
   flattened [opening tests text, graph tests text, reading tests text, choice tests]
 }.
-shell {main} Nothing {
+To {main} Nothing {
   checked (sample path) → name.
   (text of name) match [$failed {throw (message of _)}, $succeeded {report (results for _)}].
 }.

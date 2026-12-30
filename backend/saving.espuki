@@ -7,7 +7,7 @@ import "storage.espuki" only [FileContent].
 import "types.espuki".
 
 # The graphs of the user at the start, or why the file cannot be read.
-core {graphs in FileContent $content} (Result of (Workspace?)) {
+The {graphs in FileContent $content} (Result of (Workspace?)) {
   content match [
     $missing {[$succeeded nothing]},
     $problem {unreadable graphs because _},
@@ -19,13 +19,13 @@ core {graphs in FileContent $content} (Result of (Workspace?)) {
     }
   ]
 }.
-core {unreadable graphs because U8String $reason} (Result of (Workspace?)) {
+The {unreadable graphs because U8String $reason} (Result of (Workspace?)) {
   [$failed (ValidationError [$message ("The graphs saved on this computer cannot be read. " joined with reason)])]
 }.
-core {text in FileContent $content} U8String? {content match [$missing {nothing}, $text {_}, $problem {nothing}]}.
+The {text in FileContent $content} U8String? {content match [$missing {nothing}, $text {_}, $problem {nothing}]}.
 
 # Takes what the file has now. Another window saved it when it is not the text that this one knows.
-core {Editor $editor after reading FileContent $content that was (U8String?) $known} Editor {
+The {Editor $editor after reading FileContent $content that was (U8String?) $known} Editor {
   text in content → text.
   (editor $saving) $unreadable → unreadable.
   ((text equals known) or (unreadable match [$none {false}, $some {true}])) match [
@@ -45,16 +45,16 @@ core {Editor $editor after reading FileContent $content that was (U8String?) $kn
 }.
 
 # The text to save, when there are changes that the file does not have.
-core {text to save of Editor $editor} U8String? {
+The {text to save of Editor $editor} U8String? {
   editor $saving → saving.
   ((saving $waits) and (not (saving $disabled))) match [$true {text of (saving $latest)}, $false {nothing}]
 }.
-core {Editor $editor after a save} Editor {
+The {Editor $editor after a save} Editor {
   editor $saving → saving.
   editor with [$saving (saving with [$waits false, $failed false, $stored (saving $latest)])]
 }.
 # Tells only the first one of several failures in a row. The next change tries again.
-core {Editor $editor after a failed save because U8String $reason} Editor {
+The {Editor $editor after a failed save because U8String $reason} Editor {
   editor $saving → saving.
   editor with [$saving (saving with [$waits false, $failed true])] → failed.
   (saving $failed) match [
@@ -67,14 +67,14 @@ core {Editor $editor after a failed save because U8String $reason} Editor {
   ]
 }.
 
-core {Editor $editor after exporting to U8String $path} Editor {
+The {Editor $editor after exporting to U8String $path} Editor {
   editor informing (["Saved a copy in ", path, "."] separated by "")
 }.
-core {Editor $editor after a failed export because U8String $reason} Editor {
+The {Editor $editor after a failed export because U8String $reason} Editor {
   editor complaining ("The file could not be written: " joined with reason)
 }.
 # Without a copy of the file that cannot be read, a save would destroy it.
-core {Editor $editor without saving because U8String $reason} Editor {
+The {Editor $editor without saving because U8String $reason} Editor {
   (editor with [$saving ((editor $saving) with [$disabled true])]) complaining (
     "The unreadable graphs could not be kept as a backup, so changes will not be saved on this computer. Use Export to keep them. The reason: "
       joined with reason

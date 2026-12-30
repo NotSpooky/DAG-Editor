@@ -7,18 +7,18 @@ import "../backend/tags.espuki".
 import "../backend/types.espuki" only [{empty document}, CategoryId, EdgeCategory, NodeId, GraphDocument].
 import "checks.espuki".
 
-core {U8String $text times NaturalNumber $count} U8String {(text repeated count) separated by ""}.
-core {parts of U8String $text} U8String {
+The {U8String $text times NaturalNumber $count} U8String {(text repeated count) separated by ""}.
+The {parts of U8String $text} U8String {
   split of text up to 180 → split.
   [(split $text) $description, "|", (split $text) $details, "|", U8String of (split $detailsStart)] separated by ""
 }.
-core {description of U8String $text} U8String {((split of text up to 180) $text) $description}.
-core {final U8String $description and U8String $details} U8String {
+The {description of U8String $text} U8String {((split of text up to 180) $text) $description}.
+The {final U8String $description and U8String $details} U8String {
   final form of (NodeText [$description description, $details details]) up to 180 → text.
   [text $description, "|", text $details] separated by ""
 }.
-core {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
-core {tagged (List of (List of U8String)) $lists} GraphDocument {
+The {or none (U8String?) $text} U8String {text match [$none {"none"}, $some {_}]}.
+The {tagged (List of (List of U8String)) $lists} GraphDocument {
   lists fold from (empty document) {
     _ → step.
     NodeId of (U8String of (length of ((step $accumulated) $nodes))) → id.
@@ -26,7 +26,7 @@ core {tagged (List of (List of U8String)) $lists} GraphDocument {
   }
 }.
 
-core {results} (List of TestResult) {
+The {results} (List of TestResult) {
   "Then ship it carefully. " times 8 → ship.
   "東京は日本の首都です" times 20 → tokyo.
   (split of tokyo up to 180) $text → cut.
@@ -87,4 +87,4 @@ core {results} (List of TestResult) {
     )
   ]
 }.
-shell {main} Nothing {report results}.
+To {main} Nothing {report results}.

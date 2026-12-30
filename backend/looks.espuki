@@ -8,7 +8,7 @@
 #   $description: The look in words, for the legend and for screen readers.
 Struct [$dash U8String, $marker U8String, $description U8String] → Look.
 
-core {looks} (List of Look) {
+The {looks} (List of Look) {
   [
     Look [$dash "10 5", $marker "diamond", $description "dashed line ending in a diamond"],
     Look [$dash "0.1 5", $marker "circle", $description "dotted line ending in a dot"],

@@ -5,12 +5,12 @@ import "types.espuki".
 
 Sum [$up Nothing, $down Nothing, $left Nothing, $right Nothing] → Direction.
 
-core {center of Rect $rect} Point {point ((rect $x) add (half of (rect $width))) ((rect $y) add (half of (rect $height)))}.
-core {distance across Float64 $width and Float64 $height} Float64 {square root of ((square of width) add (square of height))}.
+The {center of Rect $rect} Point {point ((rect $x) add (half of (rect $width))) ((rect $y) add (half of (rect $height)))}.
+The {distance across Float64 $width and Float64 $height} Float64 {square root of ((square of width) add (square of height))}.
 
 # A node with how far it is, in some measure.
 Struct [$id NodeId, $distance Float64] → Candidate.
-core {nearest of (List of Candidate) $candidates} NodeId? {
+The {nearest of (List of Candidate) $candidates} NodeId? {
   (minimum of (candidates map {_ $distance})) match [
     $none {nothing},
     $some {_ → least. ((first of candidates where {(_ $distance) equals least})!) $id}
@@ -18,7 +18,7 @@ core {nearest of (List of Candidate) $candidates} NodeId? {
 }.
 
 # The node whose card has its middle closest to a place.
-core {node nearest to Point $place among CardRects $cards} NodeId? {
+The {node nearest to Point $place among CardRects $cards} NodeId? {
   nearest of ((entries of cards) map {
     _ → entry.
     center of (entry $value) → center.
@@ -30,7 +30,7 @@ core {node nearest to Point $place among CardRects $cards} NodeId? {
 # around the direction, which is wide when it goes up or down, so the next row wins also with nodes far to the side, and
 # narrow when it goes to a side, so it stays in the row. With no card in the cone, it takes one outside, and the distance
 # to the side counts double.
-core {node Direction $direction from NodeId $start among CardRects $cards} NodeId? {
+The {node Direction $direction from NodeId $start among CardRects $cards} NodeId? {
   (cards at start) match [
     $none {nothing},
     $some {
@@ -59,6 +59,6 @@ core {node Direction $direction from NodeId $start among CardRects $cards} NodeI
 Struct [$id NodeId, $along Float64, $across Float64] → Seen.
 
 # The card at a place of the graph. When several ones overlap, it is the one that the page draws last, over the others.
-core {node at Point $place among (List of GraphNode) $nodes with CardRects $cards} NodeId? {
+The {node at Point $place among (List of GraphNode) $nodes with CardRects $cards} NodeId? {
   (last of (nodes keep {place is inside (cards at (_ $id))!})) match [$none {nothing}, $some {_ $id}]
 }.

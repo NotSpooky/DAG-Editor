@@ -12,23 +12,23 @@ import "../backend/view.espuki" only [{_ updated to _}, {answer from _ to _ of _
 import "checks.espuki".
 
 # The texts between quotes after each place with the words, in a text without spaces.
-core {names after U8String $words in U8String $page} (List of U8String) {
+The {names after U8String $words in U8String $page} (List of U8String) {
   page split by words; without first 1; map {(_ split by "'") at 0}
 }.
 # The page as one text without spaces and line breaks, so a call looks the same in one line and in several.
-core {packed (List of U8String) $files} U8String {
+The {packed (List of U8String) $files} U8String {
   files map {_ split by "\n"; map {_ split by " "; separated by ""}; separated by ""}; separated by "\n"
 }.
 
-core {events sent by U8String $page} (List of U8String) {
+The {events sent by U8String $page} (List of U8String) {
   flattened (["send('", "button('", "button(['", "Button(['", "tool('", "action('", "close:'"] map {names after _ in page})
 }.
-core {parts used by U8String $page} (List of U8String) {
+The {parts used by U8String $page} (List of U8String) {
   ((page split by "constDRAWINGS=[") at 1; _ split by "];"; _ at 0) → drawings.
   drawings split by "[['"; without first 1; map {(_ split by "'],") at 0; _ split by "','"}; flattened _ → drawn.
   (names after "view.get('" in page) followed by drawn
 }.
-core {parts of the view} (List of U8String) {
+The {parts of the view} (List of U8String) {
   GraphId of "graph" → id.
   WorkspaceGraph [$id id, $name "Example", $document (example document)] → graph.
   Workspace [$graphs [graph], $tabs [id], $activeTab id] → workspace.
@@ -38,10 +38,10 @@ core {parts of the view} (List of U8String) {
   (entries of changes) map {_ $key}
 }.
 
-core {(List of U8String) $names outside (List of U8String) $known} U8String {
+The {(List of U8String) $names outside (List of U8String) $known} U8String {
   names keep {not (known contains _)}; separated by ", "
 }.
-core {results for U8String $page} (List of TestResult) {
+The {results for U8String $page} (List of TestResult) {
   events sent by page → sent.
   (entries of commands) map {_ $key} → known.
   [
@@ -56,12 +56,12 @@ core {results for U8String $page} (List of TestResult) {
   ]
 }.
 
-core {path of U8String $name} FilePath {FilePath of (["ui/", name, ".js"] separated by "")}.
+The {path of U8String $name} FilePath {FilePath of (["ui/", name, ".js"] separated by "")}.
 input {text of the page file U8String $name} (Result of U8String or SystemError) {read file (path of name)}.
-core {(List of U8String) $files and U8String $file} (List of U8String) {files followed by [file]}.
-core {rest of (List of U8String) $names} (List of U8String) {names without first 1}.
+The {(List of U8String) $files and U8String $file} (List of U8String) {files followed by [file]}.
+The {rest of (List of U8String) $names} (List of U8String) {names without first 1}.
 # The texts of the files with these names, after some others.
-shell {page files (List of U8String) $names after (List of U8String) $files} (List of U8String) {
+To {page files (List of U8String) $names after (List of U8String) $files} (List of U8String) {
   (first of names) match [
     $none {files},
     $some {
@@ -72,7 +72,7 @@ shell {page files (List of U8String) $names after (List of U8String) $files} (Li
     }
   ]
 }.
-shell {main} Nothing {
+To {main} Nothing {
   page files ["canvas", "cards", "dialogs", "editor", "edges", "keyboard", "main", "session", "window"] after [] → files.
   report (results for (packed files)).
 }.

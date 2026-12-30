@@ -13,91 +13,91 @@ import "../backend/viewport.espuki" only [{place on the canvas of _ in _}].
 
 # ---- what a user does ---------------------------------------------------------------------------
 
-core {request of U8String $name with the value U8String $value at Float64 $now} (Result of Json) {
+The {request of U8String $name with the value U8String $value at Float64 $now} (Result of Json) {
   json value of (["{\"now\": ", U8String of now, ", \"events\": [{\"name\": \"", name, "\", \"value\": ", value, "}]}"] separated by "")
 }.
 # One second goes by before each event, so the motion of the one before has ended. It gives nothing when the event cannot
 # use the value.
-core {Editor $editor trying U8String $name with U8String $value} Editor? {
+The {Editor $editor trying U8String $name with U8String $value} Editor? {
   (request of name with the value value at ((editor $now) add 1000.0)) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (Json?) request.
   (editor after the request request!) match [$failed {nothing because "the tests only need to know that it cannot use the value"}, $succeeded {_}] → (Editor?) after.
   after
 }.
-core {Editor $editor doing U8String $name (with U8String $value or "null")} Editor {(editor trying name with value)!}.
-core {Editor $editor telling U8String $name about U8String $text} Editor {editor doing name with ((json of text) $text)}.
-core {Editor $editor doing each of U8String $names} Editor {
+The {Editor $editor doing U8String $name (with U8String $value or "null")} Editor {(editor trying name with value)!}.
+The {Editor $editor telling U8String $name about U8String $text} Editor {editor doing name with ((json of text) $text)}.
+The {Editor $editor doing each of U8String $names} Editor {
   names split by " "; fold from editor {(_ $accumulated) doing (_ $item)}
 }.
 # Types a text in the description of the open node, as the page sends it.
-core {Editor $editor typing U8String $text} Editor {
+The {Editor $editor typing U8String $text} Editor {
   editor doing "type" with ((["{\"description\": ", (json of text) $text, ", \"details\": \"\", \"caret\": ",
     U8String of (units of text), ", \"number\": 1}"] separated by ""))
 }.
-core {Editor $editor adding U8String $text} Editor {
+The {Editor $editor adding U8String $text} Editor {
   editor doing "addNode"; _ typing text; _ doing "doneEditing"
 }.
-core {Editor $editor importing U8String $text from U8String $name} Editor {
+The {Editor $editor importing U8String $text from U8String $name} Editor {
   editor doing "import" with ((["{\"name\": ", (json of name) $text, ", \"bytes\": ", U8String of (length of text),
     ", \"text\": ", (json of text) $text, "}"] separated by ""))
 }.
 
-core {pointer at Point $place on U8String $thing over U8String $id} U8String {
+The {pointer at Point $place on U8String $thing over U8String $id} U8String {
   (["{\"pointer\": 1, \"x\": ", U8String of (place $x), ", \"y\": ", U8String of (place $y), ", \"thing\": ", thing,
     ", \"id\": \"", id, "\"}"] separated by "")
 }.
-core {part U8String $kind of U8String $id} U8String {["{\"kind\": \"", kind, "\", \"id\": \"", id, "\"}"] separated by ""}.
-core {background} U8String {"{\"kind\": \"background\"}"}.
-core {edge thing U8String $source to U8String $target} U8String {
+The {part U8String $kind of U8String $id} U8String {["{\"kind\": \"", kind, "\", \"id\": \"", id, "\"}"] separated by ""}.
+The {background} U8String {"{\"kind\": \"background\"}"}.
+The {edge thing U8String $source to U8String $target} U8String {
   ["{\"kind\": \"edge\", \"source\": \"", source, "\", \"target\": \"", target, "\"}"] separated by ""
 }.
 
-core {card U8String $id of Editor $editor} Rect {((drawn cards of editor) at (NodeId of id))!}.
+The {card U8String $id of Editor $editor} Rect {((drawn cards of editor) at (NodeId of id))!}.
 # The middle of a card on the canvas.
-core {middle of U8String $id in Editor $editor} Point {
+The {middle of U8String $id in Editor $editor} Point {
   place on the canvas of (center of (card id of editor)) in (editor $viewport)
 }.
-core {Point $place moved by Float64 $x and Float64 $y} Point {point ((place $x) add x) ((place $y) add y)}.
-core {Editor $editor pressing U8String $thing at Point $place} Editor {
+The {Point $place moved by Float64 $x and Float64 $y} Point {point ((place $x) add x) ((place $y) add y)}.
+The {Editor $editor pressing U8String $thing at Point $place} Editor {
   editor doing "press" with (pointer at place on thing over "")
 }.
-core {Editor $editor releasing at Point $place over U8String $id} Editor {
+The {Editor $editor releasing at Point $place over U8String $id} Editor {
   editor doing "release" with (pointer at place on background over id)
 }.
-core {Editor $editor clicking U8String $kind of U8String $id} Editor {
+The {Editor $editor clicking U8String $kind of U8String $id} Editor {
   middle of id in editor → place.
   editor pressing (part kind of id) at place; _ releasing at place over id
 }.
-core {Editor $editor dragging U8String $kind of U8String $id from Point $start to Point $end over U8String $goal} Editor {
+The {Editor $editor dragging U8String $kind of U8String $id from Point $start to Point $end over U8String $goal} Editor {
   editor pressing (part kind of id) at start;
   _ doing "move" with (pointer at (point (((start $x) add (end $x)) div 2.0) (((start $y) add (end $y)) div 2.0)) on background over "");
   _ doing "move" with (pointer at end on background over "");
   _ releasing at end over goal
 }.
-core {Editor $editor connecting the U8String $side of U8String $id to U8String $goal} Editor {
+The {Editor $editor connecting the U8String $side of U8String $id to U8String $goal} Editor {
   editor dragging side of id from (middle of id in editor) to (middle of goal in editor) over goal
 }.
-core {Editor $editor moving U8String $id by Float64 $x and Float64 $y} Editor {
+The {Editor $editor moving U8String $id by Float64 $x and Float64 $y} Editor {
   editor dragging "card" of id from (middle of id in editor) to ((middle of id in editor) moved by x and y) over id
 }.
 
-core {start} Editor {
+The {start} Editor {
   editor of ([$succeeded nothing]) in the session "s"; _ doing "resize" with ("{\"x\": 1200, \"y\": 800}")
 }.
-core {Editor $editor measured} Editor {
+The {Editor $editor measured} Editor {
   ((document of editor) $nodes) map {[(json of (U8String of (_ $id))) $text, ": 80"] separated by ""}; separated by ", " → heights.
   editor doing "measure" with ((["{", heights, "}"] separated by "")); _ doing "frame"
 }.
-core {with the example} Editor {start doing "loadExample"; _ measured}.
+The {with the example} Editor {start doing "loadExample"; _ measured}.
 
 # ---- what a user sees ---------------------------------------------------------------------------
 
-core {shown Editor $editor} Json {
+The {shown Editor $editor} Json {
   (json value of ((answer from (empty view) to ((empty view) updated to editor) of editor) $text)) match [$failed {nothing because "the assertion after it fails then"}, $succeeded {_}] → (Json?) answer.
   (field "changes" of answer!)!
 }.
 # The part of the view with a name, or a field of it as a text.
-core {part U8String $name of Editor $editor} Json {(field name of (shown editor))!}.
-core {U8String $field in U8String $name of Editor $editor} U8String {
+The {part U8String $name of Editor $editor} Json {(field name of (shown editor))!}.
+The {U8String $field in U8String $name of Editor $editor} U8String {
   (field field of (part name of editor)) match [
     $none {"none"},
     $some {
@@ -106,25 +106,25 @@ core {U8String $field in U8String $name of Editor $editor} U8String {
     }
   ]
 }.
-core {names of (List of GraphState) $graphs} U8String {graphs map {_ $name}; separated by ", "}.
-core {U8String $text mentions U8String $words} Boolean {(length of (text split by words)) greater than 1}.
-core {tabs of Editor $editor} U8String {(editor $tabs) map {(graph (_ $root) of editor) $name}; separated by ", "}.
-core {last notice of Editor $editor} U8String {(last of (editor $notices)) match [$none {"none"}, $some {_ $message}]}.
-core {count of the nodes of Editor $editor} NaturalNumber {length of ((document of editor) $nodes)}.
-core {U8String $source leads to U8String $target in Editor $editor} Boolean {
+The {names of (List of GraphState) $graphs} U8String {graphs map {_ $name}; separated by ", "}.
+The {U8String $text mentions U8String $words} Boolean {(length of (text split by words)) greater than 1}.
+The {tabs of Editor $editor} U8String {(editor $tabs) map {(graph (_ $root) of editor) $name}; separated by ", "}.
+The {last notice of Editor $editor} U8String {(last of (editor $notices)) match [$none {"none"}, $some {_ $message}]}.
+The {count of the nodes of Editor $editor} NaturalNumber {length of ((document of editor) $nodes)}.
+The {U8String $source leads to U8String $target in Editor $editor} Boolean {
   ((document of editor) $edges) any {(ends of _) equals (EdgeEnds [$source (NodeId of source), $target (NodeId of target)])}
 }.
 # The node with a text, for the ones with identifiers that the editor made.
-core {named U8String $text in Editor $editor} U8String {
+The {named U8String $text in Editor $editor} U8String {
   (first of ((document of editor) $nodes) where {(_ $description) equals text}) match [$none {"none"}, $some {U8String of (_ $id)}]
 }.
-core {node U8String $id of Editor $editor} GraphNode {(node (NodeId of id) in (document of editor))!}.
-core {selected in Editor $editor} U8String {(selected node of editor) match [$none {"none"}, $some {U8String of _}]}.
-core {category of U8String $source to U8String $target in Editor $editor} U8String {
+The {node U8String $id of Editor $editor} GraphNode {(node (NodeId of id) in (document of editor))!}.
+The {selected in Editor $editor} U8String {(selected node of editor) match [$none {"none"}, $some {U8String of _}]}.
+The {category of U8String $source to U8String $target in Editor $editor} U8String {
   (edge (EdgeEnds [$source (NodeId of source), $target (NodeId of target)]) in (document of editor))! → edge.
   (edge $category) match [$none {"none"}, $some {_ → id. (first of ((document of editor) $categories) where {(_ $id) equals id})! $name}]
 }.
-core {overlaps in Editor $editor} NaturalNumber {
+The {overlaps in Editor $editor} NaturalNumber {
   entries of (drawn cards of editor) → cards.
   length of (flattened (cards map {
     _ → first.

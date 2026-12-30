@@ -15,15 +15,15 @@ Sum [
   $empty Nothing,
   $part (Struct [$least NaturalNumber, $rank NaturalNumber, $left Waiting, $right Waiting])
 ] → Waiting.
-core {nothing waits} Waiting {Waiting [$empty nothing]}.
-core {rank of Waiting $heap} NaturalNumber {heap match [$empty {0}, $part {_ $rank}]}.
-core {NaturalNumber $least over Waiting $first and Waiting $second} Waiting {
+The {nothing waits} Waiting {Waiting [$empty nothing]}.
+The {rank of Waiting $heap} NaturalNumber {heap match [$empty {0}, $part {_ $rank}]}.
+The {NaturalNumber $least over Waiting $first and Waiting $second} Waiting {
   ((rank of first) at least (rank of second)) match [
     $true {Waiting [$part [$least least, $rank ((rank of second) plus 1)!, $left first, $right second]]},
     $false {least over second and first}
   ]
 }.
-core {Waiting $first joined to Waiting $second} Waiting {
+The {Waiting $first joined to Waiting $second} Waiting {
   first match [
     $empty {second},
     $part {
@@ -43,13 +43,13 @@ core {Waiting $first joined to Waiting $second} Waiting {
 }.
 
 # The same links from their targets to their sources.
-core {(List of Link) $links the other way} (List of Link) {links map {Link [$source (_ $target), $target (_ $source)]}}.
-core {Waiting $heap with NaturalNumber $position} Waiting {
+The {(List of Link) $links the other way} (List of Link) {links map {Link [$source (_ $target), $target (_ $source)]}}.
+The {Waiting $heap with NaturalNumber $position} Waiting {
   heap joined to (Waiting [$part [$least position, $rank 1, $left (nothing waits), $right (nothing waits)]])
 }.
 
 # For each of `count` positions, the targets of its links, in the order of the links.
-core {targets of (List of Link) $links among NaturalNumber $count} (List of (List of NaturalNumber)) {
+The {targets of (List of Link) $links among NaturalNumber $count} (List of (List of NaturalNumber)) {
   links fold from ((Map [$key NaturalNumber, $value (List of NaturalNumber)]) of []) {
     _ → step.
     step $accumulated → found.
@@ -66,7 +66,7 @@ core {targets of (List of Link) $links among NaturalNumber $count} (List of (Lis
 Struct [$ready Waiting, $waiting (Map [$key NaturalNumber, $value NaturalNumber]), $order (List of NaturalNumber)] → Ordering.
 
 # One more position of the order, if one is ready.
-core {Ordering $ordering after one step with (List of (List of NaturalNumber)) $targets} Ordering {
+The {Ordering $ordering after one step with (List of (List of NaturalNumber)) $targets} Ordering {
   (ordering $ready) match [
     $empty {ordering},
     $part {
@@ -90,7 +90,7 @@ core {Ordering $ordering after one step with (List of (List of NaturalNumber)) $
   ]
 }.
 
-core {order of (List of Link) $links among NaturalNumber $count} LinkOrder {
+The {order of (List of Link) $links among NaturalNumber $count} LinkOrder {
   targets of links among count → targets.
   links fold from ((Map [$key NaturalNumber, $value NaturalNumber]) of []) {
     _ → step.

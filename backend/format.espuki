@@ -18,13 +18,13 @@ import "unicode.espuki" only [{lowercase of _}, {units of _}].
 import "workspace.espuki" only [{graph name in _}, {graphs in a loop of _}, {name of a new graph}].
 import "optionals" only [{_ has a value}].
 
-core {format name} U8String {"visualizador-dags"}.
-core {format version} NaturalNumber {4}.
+The {format name} U8String {"visualizador-dags"}.
+The {format version} NaturalNumber {4}.
 
 # ---- writing ------------------------------------------------------------------------------------
 
 # A text as JSON has it. Only the characters that JSON does not allow have an escape, so people can read the files.
-core {json string of U8String $text} U8String {
+The {json string of U8String $text} U8String {
   (List of Char) of text; map {
     _ → character.
     NaturalNumber of character → code.
@@ -36,7 +36,7 @@ core {json string of U8String $text} U8String {
   ["\"", escaped, "\""] separated by ""
 }.
 # A number without a fraction when it is a whole one.
-core {written Float64 $number} U8String {
+The {written Float64 $number} U8String {
   ((number equals (floor of number)) and ((absolute value of number) less than 9007199254740992.0)) match [
     $true {U8String of (rounded number)!},
     $false {U8String of number}
@@ -44,7 +44,7 @@ core {written Float64 $number} U8String {
 }.
 
 # The lines of a list or of an object, with two spaces more for each level.
-core {U8String $opening around (List of U8String) $lines closed by U8String $closing at depth NaturalNumber $depth} U8String {
+The {U8String $opening around (List of U8String) $lines closed by U8String $closing at depth NaturalNumber $depth} U8String {
   ((length of lines) equals 0) match [
     $true {opening joined with closing},
     $false {
@@ -53,14 +53,14 @@ core {U8String $opening around (List of U8String) $lines closed by U8String $clo
     }
   ]
 }.
-core {written list of (List of U8String) $items at depth NaturalNumber $depth} U8String {"[" around items closed by "]" at depth depth}.
+The {written list of (List of U8String) $items at depth NaturalNumber $depth} U8String {"[" around items closed by "]" at depth depth}.
 # A member of an object with its value, which is already JSON.
 Struct [$name U8String, $value U8String] → Member.
-core {written (List of Member) $members at depth NaturalNumber $depth} U8String {
+The {written (List of Member) $members at depth NaturalNumber $depth} U8String {
   "{" around (members map {[json string of (_ $name), ": ", _ $value] separated by ""}) closed by "}" at depth depth
 }.
 
-core {written GraphNode $node} U8String {
+The {written GraphNode $node} U8String {
   (node $pinnedPosition) match [
     $none {"null"},
     $some {[Member [$name "x", $value (written (_ $x))], Member [$name "y", $value (written (_ $y))]]; written _ at depth 5}
@@ -75,7 +75,7 @@ core {written GraphNode $node} U8String {
     Member [$name "subgraph", $value subgraph]
   ] at depth 4
 }.
-core {written GraphEdge $edge} U8String {
+The {written GraphEdge $edge} U8String {
   (edge $category) match [$none {"null"}, $some {json string of (U8String of _)}] → category.
   written [
     Member [$name "source", $value (json string of (U8String of (edge $source)))],
@@ -83,14 +83,14 @@ core {written GraphEdge $edge} U8String {
     Member [$name "category", $value category]
   ] at depth 4
 }.
-core {written EdgeCategory $category} U8String {
+The {written EdgeCategory $category} U8String {
   written [
     Member [$name "id", $value (json string of (U8String of (category $id)))],
     Member [$name "name", $value (json string of (category $name))],
     Member [$name "style", $value (U8String of (category $style))]
   ] at depth 4
 }.
-core {written WorkspaceGraph $graph} U8String {
+The {written WorkspaceGraph $graph} U8String {
   graph $document → document.
   written [
     Member [$name "id", $value (json string of (U8String of (graph $id)))],
@@ -100,7 +100,7 @@ core {written WorkspaceGraph $graph} U8String {
     Member [$name "categories", $value (written list of ((document $categories) map {written _}) at depth 3)]
   ] at depth 2
 }.
-core {text of Workspace $workspace} U8String {
+The {text of Workspace $workspace} U8String {
   written [
     Member [$name "format", $value (json string of (format name))],
     Member [$name "version", $value (U8String of (format version))],
@@ -114,17 +114,17 @@ core {text of Workspace $workspace} U8String {
 
 # A value of a file with the first problem of it, if it has one. A value with a problem holds something else in its
 # place, so that the code can go on, and the first problem of the whole file is the one that counts.
-core {Read of Type $valueType} Type {Struct [$value valueType, $problem (U8String?)]}.
-core {first of the problems (List of (U8String?)) $problems} U8String? {
+The {Read of Type $valueType} Type {Struct [$value valueType, $problem (U8String?)]}.
+The {first of the problems (List of (U8String?)) $problems} U8String? {
   (first of problems where {_ has a value}) match [$none {nothing}, $some {_}]
 }.
-core {problem at U8String $path because U8String $expected should be there and not U8String $found} U8String {
+The {problem at U8String $path because U8String $expected should be there and not U8String $found} U8String {
   ["Invalid graph at ", path, ": expected ", expected, ", found ", found, "."] separated by ""
 }.
-core {none if Boolean $valid or U8String $problem} U8String? {valid match [$true {nothing}, $false {problem}]}.
+The {none if Boolean $valid or U8String $problem} U8String? {valid match [$true {nothing}, $false {problem}]}.
 
 # What a value is, for a message. It never has the text of the user, which could be very long.
-core {description of (Json?) $value} U8String {
+The {description of (Json?) $value} U8String {
   value match [
     $none {"nothing"},
     $some {
@@ -140,11 +140,11 @@ core {description of (Json?) $value} U8String {
     }
   ]
 }.
-core {(Json?) $value is null} Boolean {value match [$none {true}, $some {(kind of _) equals (JsonKind [$null nothing])}]}.
+The {(Json?) $value is null} Boolean {value match [$none {true}, $some {(kind of _) equals (JsonKind [$null nothing])}]}.
 
 # The members of an object that must have some names and no other ones.
 (Map [$key U8String, $value Json]) → Members.
-core {members (List of U8String) $names of (Json?) $value at U8String $path} (Read of Members) {
+The {members (List of U8String) $names of (Json?) $value at U8String $path} (Read of Members) {
   names separated by ", " → list.
   value match [$none {nothing}, $some {members of _}] → ((Map [$key U8String, $value Json])?) read.
   read match [
@@ -166,7 +166,7 @@ core {members (List of U8String) $names of (Json?) $value at U8String $path} (Re
   ]
 }.
 
-core {items of (Json?) $value at U8String $path up to NaturalNumber $most} (Read of (List of Json)) {
+The {items of (Json?) $value at U8String $path up to NaturalNumber $most} (Read of (List of Json)) {
   value match [$none {nothing}, $some {items of _}] → ((List of Json)?) read.
   read match [
     $none {
@@ -181,7 +181,7 @@ core {items of (Json?) $value at U8String $path up to NaturalNumber $most} (Read
     }
   ]
 }.
-core {text of (Json?) $value at U8String $path up to NaturalNumber $longest} (Read of U8String) {
+The {text of (Json?) $value at U8String $path up to NaturalNumber $longest} (Read of U8String) {
   value match [$none {nothing}, $some {text of _}] → (U8String?) read.
   read match [$none {false}, $some {(units of ((List of Char) of _)) at most longest}] → valid.
   (Read of U8String) [
@@ -191,7 +191,7 @@ core {text of (Json?) $value at U8String $path up to NaturalNumber $longest} (Re
     ))
   ]
 }.
-core {coordinate of (Json?) $value at U8String $path} (Read of Float64) {
+The {coordinate of (Json?) $value at U8String $path} (Read of Float64) {
   value match [$none {nothing}, $some {float of _}] → (Float64?) read.
   read match [$none {false}, $some {(absolute value of _) at most (coordinate limit)}] → valid.
   U8String of (rounded (coordinate limit))! → limit.
@@ -203,7 +203,7 @@ core {coordinate of (Json?) $value at U8String $path} (Read of Float64) {
   ]
 }.
 # An integer from 0 on, also when the file writes it as `2.0`.
-core {count in (Json?) $value} NaturalNumber? {
+The {count in (Json?) $value} NaturalNumber? {
   value match [$none {nothing}, $some {float of _}] → (Float64?) read.
   read match [
     $none {nothing},
@@ -216,7 +216,7 @@ core {count in (Json?) $value} NaturalNumber? {
     }
   ]
 }.
-core {identifier in (Json?) $value at U8String $path} (Read of U8String) {
+The {identifier in (Json?) $value at U8String $path} (Read of U8String) {
   text of value at path up to 64 → read.
   (Read of U8String) [$value (read $value), $problem (first of the problems [
     read $problem,
@@ -227,7 +227,7 @@ core {identifier in (Json?) $value at U8String $path} (Read of U8String) {
 }.
 
 # The first item of a list that the ones before it have too, with its position.
-core {repeated item of (List of U8String) $items} (Struct [$index NaturalNumber, $item U8String])? {
+The {repeated item of (List of U8String) $items} (Struct [$index NaturalNumber, $item U8String])? {
   ((items numbered) fold from (Repetition [$known ((Map [$key U8String, $value Boolean]) of []), $found nothing]) {
     _ → step.
     step $accumulated → state.
@@ -239,9 +239,9 @@ core {repeated item of (List of U8String) $items} (Struct [$index NaturalNumber,
   }) $found
 }.
 Struct [$known (Map [$key U8String, $value Boolean]), $found ((Struct [$index NaturalNumber, $item U8String])?)] → Repetition.
-core {U8String $path at NaturalNumber $index} U8String {[path, "[", U8String of index, "]"] separated by ""}.
+The {U8String $path at NaturalNumber $index} U8String {[path, "[", U8String of index, "]"] separated by ""}.
 
-core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
+The {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
   items of value at path up to (most tags of a node) → list.
   (list $value) numbered; map {
     _ → entry.
@@ -267,7 +267,7 @@ core {tags in (Json?) $value at U8String $path} (Read of (List of U8String)) {
   ]
 }.
 
-core {node in Json $value at U8String $path of version NaturalNumber $version} (Read of GraphNode) {
+The {node in Json $value at U8String $path of version NaturalNumber $version} (Read of GraphNode) {
   (version at least 4) match [
     $true {(List of U8String) of ["tags", "subgraph"]},
     $false {(version at least 2) match [$true {(List of U8String) of ["tags"]}, $false {(List of U8String) of []}]}
@@ -310,7 +310,7 @@ core {node in Json $value at U8String $path of version NaturalNumber $version} (
   ]
 }.
 
-core {
+The {
   edge in Json $value at U8String $path of version NaturalNumber $version between (Map [$key U8String, $value Boolean]) $nodes with
     (List of EdgeCategory) $categories
 } (Read of GraphEdge) {
@@ -353,11 +353,11 @@ core {
   ]
 }.
 # A problem unless something with an identifier exists.
-core {unknown id U8String $id at U8String $path when Boolean $known where U8String $expected} U8String? {
+The {unknown id U8String $id at U8String $path when Boolean $known where U8String $expected} U8String? {
   none if known or (problem at path because expected should be there and not ("unknown id " joined with (json string of id)))
 }.
 
-core {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCategory)) {
+The {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCategory)) {
   items of value at path up to (most categories) → list.
   (list $value) numbered; map {
     _ → entry.
@@ -398,7 +398,7 @@ core {categories in (Json?) $value at U8String $path} (Read of (List of EdgeCate
 }.
 
 # The nodes, edges and categories of a graph. `prefix` comes before the names of its fields in the messages.
-core {graph in Members $fields after U8String $prefix of version NaturalNumber $version} (Read of GraphDocument) {
+The {graph in Members $fields after U8String $prefix of version NaturalNumber $version} (Read of GraphDocument) {
   (version at least 3) match [
     $true {categories in (fields at "categories") at (prefix joined with "categories")},
     $false {(Read of (List of EdgeCategory)) [$value [], $problem nothing]}
@@ -441,7 +441,7 @@ core {graph in Members $fields after U8String $prefix of version NaturalNumber $
     $problem (problem match [$some {_}, $none {problem of the order of document at edgesPath}])
   ]
 }.
-core {problem of the order of GraphDocument $document at U8String $path} U8String? {
+The {problem of the order of GraphDocument $document at U8String $path} U8String? {
   (order of (links of document) among (length of (document $nodes))) $cyclic → cyclic.
   (first of cyclic) match [
     $none {nothing},
@@ -454,7 +454,7 @@ core {problem of the order of GraphDocument $document at U8String $path} U8Strin
   ]
 }.
 
-core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
+The {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
   items of value at "graphs" up to (most graphs) → list.
   (list $value) numbered; map {
     _ → entry.
@@ -505,7 +505,7 @@ core {graphs in (Json?) $value} (Read of (List of WorkspaceGraph)) {
   ) → problem.
   (Read of (List of WorkspaceGraph)) [$value values, $problem (problem match [$some {_}, $none {problem of the links of values}])]
 }.
-core {problem of the links of (List of WorkspaceGraph) $graphs} U8String? {
+The {problem of the links of (List of WorkspaceGraph) $graphs} U8String? {
   graphs in a loop of graphs → looping.
   (first of looping) match [
     $none {nothing},
@@ -518,7 +518,7 @@ core {problem of the links of (List of WorkspaceGraph) $graphs} U8String? {
   ]
 }.
 
-core {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields} (Read of Workspace) {
+The {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields} (Read of Workspace) {
   graphs map {U8String of (_ $id)} → ids.
   items of (fields at "tabs") at "tabs" up to (most graphs) → list.
   (list $value) numbered; map {
@@ -551,7 +551,7 @@ core {workspace of (List of WorkspaceGraph) $graphs with tabs in Members $fields
   ]
 }.
 
-core {names of the fields of version NaturalNumber $version} (List of U8String) {
+The {names of the fields of version NaturalNumber $version} (List of U8String) {
   (version at least 4) match [
     $true {["format", "version", "graphs", "tabs", "activeTab"]},
     $false {
@@ -563,7 +563,7 @@ core {names of the fields of version NaturalNumber $version} (List of U8String) 
   ]
 }.
 
-core {workspace in Json $json of version NaturalNumber $version called U8String $name} (Read of Workspace) {
+The {workspace in Json $json of version NaturalNumber $version called U8String $name} (Read of Workspace) {
   members (names of the fields of version version) of json at "the top level" → root.
   root $value → fields.
   (fields at "format") match [$none {false}, $some {(text of _) equals (format name)}] → known.
@@ -591,7 +591,7 @@ core {workspace in Json $json of version NaturalNumber $version called U8String 
 
 # The graphs of a file, or its first problem as a sentence for the user. A file of an earlier version has one graph,
 # which gets the name `name`.
-core {workspace from U8String $text (called U8String $name or (name of a new graph))} (Result of Workspace) {
+The {workspace from U8String $text (called U8String $name or (name of a new graph))} (Result of Workspace) {
   (json value of text) match [
     $failed {[$failed (ValidationError [$message (["The graph is not valid JSON: ", _ $message, "."] separated by "")])]},
     $succeeded {

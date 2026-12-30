@@ -35,7 +35,7 @@ Struct [
   $waypoints EdgeWaypoints,
   $pitch Float64
 ] → Layout.
-core {layout with pitch Float64 $pitch} Layout {
+The {layout with pitch Float64 $pitch} Layout {
   Layout [
     $positions ((Map [$key NodeId, $value Point]) of []),
     $waypoints (EdgeWaypoints of ((Map [$key U8String, $value (List of Waypoint)]) of [])),
@@ -44,17 +44,17 @@ core {layout with pitch Float64 $pitch} Layout {
 }.
 
 # The integer closest to a number, and the higher one of two that are equally close, as in JavaScript.
-core {closest integer to Float64 $number} Integer {(rounded down (number add 0.5))!}.
+The {closest integer to Float64 $number} Integer {(rounded down (number add 0.5))!}.
 
 # ---- layers -------------------------------------------------------------------------------------
 
 # The least and the greatest of some layers, if there are any.
-core {(Map [$key NaturalNumber, $value Integer]) $layers at all of (List of NaturalNumber) $nodes} (List of Integer) {
+The {(Map [$key NaturalNumber, $value Integer]) $layers at all of (List of NaturalNumber) $nodes} (List of Integer) {
   flattened (nodes map {(layers at _) match [$none {(List of Integer) of []}, $some {[_]}]})
 }.
 
 # The layer of each node, by its position in the list of nodes.
-core {
+The {
   layers of (List of (Integer?)) $fixed in the order (List of NaturalNumber) $order with parents (List of (List of NaturalNumber)) $parents and
     children (List of (List of NaturalNumber)) $children
 } (Map [$key NaturalNumber, $value Integer]) {
@@ -140,7 +140,7 @@ Struct [
 # ends. An edge that goes up, as fixed nodes can make, or that crosses too many layers goes straight and has no items.
 Struct [$source NaturalNumber, $target NaturalNumber, $start NaturalNumber, $end NaturalNumber, $linked Boolean] → Chain.
 
-core {chains of (List of Link) $links between (List of Draft) $cards} (List of Chain) {
+The {chains of (List of Link) $links between (List of Draft) $cards} (List of Chain) {
   links fold from (Chains [$chains [], $next (length of cards)]) {
     _ → step.
     step $accumulated → state.
@@ -156,7 +156,7 @@ core {chains of (List of Link) $links between (List of Draft) $cards} (List of C
 Struct [$chains (List of Chain), $next NaturalNumber] → Chains.
 
 # The items for the waypoints of an edge, on the straight line between its ends.
-core {waypoints of Chain $chain between (List of Draft) $cards} (List of Draft) {
+The {waypoints of Chain $chain between (List of Draft) $cards} (List of Draft) {
   cards at (chain $source) → source.
   cards at (chain $target) → target.
   ((chain $end) minus (chain $start))! → count.
@@ -177,7 +177,7 @@ core {waypoints of Chain $chain between (List of Draft) $cards} (List of Draft) 
 }.
 
 # The links between the items of an edge, from each layer to the next one.
-core {links of Chain $chain} (List of Link) {
+The {links of Chain $chain} (List of Link) {
   (chain $linked) match [
     $false {(List of Link) of []},
     $true {
@@ -188,7 +188,7 @@ core {links of Chain $chain} (List of Link) {
 }.
 
 # When a walk down from the nodes without parents reaches each node, which gives a first order with few crossings.
-core {
+The {
   walk of Pending $pending through (List of (List of NaturalNumber)) $children after (Map [$key NaturalNumber, $value NaturalNumber]) $reached
 } (Map [$key NaturalNumber, $value NaturalNumber]) {
   pending match [
@@ -220,14 +220,14 @@ Struct [$gap NaturalNumber, $wishes (List of Wish), $offsets (List of Float64), 
 Struct [$rows (List of Row), $current (Row?)] → Rows.
 
 # Farther than any place of a graph.
-core {far away} Float64 {1000000000000.0}.
-core {start of the gap NaturalNumber $gap between (List of Interval) $obstacles} Float64 {
+The {far away} Float64 {1000000000000.0}.
+The {start of the gap NaturalNumber $gap between (List of Interval) $obstacles} Float64 {
   (gap equals 0) match [
     $true {negative of (far away)},
     $false {((obstacles at (gap minus 1)!) $right) add (half of (horizontal gap))}
   ]
 }.
-core {end of the gap NaturalNumber $gap between (List of Interval) $obstacles} Float64 {
+The {end of the gap NaturalNumber $gap between (List of Interval) $obstacles} Float64 {
   (gap equals (length of obstacles)) match [
     $true {far away},
     $false {((obstacles at gap) $left) sub (half of (horizontal gap))}
@@ -235,7 +235,7 @@ core {end of the gap NaturalNumber $gap between (List of Interval) $obstacles} F
 }.
 
 # A row with one more item, or a new one when the current row is in another gap.
-core {(Row?) $row in the gap NaturalNumber $gap with Wish $wish} Row {
+The {(Row?) $row in the gap NaturalNumber $gap with Wish $wish} Row {
   Row [$gap gap, $wishes [wish], $offsets [0.0], $span (wish $width)] → alone.
   row match [
     $none {alone},
@@ -257,7 +257,7 @@ core {(Row?) $row in the gap NaturalNumber $gap with Wish $wish} Row {
   ]
 }.
 # Puts an item in the first gap, from `gap` on, where it fits. The last gap has no end.
-core {Rows $rows with Wish $wish from the gap NaturalNumber $gap between (List of Interval) $obstacles} Rows {
+The {Rows $rows with Wish $wish from the gap NaturalNumber $gap between (List of Interval) $obstacles} Rows {
   (rows $current) in the gap gap with wish → row.
   (((first of (row $wishes))! $margin) add (row $span)) add (wish $margin) → needed.
   (((end of the gap gap between obstacles) sub (start of the gap gap between obstacles)) at least needed) match [
@@ -274,7 +274,7 @@ core {Rows $rows with Wish $wish from the gap NaturalNumber $gap between (List o
 
 # The items that share a mean, over the ones before them.
 Sum [$none Nothing, $pool (Struct [$mean Float64, $count NaturalNumber, $below Pools])] → Pools.
-core {Pools $pools with Float64 $mean of NaturalNumber $count} Pools {
+The {Pools $pools with Float64 $mean of NaturalNumber $count} Pools {
   Pools [$pool [$mean mean, $count count, $below pools]] → added.
   pools match [
     $none {added},
@@ -291,21 +291,21 @@ core {Pools $pools with Float64 $mean of NaturalNumber $count} Pools {
     }
   ]
 }.
-core {means of Pools $pools before (List of Float64) $later} (List of Float64) {
+The {means of Pools $pools before (List of Float64) $later} (List of Float64) {
   pools match [
     $none {reversed later},
     $pool {_ → last. means of (last $below) before (later followed by ((last $mean) repeated (last $count)))}
   ]
 }.
 # The numbers closest to some others, in the sum of the squares of the differences, among the ones that never decrease.
-core {(List of Float64) $numbers without falls} (List of Float64) {
+The {(List of Float64) $numbers without falls} (List of Float64) {
   numbers fold from (Pools [$none nothing]) {(_ $accumulated) with (_ $item) of 1}; means of _ before []
 }.
 
 # The middle of an item, by its position in the layer.
 Struct [$position NaturalNumber, $center Float64] → Placed.
 
-core {places of Row $row between (List of Interval) $obstacles} (List of Placed) {
+The {places of Row $row between (List of Interval) $obstacles} (List of Placed) {
   row $wishes → wishes.
   (last of wishes)! → last.
   (start of the gap (row $gap) between obstacles) add ((first of wishes)! $margin) → low.
@@ -322,7 +322,7 @@ core {places of Row $row between (List of Interval) $obstacles} (List of Placed)
 }.
 
 # A layer whose items are as near as possible to the middles that they want, in the order of the list.
-core {Layer $layer with the wishes (List of Wish) $wishes} Layer {
+The {Layer $layer with the wishes (List of Wish) $wishes} Layer {
   layer $obstacles → obstacles.
   wishes fold from (PlacedRows [$rows (Rows [$rows [], $current nothing]), $gap 0]) {
     _ → step.
@@ -354,7 +354,7 @@ Struct [$rows Rows, $gap NaturalNumber] → PlacedRows.
 Struct [$item Item, $center Float64, $behind (List of Float64), $ahead (List of Float64)] → Surroundings.
 
 # The places of the layers above and below, whatever the direction.
-core {
+The {
   pass over (List of Layer) $layers downwards Boolean $downwards by
     (Block [$input (Struct [$layer Layer, $behind (Layer?), $ahead (Layer?)]), $result Layer]) $placed
 } (List of Layer) {
@@ -368,13 +368,13 @@ core {
   } → passed.
   downwards match [$true {passed}, $false {reversed passed}]
 }.
-core {middles of (List of NaturalNumber) $positions in (Layer?) $layer} (List of Float64) {
+The {middles of (List of NaturalNumber) $positions in (Layer?) $layer} (List of Float64) {
   layer match [$none {(List of Float64) of []}, $some {_ $centers → centers. positions map {centers at _}}]
 }.
 
 # The middle that an item wants: the mean of the ones of its neighbors and, with more weight, of its place in the layout
 # without fixed nodes. An item with none of them stays.
-core {mean place of Item $item at Float64 $center near (List of Float64) $neighbors} Float64 {
+The {mean place of Item $item at Float64 $center near (List of Float64) $neighbors} Float64 {
   (item $anchor) match [$none {0.0}, $some {layout inertia}] → inertia.
   (item $anchor) match [$none {0.0}, $some {_ mul (layout inertia)}] → pull.
   (exact Float64 of (length of neighbors)) add inertia → weight.
@@ -382,7 +382,7 @@ core {mean place of Item $item at Float64 $center near (List of Float64) $neighb
 }.
 
 # The wishes of the items of a layer that can move, in their order.
-core {
+The {
   wishes in Layer $layer by (Block [$input (Struct [$item Item, $center Float64]), $result Float64]) $wanted
 } (List of Wish) {
   (layer $order) map {
@@ -398,7 +398,7 @@ core {
 }.
 
 # Orders each layer by the mean places next to the layer behind.
-core {(List of Layer) $layers ordered downwards Boolean $downwards} (List of Layer) {
+The {(List of Layer) $layers ordered downwards Boolean $downwards} (List of Layer) {
   pass over layers downwards downwards by {
     _ → place.
     place $layer → layer.
@@ -412,7 +412,7 @@ core {(List of Layer) $layers ordered downwards Boolean $downwards} (List of Lay
   }
 }.
 # Moves the items to the mean places next to both layers around theirs, which makes the edges straighter.
-core {(List of Layer) $layers straightened downwards Boolean $downwards} (List of Layer) {
+The {(List of Layer) $layers straightened downwards Boolean $downwards} (List of Layer) {
   pass over layers downwards downwards by {
     _ → place.
     downwards match [$true {place $behind}, $false {place $ahead}] → above.
@@ -429,7 +429,7 @@ core {(List of Layer) $layers straightened downwards Boolean $downwards} (List o
 
 # Some numbers in order, and how many pairs of them were not.
 Struct [$sorted (List of Float64), $count NaturalNumber] → Inversions.
-core {inversions of (List of Float64) $numbers} Inversions {
+The {inversions of (List of Float64) $numbers} Inversions {
   ((length of numbers) less than 2) match [
     $true {Inversions [$sorted numbers, $count 0]},
     $false {
@@ -445,7 +445,7 @@ core {inversions of (List of Float64) $numbers} Inversions {
     }
   ]
 }.
-core {crossings between (List of Layer) $layers} NaturalNumber {
+The {crossings between (List of Layer) $layers} NaturalNumber {
   (layers without last 1) paired with (layers without first 1); fold from 0 {
     _ → step.
     (step $item) $first → upper.
@@ -463,7 +463,7 @@ Struct [$from Float64, $to Float64] → Segment.
 # ---- layout -------------------------------------------------------------------------------------
 
 # The parts of a layer that fixed cards take, from left to right.
-core {
+The {
   obstacles from (List of Rect) $fixed between Float64 $top and Float64 $bottom
 } (List of Interval) {
   (fixed keep {((_ $y) less than bottom) and (top less than ((_ $y) add (_ $height)))}) sorted by {_ $x}; fold from ((List of Interval) of []) {
@@ -494,7 +494,7 @@ Struct [$draft NaturalNumber, $place NaturalNumber] → DraftPlace.
 #   $places: The place in its layer of each draft.
 Struct [$layers (List of Layer), $places (List of NaturalNumber)] → Layers.
 
-core {
+The {
   layers of (List of Draft) $drafts with (List of Link) $links around (List of Rect) $fixed at pitch Float64 $pitch
 } Layers {
   length of drafts → count.
@@ -533,7 +533,7 @@ core {
 }.
 
 # The first places: in the order of the walk without spaces to spare, or the ones of the layout without fixed nodes.
-core {Layer $layer in its first order anchored Boolean $anchored} Layer {
+The {Layer $layer in its first order anchored Boolean $anchored} Layer {
   (layer $order) sorted by {((layer $items) at _) $seed} → bySeed.
   layer with [$order bySeed] → ordered.
   anchored match [
@@ -559,13 +559,13 @@ Struct [$wishes (List of Wish), $width Float64] → Packed.
 
 # The layers and how many crossings they have.
 Struct [$layers (List of Layer), $crossings NaturalNumber] → Drawing.
-core {drawing of (List of Layer) $layers} Drawing {Drawing [$layers layers, $crossings (crossings between layers)]}.
+The {drawing of (List of Layer) $layers} Drawing {Drawing [$layers layers, $crossings (crossings between layers)]}.
 Struct [$best Drawing, $current (List of Layer)] → Sweeps.
 
-core {every second (NaturalNumber) $pass} Boolean {(remainder of pass divided by 2) equals 0}.
+The {every second (NaturalNumber) $pass} Boolean {(remainder of pass divided by 2) equals 0}.
 
 # The layers in the order with the fewest crossings that the sweeps find, and with straight edges.
-core {(List of Layer) $layers settled} (List of Layer) {
+The {(List of Layer) $layers settled} (List of Layer) {
   drawing of layers → start.
   (0 until (ordering sweeps)) fold from (Sweeps [$best start, $current layers]) {
     _ → step.
@@ -586,12 +586,12 @@ core {(List of Layer) $layers settled} (List of Layer) {
 }.
 
 # The card of a node at its place.
-core {card of LayoutNode $node at Point $position} Rect {
+The {card of LayoutNode $node at Point $position} Rect {
   Rect [$x (position $x), $y (position $y), $width (node width), $height (node $height)]
 }.
 
 # One layout. `anchors` has the middles of the nodes in the layout without fixed nodes, or nothing in that one.
-core {
+The {
   layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges with cards of Float64 $tallest anchored to
     (Map [$key NodeId, $value Point])? $anchors
 } Layout {
@@ -687,12 +687,12 @@ core {
 }.
 
 # The nodes of a list, and then the ones that waited before them.
-core {(List of NaturalNumber) $nodes and then Pending $rest} Pending {
+The {(List of NaturalNumber) $nodes and then Pending $rest} Pending {
   (reversed nodes) fold from rest {Pending [$next [$node (_ $item), $rest (_ $accumulated)]]}
 }.
 
 # The layout of a graph. The nodes have different identifiers, and the edges make no cycle.
-core {layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} Layout {
+The {layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} Layout {
   (maximum of ([default node height] followed by (nodes map {_ $height})))! → tallest.
   ((length of nodes) equals 0) match [
     $true {layout with pitch (tallest add (vertical gap))},
@@ -709,15 +709,15 @@ core {layout of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} Layou
   ]
 }.
 
-core {Point $place moved by Point $offset} Point {point ((place $x) add (offset $x)) ((place $y) add (offset $y))}.
-core {Waypoint $waypoint moved by Point $offset} Waypoint {
+The {Point $place moved by Point $offset} Point {point ((place $x) add (offset $x)) ((place $y) add (offset $y))}.
+The {Waypoint $waypoint moved by Point $offset} Waypoint {
   Waypoint [
     $x ((waypoint $x) add (offset $x)),
     $top ((waypoint $top) add (offset $y)),
     $bottom ((waypoint $bottom) add (offset $y))
   ]
 }.
-core {Layout $layout moved by Point $offset} Layout {
+The {Layout $layout moved by Point $offset} Layout {
   Layout [
     $positions ((Map [$key NodeId, $value Point]) of ((entries of (layout $positions)) map {_ with [$value ((_ $value) moved by offset)]})),
     $waypoints (EdgeWaypoints of ((Map [$key U8String, $value (List of Waypoint)]) of ((entries of (layout $waypoints)) map {
@@ -729,7 +729,7 @@ core {Layout $layout moved by Point $offset} Layout {
 
 # A layout between two others, at a part of the way from 0 to 1. A new node is at its last place, and an edge with
 # another number of waypoints goes without them until the end, so it never bends toward old places.
-core {layout from Layout $from to Layout $to at Float64 $part} Layout {
+The {layout from Layout $from to Layout $to at Float64 $part} Layout {
   Layout [
     $positions ((Map [$key NodeId, $value Point]) of ((entries of (to $positions)) map {
       _ → entry.
@@ -769,4 +769,4 @@ core {layout from Layout $from to Layout $to at Float64 $part} Layout {
     $pitch (to $pitch)
   ]
 }.
-core {Float64 $start toward Float64 $end at Float64 $part} Float64 {start add ((end sub start) mul part)}.
+The {Float64 $start toward Float64 $end at Float64 $part} Float64 {start add ((end sub start) mul part)}.

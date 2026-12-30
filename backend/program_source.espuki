@@ -62,7 +62,7 @@ Struct [$label (U8String?), $result NaturalNumber, $lastEffect (NaturalNumber?)]
 # The first block is the body of the function.
 Struct [$values (List of SourceValue), $blocks (List of SourceBlock)] → FunctionGraph.
 
-core {file in Json $value} SourceFile? {
+The {file in Json $value} SourceFile? {
   text "path" in value → path.
   truth "standardLibrary" in value → isLibrary.
   counts "imports" in value → imports.
@@ -71,7 +71,7 @@ core {file in Json $value} SourceFile? {
     $false {SourceFile [$path path!, $isLibrary isLibrary!, $imports imports!, $cycle (count "cycle" in value)]}
   ]
 }.
-core {function in Json $value} SourceFunction? {
+The {function in Json $value} SourceFunction? {
   text "key" in value → key.
   text "heading" in value → heading.
   text "documentation" in value → documentation.
@@ -103,7 +103,7 @@ core {function in Json $value} SourceFunction? {
     }
   ]
 }.
-core {value in Json $value} SourceValue? {
+The {value in Json $value} SourceValue? {
   text "kind" in value → kind.
   text "code" in value → code.
   texts "names" in value → names.
@@ -137,7 +137,7 @@ core {value in Json $value} SourceValue? {
     }
   ]
 }.
-core {block in Json $value} SourceBlock? {
+The {block in Json $value} SourceBlock? {
   (count "result" in value) match [
     $none {nothing},
     $some {SourceBlock [$label (text "label" in value), $result _, $lastEffect (count "lastOrdered" in value)]}
@@ -145,7 +145,7 @@ core {block in Json $value} SourceBlock? {
 }.
 
 # The graph in a line. It is nothing when this app cannot read the line, or when it points to values that are not there.
-core {function graph in U8String $line} FunctionGraph? {
+The {function graph in U8String $line} FunctionGraph? {
   (json value of line) match [
     $failed {nothing because "a line that is no JSON has no graph"},
     $succeeded {
@@ -163,7 +163,7 @@ core {function graph in U8String $line} FunctionGraph? {
   ]
 }.
 # Whether the positions lead to values and blocks, and each value only uses the ones before it.
-core {FunctionGraph $graph is sound} Boolean {
+The {FunctionGraph $graph is sound} Boolean {
   length of (graph $blocks) → blocks.
   length of (graph $values) → count.
   (graph $values) numbered; all {
@@ -190,13 +190,13 @@ core {FunctionGraph $graph is sound} Boolean {
   (first of (graph $blocks)) match [$none {false}, $some {isOrdered and ((_ $result) less than count)}]
 }.
 
-core {unreadable program} (Result of ProgramSource) {
+The {unreadable program} (Result of ProgramSource) {
   [$failed (ValidationError [
     $message "This app cannot read the answer of the compiler. The two may be of different versions, so update both."
   ])]
 }.
 # The program in the text of the compiler.
-core {program in U8String $text} (Result of ProgramSource) {
+The {program in U8String $text} (Result of ProgramSource) {
   text split by "\n"; keep {not (_ equals "")} → lines.
   ((length of lines) equals 0) match [
     $true {unreadable program},
@@ -219,7 +219,7 @@ core {program in U8String $text} (Result of ProgramSource) {
     }
   ]
 }.
-core {ProgramSource $source is sound} Boolean {
+The {ProgramSource $source is sound} Boolean {
   length of (source $files) → files.
   length of (source $functions) → functions.
   [

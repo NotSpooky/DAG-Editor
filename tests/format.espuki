@@ -8,40 +8,40 @@ import "../backend/types.espuki".
 import "checks.espuki".
 
 # JSON with `'` in the place of quotes, which is easier to read here.
-core {json U8String $text} U8String {(text split by "'") separated by "\""}.
-core {some nodes} U8String {
+The {json U8String $text} U8String {(text split by "'") separated by "\""}.
+The {some nodes} U8String {
   "{'id': 'a', 'description': 'Start.', 'details': '', 'pinnedPosition': null},
    {'id': 'b', 'description': 'Finish.', 'details': 'Longer text.', 'pinnedPosition': {'x': 10.5, 'y': -20}}"
 }.
-core {some tagged nodes} U8String {
+The {some tagged nodes} U8String {
   "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': null, 'tags': []},
    {'id': 'b', 'description': '', 'details': '', 'pinnedPosition': null, 'tags': ['Design', 'urgent']}"
 }.
 # A file of one graph, as the versions before 4 wrote it.
-core {file of version U8String $version with U8String $nodes and U8String $edges (then U8String $more or "")} U8String {
+The {file of version U8String $version with U8String $nodes and U8String $edges (then U8String $more or "")} U8String {
   json (["{'format': 'visualizador-dags', 'version': ", version, ", 'nodes': [", nodes, "], 'edges': [", edges, "]", more, "}"] separated by "")
 }.
 # A file of version 4 with the graphs `plan`, whose node opens into `build`, and `build`.
-core {plan opening U8String $subgraph} U8String {
+The {plan opening U8String $subgraph} U8String {
   [
     "{'id': 'plan', 'name': 'Plan', 'nodes': [{'id': 'a', 'description': 'a', 'details': '', 'pinnedPosition': null, 'tags': [], 'subgraph': ",
     subgraph, "}], 'edges': [], 'categories': []}"
   ] separated by ""
 }.
-core {build opening U8String $subgraph} U8String {
+The {build opening U8String $subgraph} U8String {
   [
     "{'id': 'build', 'name': 'Build', 'nodes': [{'id': 'b', 'description': 'b', 'details': '', 'pinnedPosition': null, 'tags': [], 'subgraph': ",
     subgraph, "}], 'edges': [], 'categories': []}"
   ] separated by ""
 }.
-core {file of (List of U8String) $graphs (with tabs U8String $tabs or "'plan'") (showing U8String $active or "plan")} U8String {
+The {file of (List of U8String) $graphs (with tabs U8String $tabs or "'plan'") (showing U8String $active or "plan")} U8String {
   json ([
     "{'format': 'visualizador-dags', 'version': 4, 'graphs': [", graphs separated by ", ", "], 'tabs': [", tabs, "], 'activeTab': '", active, "'}"
   ] separated by "")
 }.
 
 # The graphs of a file in a few words, or its problem.
-core {answer to U8String $file} U8String {
+The {answer to U8String $file} U8String {
   (workspace from file called "Launch") match [
     $failed {_ $message},
     $succeeded {
@@ -51,7 +51,7 @@ core {answer to U8String $file} U8String {
     }
   ]
 }.
-core {summary of WorkspaceGraph $graph} U8String {
+The {summary of WorkspaceGraph $graph} U8String {
   graph $document → document.
   (document $nodes) map {
     _ → node.
@@ -66,7 +66,7 @@ core {summary of WorkspaceGraph $graph} U8String {
   ([graph $name] followed by ((nodes followed by edges) followed by categories)) separated by " "
 }.
 
-core {full workspace} Workspace {
+The {full workspace} Workspace {
   example document → example.
   Workspace [
     $graphs [
@@ -80,12 +80,12 @@ core {full workspace} Workspace {
     $activeTab (GraphId of "plan")
   ]
 }.
-core {small workspace} Workspace {
+The {small workspace} Workspace {
   GraphId of "g" → id.
   Workspace [$graphs [WorkspaceGraph [$id id, $name "One\ttwo", $document (empty document)]], $tabs [id], $activeTab id]
 }.
 
-core {results} (List of TestResult) {
+The {results} (List of TestResult) {
   file of version "1" with (some nodes) and "{'source': 'a', 'target': 'b'}" → first.
   (["{'id': 'a', 'description': '", "x" repeated 181; separated by "", "', 'details': '', 'pinnedPosition': null}"] separated by "") → long.
   "{'id': 'a', 'description': '', 'details': '', 'pinnedPosition': null}" → node.
@@ -172,4 +172,4 @@ core {results} (List of TestResult) {
       (answer to (file of [["{'id': 'plan', 'name': 'Plan', 'nodes': [], 'edges': [], 'categories': [", sameLook, "]}"] separated by ""]))
   ]
 }.
-shell {main} Nothing {report results}.
+To {main} Nothing {report results}.

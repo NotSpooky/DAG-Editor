@@ -2,7 +2,7 @@
 # Each text has ranges of code points with a comma between each two: the first one, the last one and a value.
 
 # Grapheme_Cluster_Break, without LV and LVT, which are a rule and not a table.
-core {grapheme ranges} (List of U8String) {
+The {grapheme ranges} (List of U8String) {
   [
     "0 9 CN,10 10 LF,11 12 CN,13 13 CR,14 31 CN,127 159 CN,173 173 CN,768 879 EX,1155 1161 EX,1425 1469 EX",
     "1471 1471 EX,1473 1474 EX,1476 1477 EX,1479 1479 EX,1536 1541 PP,1552 1562 EX,1564 1564 CN",
@@ -97,7 +97,7 @@ core {grapheme ranges} (List of U8String) {
 }.
 
 # Word_Break.
-core {word ranges} (List of U8String) {
+The {word ranges} (List of U8String) {
   [
     "10 10 LF,11 12 NL,13 13 CR,32 32 WSegSpace,34 34 DQ,39 39 SQ,44 44 MN,46 46 MB,48 57 NU,58 58 ML",
     "59 59 MN,65 90 LE,95 95 EX,97 122 LE,133 133 NL,170 170 LE,173 173 FO,181 181 LE,183 183 ML",
@@ -276,7 +276,7 @@ core {word ranges} (List of U8String) {
 }.
 
 # Sentence_Break.
-core {sentence ranges} (List of U8String) {
+The {sentence ranges} (List of U8String) {
   [
     "9 9 SP,10 10 LF,11 12 SP,13 13 CR,32 32 SP,33 33 ST,34 34 CL,39 41 CL,44 45 SC,46 46 AT,48 57 NU",
     "58 58 SC,63 63 ST,65 90 UP,91 91 CL,93 93 CL,97 122 LO,123 123 CL,125 125 CL,133 133 SE,160 160 SP",
@@ -642,7 +642,7 @@ core {sentence ranges} (List of U8String) {
 }.
 
 # Extended_Pictographic.
-core {pictograph ranges} (List of U8String) {
+The {pictograph ranges} (List of U8String) {
   [
     "169 169 Yes,174 174 Yes,8252 8252 Yes,8265 8265 Yes,8482 8482 Yes,8505 8505 Yes,8596 8601 Yes",
     "8617 8618 Yes,8986 8987 Yes,9000 9000 Yes,9096 9096 Yes,9167 9167 Yes,9193 9203 Yes,9208 9210 Yes",
@@ -662,7 +662,7 @@ core {pictograph ranges} (List of U8String) {
 }.
 
 # Letters and numbers (the general categories L and N).
-core {letter and number ranges} (List of U8String) {
+The {letter and number ranges} (List of U8String) {
   [
     "48 57 Yes,65 90 Yes,97 122 Yes,170 170 Yes,178 179 Yes,181 181 Yes,185 186 Yes,188 190 Yes",
     "192 214 Yes,216 246 Yes,248 705 Yes,710 721 Yes,736 740 Yes,748 748 Yes,750 750 Yes,880 884 Yes",
@@ -789,7 +789,7 @@ core {letter and number ranges} (List of U8String) {
 }.
 
 # How far the lowercase letter is from each character that has one.
-core {lowercase ranges} (List of U8String) {
+The {lowercase ranges} (List of U8String) {
   [
     "65 90 32,192 214 32,216 222 32,256 256 1,258 258 1,260 260 1,262 262 1,264 264 1,266 266 1,268 268 1",
     "270 270 1,272 272 1,274 274 1,276 276 1,278 278 1,280 280 1,282 282 1,284 284 1,286 286 1,288 288 1",

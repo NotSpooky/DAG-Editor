@@ -18,7 +18,7 @@ import "optionals" only [{_ has a value}].
 
 # Ends a change of the tabs, of the way of a tab or of the graphs. When another graph shows now, the user starts anew in
 # it, with the view where the last visit left it or with all of the graph in sight.
-core {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor {
+The {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor {
   shown graph of editor → shown.
   (shown equals before) match [
     $true {editor},
@@ -47,22 +47,22 @@ core {Editor $editor after showing (GraphId) $before in (Viewport) $view} Editor
   ]
 }.
 # Changes what shows. The change gets the editor without an edit in progress.
-core {Editor $given showing after (Block [$input Editor, $result Editor]) $change} Editor {
+The {Editor $given showing after (Block [$input Editor, $result Editor]) $change} Editor {
   given finishing its edit → editor.
   (change of editor) after showing (shown graph of editor) in (editor $viewport)
 }.
 
-core {position of the tab of GraphId $graph in Editor $editor} NaturalNumber {
+The {position of the tab of GraphId $graph in Editor $editor} NaturalNumber {
   (first of ((editor $tabs) numbered) where {((_ $item) $root) equals graph}) match [$none {0}, $some {_ $index}]
 }.
 # The tab at a position, or the last one when there are fewer.
-core {tab NaturalNumber $index or the last of (List of TabView) $tabs} TabView {
+The {tab NaturalNumber $index or the last of (List of TabView) $tabs} TabView {
   (index less than (length of tabs)) match [$true {tabs at index}, $false {(last of tabs)!}]
 }.
 
 # The editor without the tabs of graphs that are gone, and with their ways cut where they lead nowhere any more. When the
 # active tab is gone, the one in its place becomes active.
-core {Editor $editor with its tabs settled} Editor {
+The {Editor $editor with its tabs settled} Editor {
   documents of editor → documents.
   (editor $tabs) keep {(documents at (_ $root)) has a value}; map {_ cut to documents} → remaining.
   (remaining any {not ((program (_ $root) of editor) has a value)}) match [
@@ -76,14 +76,14 @@ core {Editor $editor with its tabs settled} Editor {
   editor with [$tabs tabs, $activeTab active]
 }.
 
-core {Editor $editor choosing the tab GraphId $graph} Editor {
+The {Editor $editor choosing the tab GraphId $graph} Editor {
   ((editor $tabs) any {(_ $root) equals graph}) match [
     $true {editor showing after {_ with [$activeTab graph]}},
     $false {editor}
   ]
 }.
 # Shows a graph in its tab, or in a new one after the active tab. Another window can have deleted the graph meanwhile.
-core {Editor $editor opening the graph GraphId $graph} Editor {
+The {Editor $editor opening the graph GraphId $graph} Editor {
   ((every graph of editor) any {(_ $id) equals graph}) match [
     $false {editor},
     $true {
@@ -103,13 +103,13 @@ core {Editor $editor opening the graph GraphId $graph} Editor {
   ]
 }.
 # Whether the user can close a tab. One tab of a graph that the user draws always stays, because the file needs it.
-core {tab GraphId $graph of Editor $editor can close} Boolean {
+The {tab GraphId $graph of Editor $editor can close} Boolean {
   ((program graph of editor) has a value) or ((editor $tabs) any {
     _ $root → other.
     not ((other equals graph) or ((program other of editor) has a value))
   })
 }.
-core {Editor $editor closing the tab GraphId $graph} Editor {
+The {Editor $editor closing the tab GraphId $graph} Editor {
   ((tab graph of editor can close) and ((editor $tabs) any {(_ $root) equals graph})) match [
     $false {editor},
     $true {
@@ -136,16 +136,16 @@ core {Editor $editor closing the tab GraphId $graph} Editor {
 
 # ---- graphs -------------------------------------------------------------------------------------
 
-core {limit of graphs reached} U8String {
+The {limit of graphs reached} U8String {
   ["There can be at most ", U8String of (most graphs), " graphs. Delete some in All graphs first."] separated by ""
 }.
-core {Editor $editor has room for NaturalNumber $count} Boolean {
+The {Editor $editor has room for NaturalNumber $count} Boolean {
   ((length of (editor $graphs)) plus count)! at most (most graphs)
 }.
-core {names of Editor $editor} (List of U8String) {(editor $graphs) map {_ $name}}.
+The {names of Editor $editor} (List of U8String) {(editor $graphs) map {_ $name}}.
 
 # Adds an empty graph, whose identifier is the next one of the editor. A name that another graph has gets a number.
-core {Editor $editor with a new graph U8String $name} Editor {
+The {Editor $editor with a new graph U8String $name} Editor {
   GraphState [
     $id (GraphId of (new identifier of editor)),
     $name (free name for name among (names of editor)),
@@ -153,7 +153,7 @@ core {Editor $editor with a new graph U8String $name} Editor {
   ] → new.
   (editor after a new identifier) with [$graphs ((editor $graphs) followed by [new])]
 }.
-core {Editor $given starting a graph} Editor {
+The {Editor $given starting a graph} Editor {
   given finishing its edit → editor.
   (editor has room for 1) match [
     $false {editor complaining (limit of graphs reached)},
@@ -165,8 +165,8 @@ core {Editor $given starting a graph} Editor {
   ]
 }.
 
-core {labels of Editor $editor} (List of GraphLabel) {(editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}}.
-core {Editor $editor with the graph GraphId $graph renamed to U8String $text} Editor {
+The {labels of Editor $editor} (List of GraphLabel) {(editor $graphs) map {GraphLabel [$id (_ $id), $name (_ $name)]}}.
+The {Editor $editor with the graph GraphId $graph renamed to U8String $text} Editor {
   ((editor $graphs) any {(_ $id) equals graph}) match [
     $false {editor with [$naming nothing]},
     $true {
@@ -188,7 +188,7 @@ core {Editor $editor with the graph GraphId $graph renamed to U8String $text} Ed
 }.
 
 # Some graphs without the removed ones, and without the links to them in any step to undo or redo.
-core {(List of GraphState) $graphs without the graphs (List of GraphId) $removed} (List of GraphState) {
+The {(List of GraphState) $graphs without the graphs (List of GraphId) $removed} (List of GraphState) {
   (graphs keep {not (removed contains (_ $id))}) map {
     _ → state.
     state with [$history ((state $history) changed by {
@@ -198,7 +198,7 @@ core {(List of GraphState) $graphs without the graphs (List of GraphId) $removed
   }
 }.
 # Deletes a graph for good. The nodes that opened into it do not any more, also after an undo.
-core {Editor $given deleting the graph GraphId $graph} Editor {
+The {Editor $given deleting the graph GraphId $graph} Editor {
   given with [$deleting nothing] → editor.
   (first of (editor $graphs) where {(_ $id) equals graph}) match [
     $none {editor},
@@ -217,8 +217,8 @@ core {Editor $given deleting the graph GraphId $graph} Editor {
 
 # ---- subgraphs ----------------------------------------------------------------------------------
 
-core {way of Editor $editor} (List of NodeId) {((active tab of editor) cut to (documents of editor)) $path}.
-core {Editor $editor on the way (List of NodeId) $path} Editor {
+The {way of Editor $editor} (List of NodeId) {((active tab of editor) cut to (documents of editor)) $path}.
+The {Editor $editor on the way (List of NodeId) $path} Editor {
   editor with [$tabs ((editor $tabs) map {
     _ → tab.
     ((tab $root) equals (editor $activeTab)) match [$true {tab with [$path path]}, $false {tab}]
@@ -227,7 +227,7 @@ core {Editor $editor on the way (List of NodeId) $path} Editor {
 
 # Makes a graph of the program that shows, or tells why it cannot. The editor has the graph already when the user opened
 # it before, and always has the ones that the user draws.
-core {Editor $editor with the graph GraphId $graph made} (Result of Editor) {
+The {Editor $editor with the graph GraphId $graph made} (Result of Editor) {
   (shown program of editor) match [
     $none {[$succeeded editor]},
     $some {
@@ -254,7 +254,7 @@ core {Editor $editor with the graph GraphId $graph made} (Result of Editor) {
   ]
 }.
 # Shows the graph that a node opens into, or offers to expand the node into one when it has none.
-core {Editor $given opening the subgraph of NodeId $id} Editor {
+The {Editor $given opening the subgraph of NodeId $id} Editor {
   given finishing its edit → drawn.
   (node id in (document of drawn)) match [$none {nothing}, $some {_ $subgraph}] → (GraphId?) opened.
   opened match [
@@ -265,7 +265,7 @@ core {Editor $given opening the subgraph of NodeId $id} Editor {
     $succeeded {_ opening the ready subgraph of id}
   ]
 }.
-core {Editor $editor opening the ready subgraph of NodeId $id} Editor {
+The {Editor $editor opening the ready subgraph of NodeId $id} Editor {
   (node id in (document of editor)) match [
     $none {editor},
     $some {
@@ -300,7 +300,7 @@ core {Editor $editor opening the ready subgraph of NodeId $id} Editor {
   ]
 }.
 # Goes back to a step of the way of the active tab, and selects the node that the user opened there.
-core {Editor $editor going up to the level NaturalNumber $depth} Editor {
+The {Editor $editor going up to the level NaturalNumber $depth} Editor {
   way of editor → path.
   (depth less than (length of path)) match [
     $false {editor},
@@ -314,16 +314,16 @@ core {Editor $editor going up to the level NaturalNumber $depth} Editor {
     }
   ]
 }.
-core {Editor $editor leaving the subgraph} Editor {
+The {Editor $editor leaving the subgraph} Editor {
   length of (way of editor) → depth.
   (depth equals 0) match [$true {editor}, $false {editor going up to the level (depth minus 1)!}]
 }.
 
 # Why the node that the user expands cannot take a name for its new graph.
-core {Editor $editor refusing the expansion because U8String $problem} Editor {
+The {Editor $editor refusing the expansion because U8String $problem} Editor {
   (editor $expanding) match [$none {editor}, $some {editor with [$expanding (_ with [$problem problem])]}]
 }.
-core {Editor $editor expanding into a new graph U8String $text} Editor {
+The {Editor $editor expanding into a new graph U8String $text} Editor {
   (editor $expanding) match [
     $none {editor},
     $some {
@@ -348,7 +348,7 @@ core {Editor $editor expanding into a new graph U8String $text} Editor {
   ]
 }.
 # Why a node of the graph that shows cannot open into another graph, as a sentence for the user.
-core {problem of opening into GraphState $graph from Editor $editor} U8String? {
+The {problem of opening into GraphState $graph from Editor $editor} U8String? {
   (problem of linking (shown graph of editor) to (graph $id) in (documents of editor)) match [
     $none {nothing},
     $some {
@@ -361,7 +361,7 @@ core {problem of opening into GraphState $graph from Editor $editor} U8String? {
     }
   ]
 }.
-core {Editor $editor expanding into the graph GraphId $subgraph} Editor {
+The {Editor $editor expanding into the graph GraphId $subgraph} Editor {
   editor with [$expanding nothing] → closed.
   document of editor → document.
   first of (editor $graphs) where {(_ $id) equals subgraph} → target.
@@ -381,7 +381,7 @@ core {Editor $editor expanding into the graph GraphId $subgraph} Editor {
     }
   ]
 }.
-core {Editor $given unlinking the subgraph of NodeId $id} Editor {
+The {Editor $given unlinking the subgraph of NodeId $id} Editor {
   given finishing its edit → editor.
   document of editor → document.
   ((node id in document) match [$none {nothing}, $some {_ $subgraph}]) → (GraphId?) subgraph.
@@ -398,12 +398,12 @@ core {Editor $given unlinking the subgraph of NodeId $id} Editor {
 
 # ---- files and other windows --------------------------------------------------------------------
 
-core {megabytes in NaturalNumber $bytes} U8String {
+The {megabytes in NaturalNumber $bytes} U8String {
   ((bytes times 10)! divided by 1048576) → tenths.
   [U8String of (tenths divided by 10), U8String of (remainder of tenths divided by 10)] separated by "."
 }.
 # Opens every graph of a file in new tabs. The page sends no text for a file that is too large.
-core {Editor $given importing the file U8String $name of NaturalNumber $bytes bytes with (U8String?) $text} Editor {
+The {Editor $given importing the file U8String $name of NaturalNumber $bytes bytes with (U8String?) $text} Editor {
   given finishing its edit → editor.
   quoted name → file.
   ((bytes greater than (largest import in bytes)) or (not (text has a value))) match [
@@ -443,7 +443,7 @@ core {Editor $given importing the file U8String $name of NaturalNumber $bytes by
     }
   ]
 }.
-core {name without json at the end of U8String $name} U8String {
+The {name without json at the end of U8String $name} U8String {
   (List of Char) of name → characters.
   (length of characters) at least 5 → isLong.
   isLong match [
@@ -455,7 +455,7 @@ core {name without json at the end of U8String $name} U8String {
   ]
 }.
 
-core {Editor $given exporting its graph} Editor {
+The {Editor $given exporting its graph} Editor {
   given finishing its edit → editor.
   shown graph of editor → shown.
   (editor shows a program) match [
@@ -466,18 +466,18 @@ core {Editor $given exporting its graph} Editor {
     }
   ]
 }.
-core {Editor $given exporting every graph} Editor {
+The {Editor $given exporting every graph} Editor {
   given finishing its edit → editor.
   editor exporting (workspace of editor) as "graphs"
 }.
-core {Editor $editor exporting Workspace $workspace as U8String $name} Editor {
+The {Editor $editor exporting Workspace $workspace as U8String $name} Editor {
   editor with [$work ((editor $work) followed by [FileWork [$export [$name name, $workspace workspace]]])]
 }.
 
 # Takes the graphs that another window of the app saved. A changed graph is a step to undo here, a new one comes as it
 # is, and one that the other window deleted goes away here too, unless it changed here since the last save. The tabs of
 # this window stay.
-core {Editor $given merging Workspace $incoming} Editor {
+The {Editor $given merging Workspace $incoming} Editor {
   given finishing its edit → editor.
   (editor $saving) $stored → stored.
   (incoming $graphs) map {_ $id} → incomingIds.
@@ -506,7 +506,7 @@ core {Editor $given merging Workspace $incoming} Editor {
 }.
 
 # Goes on with a new graph when the file could not be read. The shell keeps that file under another name.
-core {Editor $editor starting anew} Editor {
+The {Editor $editor starting anew} Editor {
   editor with [
     $saving ((editor $saving) with [$unreadable nothing]),
     $work ((editor $work) followed by [FileWork [$setUnreadableAside nothing]])

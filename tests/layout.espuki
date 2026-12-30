@@ -7,33 +7,33 @@ import "../backend/types.espuki".
 import "checks.espuki".
 import "optionals" only [{_ has a value}].
 
-core {node U8String $name (at (Point?) $place or nothing)} LayoutNode {
+The {node U8String $name (at (Point?) $place or nothing)} LayoutNode {
   LayoutNode [$id (NodeId of name), $height 50.0, $pinnedPosition place]
 }.
 # The edges of a text such as `a>b b>c`.
-core {edges U8String $text} (List of EdgeEnds) {
+The {edges U8String $text} (List of EdgeEnds) {
   text split by " "; map {_ split by ">" → names. EdgeEnds [$source (NodeId of (names at 0)), $target (NodeId of (names at 1))]}
 }.
-core {place of U8String $name in Layout $layout} Point {((layout $positions) at (NodeId of name))!}.
-core {shown Point $place} U8String {[U8String of (place $x), U8String of (place $y)] separated by ","}.
-core {waypoints of U8String $edge in Layout $layout} (List of Waypoint) {
+The {place of U8String $name in Layout $layout} Point {((layout $positions) at (NodeId of name))!}.
+The {shown Point $place} U8String {[U8String of (place $x), U8String of (place $y)] separated by ","}.
+The {waypoints of U8String $edge in Layout $layout} (List of Waypoint) {
   ((layout $waypoints) at edge) match [$none {(List of Waypoint) of []}, $some {_}]
 }.
 
-core {layout of U8String $nodes with U8String $edges} Layout {
+The {layout of U8String $nodes with U8String $edges} Layout {
   layout of (nodes split by " "; map {node _}) and (edges edges)
 }.
 
 # ---- random graphs ------------------------------------------------------------------------------
 
 Struct [$state NaturalNumber, $nodes (List of LayoutNode), $edges (List of EdgeEnds)] → RandomGraph.
-core {random after NaturalNumber $state} NaturalNumber {
+The {random after NaturalNumber $state} NaturalNumber {
   remainder of ((state times 1103515245)! plus 12345)! divided by 2147483648
 }.
-core {part of NaturalNumber $state} Float64 {(exact Float64 of state) div 2147483648.0}.
-core {numbered node NaturalNumber $index} NodeId {NodeId of ("n" joined with (U8String of index))}.
+The {part of NaturalNumber $state} Float64 {(exact Float64 of state) div 2147483648.0}.
+The {numbered node NaturalNumber $index} NodeId {NodeId of ("n" joined with (U8String of index))}.
 # A graph whose edges go from each node to later ones, with one fixed node in each `pinnedEvery`.
-core {random graph from NaturalNumber $seed with NaturalNumber $size nodes fixing one of NaturalNumber $pinnedEvery} RandomGraph {
+The {random graph from NaturalNumber $seed with NaturalNumber $size nodes fixing one of NaturalNumber $pinnedEvery} RandomGraph {
   (0 until size) fold from (RandomGraph [$state seed, $nodes [], $edges []]) {
     _ → step.
     step $accumulated → graph.
@@ -60,7 +60,7 @@ core {random graph from NaturalNumber $seed with NaturalNumber $size nodes fixin
 
 # A card in a layout.
 Struct [$id U8String, $rect Rect, $fixed Boolean] → Card.
-core {cards of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} (List of Card) {
+The {cards of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} (List of Card) {
   layout of nodes and edges → layout.
   nodes map {
     _ → node.
@@ -70,7 +70,7 @@ core {cards of (List of LayoutNode) $nodes and (List of EdgeEnds) $edges} (List 
   }
 }.
 # The pairs of cards that share some place. Two fixed cards can, since the user put them there.
-core {overlaps of (List of Card) $cards} U8String {
+The {overlaps of (List of Card) $cards} U8String {
   flattened (cards numbered; map {
     _ → first.
     (cards without first ((first $index) plus 1)!) keep {
@@ -82,12 +82,12 @@ core {overlaps of (List of Card) $cards} U8String {
 
 # ---- tests --------------------------------------------------------------------------------------
 
-core {uncrossed Layout $layout} Boolean {
+The {uncrossed Layout $layout} Boolean {
   ((place of "a1" in layout) $x) less than ((place of "a2" in layout) $x) → first.
   ((place of "b1" in layout) $x) less than ((place of "b2" in layout) $x) → second.
   first equals second
 }.
-core {results} (List of TestResult) {
+The {results} (List of TestResult) {
   layout of "a b c d" with "a>b a>c b>d c>d" → diamond.
   layout of "root left middle right" with "root>left root>middle root>right" → fan.
   ["left", "middle", "right"] map {(place of _ in fan) $x} → children.
@@ -153,4 +153,4 @@ core {results} (List of TestResult) {
     test "should go around a card when it is between the ends of an edge" holds ((length of (waypoints of "a>c" in after)) equals 1)
   ]
 }.
-shell {main} Nothing {report results}.
+To {main} Nothing {report results}.

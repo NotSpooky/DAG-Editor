@@ -33,7 +33,7 @@ Struct [$id CategoryId, $name U8String, $style NaturalNumber] → EdgeCategory.
 
 # A directed acyclic graph. The nodes are in the order in which the user made them, which decides ties of the layout.
 Struct [$nodes (List of GraphNode), $edges (List of GraphEdge), $categories (List of EdgeCategory)] → GraphDocument.
-core {empty document} GraphDocument {GraphDocument [$nodes [], $edges [], $categories []]}.
+The {empty document} GraphDocument {GraphDocument [$nodes [], $edges [], $categories []]}.
 
 Struct [$id GraphId, $name U8String, $document GraphDocument] → WorkspaceGraph.
 
@@ -43,16 +43,16 @@ Struct [$id GraphId, $name U8String, $document GraphDocument] → WorkspaceGraph
 #   $activeTab: The tab that shows, which is one of `$tabs`.
 Struct [$graphs (List of WorkspaceGraph), $tabs (List of GraphId), $activeTab GraphId] → Workspace.
 
-core {ends of GraphEdge $edge} EdgeEnds {EdgeEnds [$source (edge $source), $target (edge $target)]}.
+The {ends of GraphEdge $edge} EdgeEnds {EdgeEnds [$source (edge $source), $target (edge $target)]}.
 # The key of an edge. No identifier has a `>`, so two edges never share one.
-core {key of EdgeEnds $edge} U8String {[U8String of (edge $source), ">", U8String of (edge $target)] separated by ""}.
-core {key of GraphEdge $edge} U8String {key of (ends of edge)}.
+The {key of EdgeEnds $edge} U8String {[U8String of (edge $source), ">", U8String of (edge $target)] separated by ""}.
+The {key of GraphEdge $edge} U8String {key of (ends of edge)}.
 
-core {U8String $text is an identifier} Boolean {
+The {U8String $text is an identifier} Boolean {
   (List of Char) of text → characters.
   ((((length of characters) at least 1) and ((length of characters) at most 64)) and (characters all {
     ((List of Char) of "-0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz") contains _
   }))
 }.
 # A value, or nothing when a condition does not hold.
-core {(Type $valueType) $value when Boolean $holds} valueType? {holds match [$true {value}, $false {nothing}]}.
+The {(Type $valueType) $value when Boolean $holds} valueType? {holds match [$true {value}, $false {nothing}]}.

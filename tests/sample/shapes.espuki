@@ -1,7 +1,7 @@
 # The part of the sample that computes.
 
 # How many letters the words have.
-core {total of (Result of (List of U8String)) $words} NaturalNumber {
+The {total of (Result of (List of U8String)) $words} NaturalNumber {
   words match [
     $failed {0 because "words that are not there have no letters"},
     $succeeded {_ fold from 0 {((_ $accumulated) plus (length of (_ $item)))!}}
@@ -9,10 +9,10 @@ core {total of (Result of (List of U8String)) $words} NaturalNumber {
 }.
 
 # Two functions that call each other.
-core {rounds before NaturalNumber $count} NaturalNumber {
+The {rounds before NaturalNumber $count} NaturalNumber {
   (count at least 100) match [$true {count}, $false {rounds after count}]
 }.
-core {rounds after NaturalNumber $count} NaturalNumber {
+The {rounds after NaturalNumber $count} NaturalNumber {
   (count plus 1)! → next.
   rounds before (next times 2)!
 }.
